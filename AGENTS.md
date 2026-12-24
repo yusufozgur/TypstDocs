@@ -33,6 +33,8 @@ once or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to a local Chromium executable
 
 ## Dependency review
 
+Require a minimum release age of seven days for dependency resolutions.
+
 Before adopting or running any new or updated dependency, review the exact
 versions introduced, including development tools and transitive dependencies.
 Prefer existing dependencies or built-ins when they meet the need.

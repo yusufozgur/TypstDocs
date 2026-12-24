@@ -28,7 +28,7 @@
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
 		"@playwright/test": "^1.65.1",
-		"@sveltejs/adapter-node": "^6.0.8",
+		"@sveltejs/adapter-node": "^6.0.0",
 		"@sveltejs/kit": "^3.2.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/vite": "^4.3.5",
@@ -50,17 +50,17 @@
 		"vitest": "^5.1.0"
 	},
 	"dependencies": {
-		"@tiptap/core": "^3.35.3",
-		"@tiptap/extension-bold": "^3.35.3",
-		"@tiptap/extension-document": "^3.35.3",
-		"@tiptap/extension-hard-break": "^3.35.3",
-		"@tiptap/extension-heading": "^3.35.3",
-		"@tiptap/extension-italic": "^3.35.3",
-		"@tiptap/extension-paragraph": "^3.35.3",
-		"@tiptap/extension-subscript": "^3.35.3",
-		"@tiptap/extension-superscript": "^3.35.3",
-		"@tiptap/extension-text": "^3.35.3",
-		"@tiptap/pm": "^3.35.3",
+		"@tiptap/core": "^3.35.0",
+		"@tiptap/extension-bold": "^3.35.0",
+		"@tiptap/extension-document": "^3.35.0",
+		"@tiptap/extension-hard-break": "^3.35.0",
+		"@tiptap/extension-heading": "^3.35.0",
+		"@tiptap/extension-italic": "^3.35.0",
+		"@tiptap/extension-paragraph": "^3.35.0",
+		"@tiptap/extension-subscript": "^3.35.0",
+		"@tiptap/extension-superscript": "^3.35.0",
+		"@tiptap/extension-text": "^3.35.0",
+		"@tiptap/pm": "^3.35.0",
 		"ajv": "^8.20.0",
 		"fs-native-extensions": "^1.6.0"
 	}

@@ -1,0 +1,248 @@
+<script lang="ts">
+	import { onMount, type Snippet } from 'svelte';
+	import logo from '#lib/assets/favicon.svg';
+	import Sidebar from './Sidebar.svelte';
+	let {
+		workspace,
+		children,
+		left,
+		right
+	}: { workspace: string; children: Snippet; left: Snippet<[number]>; right: Snippet<[number]> } =
+		$props();
+	const key = 'typstdocs.layout.v1';
+	const defaults = {
+		left: { open: true, width: 244, tab: 0 },
+		right: { open: true, width: 232, tab: 0 }
+	};
+	type Side = keyof typeof defaults;
+	let layout = $state(structuredClone(defaults));
+	let ready = $state(false);
+	let narrow = $state(false);
+	let overlay = $state<Side | null>(null);
+	function visible(side: Side) {
+		return narrow ? overlay === side : layout[side].open;
+	}
+	function toggle(side: Side) {
+		if (narrow) overlay = overlay === side ? null : side;
+		else layout[side].open = !layout[side].open;
+	}
+	onMount(() => {
+		const media = matchMedia('(max-width: 760px)');
+		function update() {
+			narrow = media.matches;
+			overlay = null;
+		}
+		update();
+		media.addEventListener('change', update);
+		try {
+			const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as typeof defaults | null;
+			for (const side of ['left', 'right'] as const) {
+				const item = saved?.[side];
+				if (
+					item &&
+					typeof item.open === 'boolean' &&
+					Number.isInteger(item.width) &&
+					item.width >= 196 &&
+					item.width <= 420 &&
+					(item.tab === 0 || item.tab === 1)
+				)
+					layout[side] = { open: item.open, width: item.width, tab: item.tab };
+			}
+		} catch {
+			/* Storage can be disabled. */
+		}
+		ready = true;
+		return () => media.removeEventListener('change', update);
+	});
+	$effect(() => {
+		if (ready) {
+			const value = JSON.stringify(layout);
+			try {
+				localStorage.setItem(key, value);
+			} catch {
+				/* Keep preferences in memory. */
+			}
+		}
+	});
+	function shortcut(e: KeyboardEvent) {
+		if (e.key === 'Escape') overlay = null;
+		if (!e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+		if (e.key === '1' || e.key === '2') {
+			e.preventDefault();
+			toggle(e.key === '1' ? 'left' : 'right');
+		}
+	}
+</script>
+
+<svelte:window onkeydown={shortcut} />
+{#snippet control(side: Side)}
+	<button
+		type="button"
+		aria-label={'Toggle ' + side + ' sidebar'}
+		aria-expanded={visible(side)}
+		title={'Toggle ' + side + ' sidebar (Alt+' + (side === 'left' ? 1 : 2) + ')'}
+		onclick={() => toggle(side)}
+	>
+		<svg
+			aria-hidden="true"
+			viewBox="0 0 24 24"
+			width="20"
+			height="20"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.6"
+		>
+			<rect x="2.5" y="4" width="19" height="16" rx="2.5" /><path
+				d={side === 'left' ? 'M9 4v16' : 'M15 4v16'}
+			/>
+			{#if visible(side)}<rect
+					x={side === 'left' ? 4.5 : 17}
+					y="6"
+					width="2.5"
+					height="12"
+					fill="currentColor"
+					stroke="none"
+					rx=".7"
+				/>{/if}
+		</svg>
+	</button>
+{/snippet}
+<div class="shell">
+	<header>
+		<img src={logo} width="26" height="26" alt="" />
+		<h1>TypstDocs</h1>
+		<span class="slash">/</span><span class="workspace">{workspace}</span>
+		<div class="controls">{@render control('left')}{@render control('right')}</div>
+	</header>
+	<div class="body">
+		{#if overlay}<button
+				class="shade"
+				type="button"
+				aria-label="Close sidebar"
+				onclick={() => (overlay = null)}
+			></button>{/if}
+		{#if visible('left')}<Sidebar
+				side="left"
+				tabs={['Files', 'Elements']}
+				bind:width={layout.left.width}
+				bind:selected={layout.left.tab}
+				children={left}
+			/>{/if}
+		<main>{@render children()}</main>
+		{#if visible('right')}<Sidebar
+				side="right"
+				tabs={['Outline', 'References']}
+				bind:width={layout.right.width}
+				bind:selected={layout.right.tab}
+				children={right}
+			/>{/if}
+	</div>
+	<footer>
+		<span><i></i>Local workspace</span><span class="hints">
+			Left sidebar <kbd>Alt 1</kbd> Right sidebar <kbd>Alt 2</kbd>
+		</span>
+	</footer>
+</div>
+
+<style>
+	.shell {
+		height: 100dvh;
+		display: grid;
+		grid-template-rows: 54px minmax(0, 1fr) 30px;
+	}
+	header,
+	footer,
+	.controls,
+	.body,
+	footer span {
+		display: flex;
+		align-items: center;
+	}
+	header {
+		padding: 0 16px;
+		gap: 9px;
+		border-bottom: 1px solid var(--line);
+	}
+	h1 {
+		font-size: 17px;
+		font-weight: 650;
+		letter-spacing: -0.6px;
+	}
+	.slash {
+		color: #adb9bc;
+		margin: 0 4px;
+	}
+	.workspace {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		color: var(--muted);
+		font-size: 13px;
+	}
+	.controls {
+		margin-left: auto;
+		gap: 6px;
+	}
+	.controls button {
+		padding: 6px;
+		border-radius: 5px;
+		color: var(--muted);
+	}
+	.controls button:hover {
+		background: #ecf2f2;
+	}
+	.controls button[aria-expanded='true'] {
+		color: var(--accent);
+	}
+	.body {
+		align-items: stretch;
+		position: relative;
+		overflow: hidden;
+	}
+	.shade {
+		position: absolute;
+		inset: 0;
+		background: #152b3733;
+		z-index: 1;
+	}
+	main {
+		flex: 1;
+		min-width: 0;
+		overflow: auto;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		background: #edf1f2;
+		padding: clamp(12px, 3vw, 44px);
+	}
+	footer {
+		justify-content: space-between;
+		padding: 0 18px;
+		border-top: 1px solid var(--line);
+		font-size: 11px;
+		color: var(--muted);
+	}
+	footer span {
+		gap: 7px;
+	}
+	i {
+		width: 6px;
+		height: 6px;
+		background: var(--accent);
+		border-radius: 50%;
+	}
+	kbd {
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		padding: 0 4px;
+		font: inherit;
+	}
+	kbd:first-child {
+		margin-right: 10px;
+	}
+	@media (max-width: 520px) {
+		.hints {
+			display: none;
+		}
+	}
+</style>

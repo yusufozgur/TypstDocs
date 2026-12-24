@@ -1,1 +1,18 @@
 @import 'tailwindcss';
+
+:root {
+	--panel: #f8fafa;
+	--line: #dce3e5;
+	--accent: #216e69;
+	--muted: #566773;
+	color: #203541;
+	font-family: system-ui, sans-serif;
+	font-size: 14px;
+}
+button {
+	cursor: pointer;
+}
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}

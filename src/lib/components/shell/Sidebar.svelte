@@ -1,0 +1,167 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	let {
+		side,
+		tabs,
+		width = $bindable(),
+		selected = $bindable(),
+		children
+	}: {
+		side: 'left' | 'right';
+		tabs: string[];
+		width: number;
+		selected: number;
+		children: Snippet<[number]>;
+	} = $props();
+	const direction = $derived(side === 'left' ? 1 : -1);
+	const label = $derived(side === 'left' ? 'Left' : 'Right');
+	let drag = $state<{ start: number; width: number } | null>(null);
+	function resize(value: number) {
+		width = Math.min(420, Math.max(196, Math.round(value)));
+	}
+	function keys(e: KeyboardEvent) {
+		if (e.key === 'Home') resize(196);
+		else if (e.key === 'End') resize(420);
+		else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+			resize(width + direction * (e.key === 'ArrowLeft' ? -12 : 12));
+		else return;
+		e.preventDefault();
+	}
+</script>
+
+<aside aria-label={label + ' sidebar'} class={side} style:--width={width + 'px'}>
+	<div class="tabs" role="tablist" aria-label={label + ' tools'}>
+		{#each tabs as tab, i (tab)}
+			<button
+				type="button"
+				role="tab"
+				id={side + i}
+				aria-controls={side + '-panel'}
+				aria-selected={selected === i}
+				tabindex={selected === i ? 0 : -1}
+				onclick={() => (selected = i)}
+				onkeydown={(event) => {
+					if (
+						event.key === 'ArrowRight' ||
+						event.key === 'ArrowLeft' ||
+						event.key === 'Home' ||
+						event.key === 'End'
+					) {
+						event.preventDefault();
+						selected =
+							event.key === 'Home'
+								? 0
+								: event.key === 'End'
+									? tabs.length - 1
+									: (i + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+						document.getElementById(side + selected)?.focus();
+					}
+				}}
+			>
+				{tab}
+			</button>
+		{/each}
+	</div>
+	<div role="tabpanel" tabindex="0" id={side + '-panel'} aria-labelledby={side + selected}>
+		{@render children(selected)}
+	</div>
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (WAI-ARIA focusable window splitter) -->
+	<div
+		class={['splitter', { dragging: drag !== null }]}
+		role="separator"
+		aria-label={'Resize ' + side + ' sidebar'}
+		aria-orientation="vertical"
+		aria-valuemin="196"
+		aria-valuemax="420"
+		aria-valuenow={width}
+		tabindex="0"
+		onkeydown={keys}
+		onpointerdown={(e) => {
+			if (e.button !== 0) return;
+			e.currentTarget.setPointerCapture(e.pointerId);
+			drag = { start: e.clientX, width };
+		}}
+		onpointermove={(e) => {
+			if (drag) resize(drag.width + direction * (e.clientX - drag.start));
+		}}
+		onlostpointercapture={() => (drag = null)}
+	></div>
+</aside>
+
+<style>
+	aside {
+		position: relative;
+		background: var(--panel);
+		width: min(var(--width), 28vw);
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+	}
+	.left {
+		border-right: 1px solid var(--line);
+	}
+	.right {
+		border-left: 1px solid var(--line);
+	}
+	.tabs {
+		display: flex;
+		gap: 18px;
+		padding: 0 16px;
+		border-bottom: 1px solid var(--line);
+		height: 45px;
+		flex: none;
+	}
+	button {
+		font-size: 13px;
+		color: var(--muted);
+		font-weight: 500;
+		border-bottom: 2px solid transparent;
+		padding: 2px 2px 0;
+	}
+	button[aria-selected='true'],
+	button:hover {
+		color: var(--accent);
+	}
+	button[aria-selected='true'] {
+		border-color: currentColor;
+	}
+	[role='tabpanel'] {
+		overflow: auto;
+		flex: 1;
+		padding: 20px 16px;
+	}
+	.splitter {
+		position: absolute;
+		inset-block: 0;
+		width: 9px;
+		cursor: col-resize;
+		touch-action: none;
+		user-select: none;
+		z-index: 1;
+	}
+	.left .splitter {
+		right: -5px;
+	}
+	.right .splitter {
+		left: -5px;
+	}
+	.splitter:hover,
+	.dragging {
+		background: linear-gradient(to right, transparent 3px, var(--accent) 3px 6px, transparent 6px);
+	}
+	@media (max-width: 760px) {
+		aside {
+			position: absolute;
+			inset-block: 0;
+			width: min(var(--width), 90vw);
+			z-index: 2;
+			box-shadow: 0 4px 16px #162b3820;
+		}
+		.left {
+			left: 0;
+		}
+		.right {
+			right: 0;
+		}
+	}
+</style>
