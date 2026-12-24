@@ -131,22 +131,67 @@ function hasCrossReference(node: ContentNode): boolean {
 	return node.type === 'crossReference' || !!node.content?.some(hasCrossReference);
 }
 
+// A single-column layout in the style of common arXiv preprints.
+const preprintStyle = `#set page(
+  paper: "us-letter",
+  margin: 1in,
+  numbering: "1",
+  header: context if counter(page).get().first() > 1 {
+    set text(size: 9pt)
+    manuscript-title
+    h(1fr)
+    smallcaps("A Preprint")
+    v(-0.6em)
+    line(length: 100%, stroke: 0.4pt)
+  },
+)
+#set text(font: ("New Computer Modern", "Libertinus Serif"), size: 10pt)
+#set par(justify: true, leading: 0.55em, spacing: 1em)
+#set heading(numbering: "1.1")
+#show heading: set block(above: 1.6em, below: 0.9em)
+#show heading: set text(size: 10pt)
+#show heading.where(level: 1): set text(size: 12pt)
+#show title: set text(size: 17pt, weight: "bold")
+#show title: set align(center)
+#show title: it => {
+  block(width: 100%, stroke: (top: 2pt, bottom: 1pt), inset: (y: 16pt), it)
+}
+#show figure.caption: set text(size: 9pt)
+#set table(stroke: (x, y) => (top: if y == 1 { 0.5pt }))
+#show table: it => block(stroke: (y: 0.9pt), it)
+#set bibliography(title: "References")
+#show bibliography: set text(size: 9pt)
+#let author-list = align(center, authors.map(strong).join([ #h(2em) ]))
+#let abstract(body) = {
+  align(center, smallcaps(strong[Abstract]))
+  pad(x: 0.5in, body)
+}`;
+
+const defaultStyle = `#set page(paper: "a4", numbering: "1")
+#set text(font: "Libertinus Serif", size: 12pt)
+#show title: set text(size: 20pt, weight: "bold")
+#let author-list = align(center, authors.join(", "))
+#let abstract(body) = block(inset: 12pt)[*Abstract* #body]`;
+
 export function serializeTypst(doc: TypDoc) {
 	const preprint = doc.publication.template === 'preprint';
 	const blocks = doc.content.content;
 	const metadataTitle = blocks.find((block) => block.type === 'title' && titleText(block).trim());
 	const title = metadataTitle?.type === 'title' ? titleText(metadataTitle) : '';
 	const authors = blocks.some((block) => block.type === 'authors') ? doc.metadata.authors : [];
-	const authorLine = authors.length ? '#align(center, authors.join(", "))' : '';
+	const authorLine = authors.length ? '#author-list' : '';
 	const body = blocks.map((block) => {
 		const label =
 			'attrs' in block && 'id' in block.attrs ? '#label(' + quote(block.attrs.id) + ')' : '';
 		switch (block.type) {
 			case 'title':
 				return titleText(block)
-					? '#title(text(size: 20pt, weight: "bold", ' +
+					? '#title(' +
 							(block === metadataTitle ? 'manuscript-title' : quote(titleText(block))) +
-							'))'
+							')' +
+							(preprint && block === metadataTitle
+								? '\n#align(center, smallcaps("A Preprint"))'
+								: '')
 					: '';
 			case 'paragraph':
 			case 'blockquote':
@@ -158,7 +203,7 @@ export function serializeTypst(doc: TypDoc) {
 			case 'heading':
 				return '#heading(level: ' + block.attrs.level + ')[' + inline(block.content) + ']' + label;
 			case 'abstract':
-				return '#block(inset: 12pt)[*Abstract* ' + inline(block.content) + ']';
+				return '#abstract[' + inline(block.content) + ']';
 			case 'authors':
 				return authorLine;
 			case 'contents':
@@ -185,13 +230,9 @@ export function serializeTypst(doc: TypDoc) {
 		'#let manuscript-title = ' + quote(title),
 		'#let authors = (' + authors.map((author) => quote(author) + ',').join(' ') + ')',
 		'#set document(title: manuscript-title, author: authors)',
-		'#set page(paper: "a4", numbering: "1")',
-		preprint
-			? '#set text(font: ("New Computer Modern", "Libertinus Serif"), size: 11pt)'
-			: '#set text(font: "Libertinus Serif", size: 12pt)',
-		'#set par(justify: ' + String(preprint) + ')',
+		preprint ? preprintStyle : defaultStyle,
 		'#set math.equation(numbering: "(1)")',
-		preprint || blocks.some(hasCrossReference) ? '#set heading(numbering: "1.")' : '',
+		!preprint && blocks.some(hasCrossReference) ? '#set heading(numbering: "1.")' : '',
 		'',
 		body.join('\n\n'),
 		''
