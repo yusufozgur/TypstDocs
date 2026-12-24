@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Editor } from '@tiptap/core';
 	import type { Node } from '@tiptap/pm/model';
+	import { pagePosition } from './page-position.svelte.js';
 	import { problemOf } from './equations.svelte.js';
 	import { switchLayout } from './equation-layout.js';
 
@@ -30,6 +31,8 @@
 
 	// Use the space beside the text. Narrow panes show the source below the equation.
 	$effect(() => {
+		// Moving the page changes the space beside it without resizing anything.
+		void pagePosition.shift;
 		const equation = document.nodeAt(position) && editor.view.nodeDOM(position);
 		const frame = card.offsetParent;
 		if (!(equation instanceof HTMLElement) || !frame) return;

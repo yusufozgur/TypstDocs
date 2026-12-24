@@ -234,6 +234,10 @@ each figure's position. Images keep the size they have in the
 text and shrink only when the margin is too narrow. Panes narrower than 640 pixels keep figures inline. This is
 a personal view setting stored in the browser.
 
+Dragging the left or right edge of the page moves it sideways within the free space of
+its pane, without changing the zoom. It snaps to the center, and a double-click centers
+it. The browser stores the position.
+
 The Document tab can number sections in the editor and the outline as 1.1 or 1.a. The
 browser stores this view setting. Templates choose the numbering of exports.
 

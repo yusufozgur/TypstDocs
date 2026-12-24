@@ -13,6 +13,8 @@
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
 	import { headingNumbers } from './heading-numbers.svelte.js';
+	import PageEdges from './PageEdges.svelte';
+	import { pagePosition } from './page-position.svelte.js';
 	import { zoom } from './zoom.svelte.js';
 	import { figureView, stackFigures } from './margin-figures.svelte.js';
 	import EquationEditor from './EquationEditor.svelte';
@@ -385,6 +387,7 @@
 	onMount(() => {
 		figureView.load();
 		zoom.load();
+		pagePosition.load();
 		headingNumbers.load();
 		const stop = session.start();
 		return () => {
@@ -451,6 +454,7 @@
 >
 	<div
 		class="sheet"
+		style:--shift={pagePosition.shift}
 		style:--zoom={zoom.percent / 100}
 		style:--font-size={session.fontSize + 'pt'}
 		style:--title={scale.title + 'em'}
@@ -459,6 +463,7 @@
 		style:--small={scale.small + 'em'}
 	>
 		<div bind:this={host}></div>
+		<PageEdges />
 	</div>
 	{#if editor && currentDocument && (chosen === 'equation' || chosen === 'inlineEquation')}
 		<EquationEditor
@@ -545,9 +550,10 @@
 	}
 	.sheet {
 		--text: 100%;
-		max-width: calc(740px * var(--zoom));
-		width: 100%;
-		margin: 8px auto 0;
+		--sheet: min(740px * var(--zoom), 100cqi);
+		position: relative;
+		width: var(--sheet);
+		margin: 8px 0 0 calc((100cqi - var(--sheet)) / 2 * (1 + var(--shift)));
 		background: white;
 		border: 1px solid var(--line);
 		padding: calc(clamp(20px, 5vw, 72px) * var(--zoom));
@@ -571,8 +577,9 @@
 			);
 			width: var(--sheet);
 			padding: var(--pad);
-			margin-left: calc((100cqi - var(--sheet) - var(--side) - var(--gap)) / 2);
-			margin-right: auto;
+			margin-left: calc(
+				(100cqi - var(--sheet) - var(--side) - var(--gap)) / 2 * (1 + var(--shift))
+			);
 		}
 		.aside .sheet :global(figure[data-kind='figure']) {
 			position: absolute;
