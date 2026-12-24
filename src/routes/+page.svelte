@@ -9,6 +9,7 @@
 	const explorer = new Explorer();
 	import { imageFile } from '#lib/document/panels.js';
 	import { dragElement } from '#lib/components/editor/drop-cursor.js';
+	import { formatNumber, headingNumbers } from '#lib/components/editor/heading-numbers.svelte.js';
 	import Icon from '#lib/components/editor/Icon.svelte';
 	import type { IconName } from '#lib/components/editor/icons.js';
 	import UsedIn from '#lib/components/editor/UsedIn.svelte';
@@ -270,6 +271,7 @@
 								<span class="outline-label">{section.title}</span>
 								{section.detail}
 							{:else}
+								{formatNumber(section.counts ?? [], headingNumbers.style)}
 								{section.title}
 							{/if}
 						</button>

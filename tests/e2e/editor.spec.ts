@@ -346,6 +346,14 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await body.press('Enter');
 		await page.getByRole('button', { name: 'Insert reference to Methods' }).click();
 		await expect(body.locator('[data-reference-title="[Methods]"]')).toBeVisible();
+		await page.getByRole('tab', { name: 'Document' }).click();
+		await page.getByLabel('Section numbers').selectOption('1.a');
+		const number = await body
+			.locator('h1')
+			.evaluate((heading) => getComputedStyle(heading, '::before').content);
+		expect(number).toContain('1');
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await expect(page.getByRole('button', { name: '1 Methods', exact: true })).toBeVisible();
 		await page.getByRole('tab', { name: 'Elements' }).click();
 		const element = page.getByRole('button', { name: 'References', exact: true });
 		await element.dragTo(body.locator('h1'));

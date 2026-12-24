@@ -12,6 +12,7 @@
 	import { editing, listSections, listUses, styles, type Section, type Use } from './extensions.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
+	import { headingNumbers } from './heading-numbers.svelte.js';
 	import { zoom } from './zoom.svelte.js';
 	import { figureView, stackFigures } from './margin-figures.svelte.js';
 	import EquationEditor from './EquationEditor.svelte';
@@ -374,6 +375,7 @@
 	onMount(() => {
 		figureView.load();
 		zoom.load();
+		headingNumbers.load();
 		const stop = session.start();
 		return () => {
 			stop();
@@ -433,7 +435,10 @@
 {#if publishing.preview}
 	<Preview {publishing} />
 {/if}
-<div class={['page', { aside: figureView.aside }]} hidden={!editor || publishing.preview}>
+<div
+	class={['page', headingNumbers.style, { aside: figureView.aside }]}
+	hidden={!editor || publishing.preview}
+>
 	<div
 		class="sheet"
 		style:--zoom={zoom.percent / 100}
@@ -599,6 +604,12 @@
 		font-weight: bold;
 		margin: 1em 0 0.45em;
 		scroll-margin-top: 90px;
+	}
+	.decimal .sheet :global([data-decimal]::before) {
+		content: attr(data-decimal) '\2002';
+	}
+	.letters .sheet :global([data-letters]::before) {
+		content: attr(data-letters) '\2002';
 	}
 	.sheet :global(.tiptap h1) {
 		font-size: var(--h1);

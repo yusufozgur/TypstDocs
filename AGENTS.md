@@ -234,6 +234,9 @@ each figure's position. Images keep the size they have in the
 text and shrink only when the margin is too narrow. Panes narrower than 640 pixels keep figures inline. This is
 a personal view setting stored in the browser.
 
+The Document tab can number sections in the editor and the outline as 1.1 or 1.a. The
+browser stores this view setting. Templates choose the numbering of exports.
+
 The zoom button in the toolbar shows the current percentage and opens a slider that scales the page and its text together, so lines keep
 their breaks while the page fits the pane. The browser stores the zoom.
 

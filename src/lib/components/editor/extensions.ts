@@ -5,26 +5,36 @@ import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { tableEditing } from '@tiptap/pm/tables';
 import { showDropTarget } from './drop-cursor.js';
+import { formatNumber } from './heading-numbers.svelte.js';
 import { highlightMatches } from './find.js';
 import { preparePaste } from './clipboard.js';
 import { structureShortcuts } from './structure-commands.js';
 import { history, undo, redo } from '@tiptap/pm/history';
 
-function referenceDecorations(doc: Node) {
-	const titles = new Map(listSections(doc).map(({ id, title }) => [id, title]));
+function numberDecorations(doc: Node) {
+	const sections = listSections(doc);
+	const titles = new Map(sections.map(({ id, title }) => [id, title]));
 	const references: { pos: number; node: Node }[] = [];
 	doc.descendants((node, pos) => {
 		if (node.type.name === 'crossReference') references.push({ pos, node });
 	});
-	return DecorationSet.create(
-		doc,
-		references.map(({ pos, node }) =>
+	return DecorationSet.create(doc, [
+		// The page shows the numbers in the chosen style.
+		...sections.flatMap(({ counts, position }) => {
+			const heading = counts && doc.nodeAt(position - 1);
+			if (!heading) return [];
+			return Decoration.node(position - 1, position - 1 + heading.nodeSize, {
+				'data-decimal': formatNumber(counts, 'decimal'),
+				'data-letters': formatNumber(counts, 'letters')
+			});
+		}),
+		...references.map(({ pos, node }) =>
 			Decoration.node(pos, pos + node.nodeSize, {
 				'data-reference-title':
 					'[' + (titles.get(String(node.attrs.target)) ?? 'Missing reference') + ']'
 			})
 		)
-	);
+	]);
 }
 
 export const editing = Extension.create({
@@ -37,9 +47,9 @@ export const editing = Extension.create({
 			...showDropTarget(),
 			new Plugin<DecorationSet>({
 				state: {
-					init: (_config, state) => referenceDecorations(state.doc),
+					init: (_config, state) => numberDecorations(state.doc),
 					apply: (transaction, decorations) =>
-						transaction.docChanged ? referenceDecorations(transaction.doc) : decorations
+						transaction.docChanged ? numberDecorations(transaction.doc) : decorations
 				},
 				props: {
 					decorations(state) {
@@ -99,6 +109,8 @@ export type Section = {
 	id: string;
 	level: number;
 	title: string;
+	// How many headings of each level precede and include this one.
+	counts?: number[];
 	// The caption of a figure or the source of an equation.
 	detail?: string;
 	position: number;
@@ -109,14 +121,17 @@ export type Section = {
 export function listSections(doc: Node) {
 	const sections: Section[] = [];
 	const counts = { figure: 0, equation: 0 };
+	let headings: number[] = [];
 	let level = 0;
 	doc.descendants((node, pos) => {
 		const kind = node.type.name;
 		const id = node.attrs.id as string;
 		if (kind === 'heading') {
 			level = Number(node.attrs.level);
+			headings = Array.from({ length: level }, (_, i) => headings[i] ?? 0);
+			headings[level - 1]++;
 			const title = node.textContent || 'Untitled section';
-			sections.push({ id, level, title, position: pos + 1 });
+			sections.push({ id, level, title, counts: headings, position: pos + 1 });
 		} else if (kind === 'figure' || kind === 'equation') {
 			sections.push({
 				id,

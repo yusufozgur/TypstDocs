@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { fontSizes } from '#lib/document/typography.js';
+	import { headingNumbers, numberStyles, type NumberStyle } from './heading-numbers.svelte.js';
 	import Icon from './Icon.svelte';
 	import { figureView } from './margin-figures.svelte.js';
 	import type { ManuscriptSession } from './session.svelte.js';
@@ -32,12 +33,27 @@
 </label>
 <p>Applies to the editor, PDF and Typst source. Headings scale with it.</p>
 {#if !publishing.preview}
+	<h3>Editor view</h3>
+	<label>
+		Section numbers
+		<select
+			value={headingNumbers.style}
+			onchange={(event) => headingNumbers.set(event.currentTarget.value as NumberStyle)}
+		>
+			{#each Object.entries(numberStyles) as [style, label] (style)}
+				<option value={style}>{label}</option>
+			{/each}
+		</select>
+	</label>
 	<label class="toggle">
 		<input type="checkbox" checked={figureView.aside} onchange={() => figureView.toggle()} />
 		<Icon name="figures" />
 		Show figures in the margin
 	</label>
-	<p>Changes the editor view only, for all manuscripts in this browser.</p>
+	<p>
+		These change the editor only, for all manuscripts in this browser. The template numbers the
+		sections of exports.
+	</p>
 {/if}
 
 <style>
@@ -50,11 +66,17 @@
 	.toggle {
 		display: flex;
 		align-items: center;
-		margin-top: 20px;
-		padding-top: 20px;
-		border-top: 1px solid var(--line);
+		margin-top: 14px;
 	}
-	[type='number'] {
+	h3 {
+		margin: 20px 0 12px;
+		padding-top: 16px;
+		border-top: 1px solid var(--line);
+		font-size: 13px;
+		font-weight: 600;
+	}
+	[type='number'],
+	select {
 		width: 100%;
 		padding: 7px 9px;
 		border: 1px solid var(--line);
