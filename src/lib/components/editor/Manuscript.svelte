@@ -12,16 +12,17 @@
 	import { editing, listSections, styles, type Section } from './extensions.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
+	import { zoom } from './zoom.svelte.js';
 	import { figureView, stackFigures } from './margin-figures.svelte.js';
 	import EquationEditor from './EquationEditor.svelte';
 	import EditorToolbar from './EditorToolbar.svelte';
 	import { BibSources } from './bib-sources.svelte.js';
 	import { componentViews } from './component-views.svelte.js';
-	import EditorInspectors from './EditorInspectors.svelte';
 	import EditorStatus from './EditorStatus.svelte';
 	import Preview from './Preview.svelte';
 	import type PreviewControls from './PreviewControls.svelte';
 	import type DocumentSettings from './DocumentSettings.svelte';
+	import { addPanel } from '#lib/document/panels.js';
 	import { findTemplate } from '#lib/typst/templates/index.js';
 	import FindReplace from './FindReplace.svelte';
 
@@ -61,8 +62,6 @@
 	let chosen = $state('');
 	let chosenAt = $state(0);
 	let source = $state('');
-	let caption = $state('');
-	let panels = $state.raw<Panel[]>([]);
 	let bibs = $state.raw<string[]>([]);
 	let scroll = 0;
 
@@ -77,7 +76,7 @@
 				extensions: [
 					...documentExtensions,
 					editing,
-					componentViews(session, bibSources, relative, () => onfileschange())
+					componentViews(session, bibSources, relative, resolveImage, () => onfileschange())
 				],
 				content,
 				editable,
@@ -133,12 +132,6 @@
 		}
 		return '/api/image?path=' + encodeURIComponent(parts.join('/'));
 	}
-	function decorate() {
-		for (const img of host.querySelectorAll<HTMLImageElement>('img[data-src]')) {
-			const url = resolveImage(img.dataset.src!);
-			if (url && img.getAttribute('src') !== url) img.src = url;
-		}
-	}
 	function selectBlock(e: Editor) {
 		const selected = e.state.selection;
 		const node = selected instanceof NodeSelection ? selected.node : null;
@@ -146,10 +139,6 @@
 		chosenAt = selected.from;
 		if (chosen === 'equation' || chosen === 'inlineEquation') {
 			source = String(node?.attrs.source);
-		}
-		if (chosen === 'figure') {
-			caption = String(node?.attrs.caption);
-			panels = node?.attrs.panels as Panel[];
 		}
 	}
 	function update(attrs: Record<string, unknown>) {
@@ -194,10 +183,10 @@
 			e.chain().focus().setParagraph().run();
 			return;
 		}
-		if (name === 'h1' || name === 'h2') {
+		if (name === 'h1' || name === 'h2' || name === 'h3') {
 			e.chain()
 				.focus()
-				.setHeading({ level: name === 'h1' ? 1 : 2 })
+				.setHeading({ level: Number(name[1]) as 1 | 2 | 3 })
 				.run();
 			return;
 		}
@@ -225,7 +214,7 @@
 		const id = crypto.randomUUID();
 		const attrs =
 			name === 'figure'
-				? { id, panels: value ? [{ src: value, width: 100, breakBefore: false }] : [] }
+				? { id, panels: value ? addPanel([], value) : [] }
 				: name === 'equation'
 					? { id }
 					: {};
@@ -296,7 +285,10 @@
 			const node = editor.state.doc.nodeAt(position);
 			if (node?.type.name === 'figure') {
 				editor.commands.setNodeSelection(position);
-				update({ panels: [...panels, { src: relative(asset), width: 100, breakBefore: false }] });
+				const row = event.target instanceof Element && event.target.closest('.panels');
+				const rows = [...figure.querySelectorAll('.panels')];
+				const index = row ? rows.indexOf(row) : Math.max(0, rows.length - 1);
+				update({ panels: addPanel(node.attrs.panels as Panel[], relative(asset), index) });
 				return true;
 			}
 		}
@@ -331,7 +323,6 @@
 		});
 		sections = listSections(e.state.doc);
 		bibs = [...new Set(groups.filter(Boolean))];
-		queueMicrotask(decorate);
 		currentDocument = e.state.doc;
 		const text = e.getText();
 		words = text.match(/\S+/gu)?.length ?? 0;
@@ -365,6 +356,7 @@
 
 	onMount(() => {
 		figureView.load();
+		zoom.load();
 		const stop = session.start();
 		return () => {
 			stop();
@@ -423,12 +415,11 @@
 {#if session.problem}<p role="alert">{session.problem}</p>{/if}
 {#if publishing.preview}
 	<Preview {publishing} />
-{:else if editor && currentDocument}
-	<EditorInspectors {session} {chosen} {caption} {panels} {update} />
 {/if}
 <div class={['page', { aside: figureView.aside }]} hidden={!editor || publishing.preview}>
 	<div
 		class="sheet"
+		style:--zoom={zoom.percent / 100}
 		style:--font-size={session.fontSize + 'pt'}
 		style:--title={scale.title + 'em'}
 		style:--h1={scale.h1 + 'em'}
@@ -472,15 +463,6 @@
 	.sheet :global(.ProseMirror-selectednode) {
 		outline: 2px solid var(--accent);
 	}
-	.sheet :global(.panels) {
-		display: flex;
-		gap: 6px;
-	}
-	.sheet :global(.panels > div) {
-		flex: 0 1 calc(var(--width) * 1%);
-		min-width: 0;
-		text-align: center;
-	}
 	.sheet :global([data-kind] img) {
 		margin: auto;
 		max-width: 100%;
@@ -513,13 +495,6 @@
 	.sheet :global(figure[data-kind='figure']) {
 		counter-increment: figure;
 	}
-	.sheet :global(figcaption) {
-		font-size: var(--small);
-	}
-	.sheet :global(figcaption::before) {
-		content: 'Figure ' counter(figure) ': ';
-		font-weight: bold;
-	}
 	.sheet :global([data-reference-title] > span) {
 		display: none;
 	}
@@ -527,12 +502,13 @@
 		content: attr(data-reference-title);
 	}
 	.sheet {
-		max-width: 740px;
+		--text: 100%;
+		max-width: calc(740px * var(--zoom));
 		width: 100%;
 		margin: 8px auto 0;
 		background: white;
 		border: 1px solid var(--line);
-		padding: clamp(20px, 5vw, 72px);
+		padding: calc(clamp(20px, 5vw, 72px) * var(--zoom));
 	}
 	.page {
 		position: relative;
@@ -545,8 +521,12 @@
 		.aside .sheet {
 			--side: clamp(190px, 30cqi, 480px);
 			--gap: 24px;
-			--pad: clamp(20px, 5cqi, 64px);
-			--sheet: min(740px, 100cqi - var(--side) - var(--gap));
+			--pad: calc(clamp(20px, 5cqi, 64px) * var(--zoom));
+			--sheet: min(740px * var(--zoom), 100cqi - var(--side) - var(--gap));
+			/* Figures keep the size they have inside the text, where borders and padding take 20px. */
+			--text: calc(
+				min(740px * var(--zoom), 100cqi) - 2 * clamp(20px, 5vw, 72px) * var(--zoom) - 20px
+			);
 			width: var(--sheet);
 			padding: var(--pad);
 			margin-left: calc((100cqi - var(--sheet) - var(--side) - var(--gap)) / 2);
@@ -558,13 +538,6 @@
 			width: var(--side);
 			margin: var(--shift, 0px) 0 0;
 			background: white;
-		}
-		/* Sizes relative to the text would be tiny here. Fill the margin and keep the proportions. */
-		.aside .sheet :global(.panels > div) {
-			flex: var(--width) 1 0;
-		}
-		.aside .sheet :global(.panels img) {
-			width: 100%;
 		}
 		/* A line across the text marks the figure's position. */
 		.aside .sheet :global(figure[data-kind='figure']::before),
@@ -588,7 +561,7 @@
 		outline: none;
 		min-height: 47vh;
 		font:
-			var(--font-size) / 1.75 Georgia,
+			calc(var(--font-size) * var(--zoom)) / 1.75 Georgia,
 			serif;
 		overflow-wrap: anywhere;
 	}

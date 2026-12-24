@@ -117,7 +117,7 @@
 				<FileExplorer
 					workspace="Workspace"
 					{explorer}
-					extension=".bib"
+					accept={/\.bib$/i}
 					onfile={(file: string) => void select(relative(file))}
 				/>
 			</div>

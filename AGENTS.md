@@ -220,11 +220,19 @@ Show figures inline by default. Dropping an image between paragraphs creates
 a figure. Dropping it into a figure adds a panel. Store relative sizes and
 explicit row breaks so authors can split a row using a subtle break control.
 Generate panel labels in reading order and keep captions editable.
+Each figure edits its caption in place. Buttons on an image add an image from the
+workspace to its row, move it to a new row or remove it. Dragging its edge or corner
+resizes it and keeps its aspect ratio. Clicking an image opens a large view with zoom
+and pan. Widths are percentages of the text
+width, and a row never exceeds the text.
 
-A toggle in the toolbar and the Document tab moves figures into the margin beside the text. A thin line marks
-each figure's position. Each row of panels fills the margin and keeps its proportions.
-Panes narrower than 640 pixels keep figures inline. This is
+A checkbox in the Document tab moves figures into the margin beside the text. A thin line marks
+each figure's position. Images keep the size they have in the
+text and shrink only when the margin is too narrow. Panes narrower than 640 pixels keep figures inline. This is
 a personal view setting stored in the browser.
+
+The zoom button in the toolbar shows the current percentage and opens a slider that scales the page and its text together, so lines keep
+their breaks while the page fits the pane. The browser stores the zoom.
 
 The Document tab in the right pane sets the body font size in points. It stays
 available during preview. The manuscript stores the size in

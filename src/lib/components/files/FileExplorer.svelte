@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import type { WorkspaceEntry } from '#lib/server/workspace.js';
+	import { imageFile } from '#lib/document/panels.js';
 	import type { Explorer } from './explorer.svelte.js';
 
 	let {
@@ -9,14 +10,14 @@
 		onfile,
 		oncreate,
 		onmutate,
-		extension
+		accept
 	}: {
 		workspace: string;
 		explorer: Explorer;
 		onfile: (path: string) => void;
 		oncreate?: (path: string, manuscript: boolean) => Promise<void>;
 		onmutate?: (path: string, name?: string) => Promise<void>;
-		extension?: string;
+		accept?: RegExp;
 	} = $props();
 	let tree: HTMLDivElement;
 	type Action = 'manuscript' | 'file' | 'rename';
@@ -188,7 +189,7 @@
 {#snippet row(item: WorkspaceEntry, parent: string | null)}
 	{@const folder = item.kind === 'directory'}
 	{@const info = explorer.folders.get(item.path)}
-	{@const image = /\.(png|jpe?g|webp|svg|gif)$/i.test(item.name)}
+	{@const image = imageFile.test(item.name)}
 	<div class={['entry', { folder, root: !parent }]}>
 		<button
 			type="button"
@@ -317,9 +318,7 @@
 			{:else if !info.entries.length}
 				{#if draft?.anchor !== item.path}<p>Empty folder</p>{/if}
 			{:else}
-				{#each info.entries.filter((entry) => !extension || entry.kind === 'directory' || entry.name
-							.toLowerCase()
-							.endsWith(extension)) as child (child.path)}
+				{#each info.entries.filter((entry) => !accept || entry.kind === 'directory' || accept.test(entry.name)) as child (child.path)}
 					{@render row(child, item.path)}
 				{/each}
 			{/if}

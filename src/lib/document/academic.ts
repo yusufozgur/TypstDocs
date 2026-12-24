@@ -1,5 +1,6 @@
 import type { DOMOutputSpec } from '@tiptap/pm/model';
 import { Node } from '@tiptap/core';
+import { panelRows } from './panels.js';
 import type { Panel } from './typdoc.generated.js';
 export const blocks = {
 	authors: 'Authors',
@@ -155,17 +156,17 @@ export const academic = [
 		parseHTML: () => [{ tag: 'figure[data-kind="figure"][data-panels]' }],
 		renderHTML({ node }) {
 			const panels = node.attrs.panels as Panel[];
-			const rows: [string, { class: string }, ...DOMOutputSpec[]][] = [];
-			panels.forEach((panel, i) => {
-				if (!i || panel.breakBefore) rows.push(['div', { class: 'panels' }]);
-				const row = rows.at(-1)!;
-				row.push([
+			let i = 0;
+			const rows = panelRows(panels).map((row): DOMOutputSpec => [
+				'div',
+				{ class: 'panels' },
+				...row.map((panel): DOMOutputSpec => [
 					'div',
 					{ style: '--width:' + panel.width },
 					['img', { 'data-src': panel.src, alt: panel.src }],
-					panels.length > 1 ? String.fromCharCode(97 + i) + '.' : ''
-				]);
-			});
+					panels.length > 1 ? String.fromCharCode(97 + i++) + '.' : ''
+				])
+			]);
 			return [
 				'figure',
 				{

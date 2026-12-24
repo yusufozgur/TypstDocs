@@ -268,8 +268,33 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(figure).toBeVisible();
 		await file.dragTo(figure);
 		await expect(figure.locator('img')).toHaveCount(2);
-		await page.getByText('↵ New row').click();
+		await page.getByRole('button', { name: 'Start a new row at panel 2' }).click();
 		await expect(figure.locator('.panels')).toHaveCount(2);
+		await page.getByRole('button', { name: 'Add an image to row 2' }).first().click();
+		await figure.locator('.picker').getByRole('button', { name: image }).click();
+		await expect(figure.locator('.panels').last().locator('img')).toHaveCount(2);
+		const picture = figure.locator('.image').first();
+		const before = (await picture.boundingBox())!;
+		await picture.hover();
+		const corner = (await picture.locator('.corner').boundingBox())!;
+		await page.mouse.move(corner.x + 6, corner.y + 6);
+		await page.mouse.down();
+		await page.mouse.move(corner.x + 6 - before.width / 2, corner.y, { steps: 5 });
+		await page.mouse.up();
+		const after = (await picture.boundingBox())!;
+		expect(after.width / before.width).toBeCloseTo(0.5, 1);
+		expect(after.width / after.height).toBeCloseTo(before.width / before.height, 1);
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		expect(await readFile(path, 'utf8')).toMatch(/"width": ?(49|50|51)\b/);
+		await picture.locator('img').click();
+		const viewer = page.getByRole('dialog', { name: 'Image ' + image });
+		await expect(viewer).toBeVisible();
+		const enlarged = viewer.getByRole('img');
+		await enlarged.hover();
+		await page.mouse.wheel(0, -500);
+		await expect(enlarged).toHaveAttribute('style', /scale\(2\.7/);
+		await page.keyboard.press('Escape');
+		await expect(viewer).toHaveCount(0);
 		await page.getByLabel('Figure caption').fill('Optics');
 		await page.locator('aside').getByRole('button', { name: bib }).dragTo(body);
 		const references = body.locator('[data-kind="bibliography"]');
@@ -572,23 +597,46 @@ test('scrolls to search matches and moves figures into the margin', async ({ pag
 		const body = page.getByLabel('Manuscript body');
 		const text = body.getByText('Before');
 		await expect(body.locator('figure img')).toHaveCount(2);
-		const toggle = page.getByRole('button', { name: 'Show figures in the margin' });
-		await toggle.click();
-		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-		const box = async (name: string) => (await body.getByText(name).boundingBox())!;
+		await page.getByRole('tab', { name: 'Document' }).click();
+		const toggle = page.getByRole('checkbox', { name: 'Show figures in the margin' });
+		const inline = (await body.locator('figure .image').first().boundingBox())!;
+		await toggle.check();
+		await expect(toggle).toBeChecked();
+		const box = async (name: string) =>
+			(await body
+				.locator('figure')
+				.nth(name === 'one' ? 0 : 1)
+				.boundingBox())!;
 		await expect.poll(async () => (await box('two')).y - (await box('one')).y).toBeGreaterThan(90);
 		const column = (await text.boundingBox())!;
 		expect((await box('one')).x).toBeGreaterThan(column.x + column.width);
-		const picture = (await body.locator('figure img').first().boundingBox())!;
-		const margin = (await body.locator('figure').first().boundingBox())!;
-		expect(picture.width).toBeGreaterThan(margin.width - 24);
+		const margin = body.locator('figure .image').first();
+		expect((await margin.boundingBox())!.width).toBeCloseTo(inline.width, 0);
+		await margin.hover();
+		const edge = (await margin.locator('.edge').boundingBox())!;
+		await page.mouse.move(edge.x + 4, edge.y + 20);
+		await page.mouse.down();
+		await page.mouse.move(edge.x + 34, edge.y + 20, { steps: 3 });
+		await page.mouse.up();
+		await expect
+			.poll(async () => Math.abs((await margin.boundingBox())!.width - inline.width - 30))
+			.toBeLessThan(5);
 		await page.reload();
-		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-		await page.getByRole('tab', { name: 'Document' }).click();
-		const setting = page.getByRole('checkbox', { name: 'Show figures in the margin' });
-		await expect(setting).toBeChecked();
-		await setting.uncheck();
-		await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+		await expect(toggle).toBeChecked();
+		await toggle.uncheck();
+		const width = (await text.boundingBox())!.width;
+		const zoom = page.getByRole('button', { name: 'Zoom' });
+		await zoom.click();
+		await page.getByLabel('Zoom level').fill('80');
+		await expect(body).toHaveCSS('font-size', '12.8px');
+		expect((await text.boundingBox())!.width / width).toBeCloseTo(0.8, 1);
+		await page.reload();
+		await expect(body).toHaveCSS('font-size', '12.8px');
+		await expect(page.getByLabel('Zoom level')).toHaveCount(0);
+		await expect(zoom).toHaveText('80%');
+		await zoom.click();
+		await page.getByLabel('Zoom level').dblclick();
+		await expect(body).toHaveCSS('font-size', '16px');
 
 		const needle = body.locator('.current-match');
 		await expect(body.getByText('Needle')).not.toBeInViewport();

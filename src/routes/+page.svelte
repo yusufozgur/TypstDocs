@@ -7,6 +7,9 @@
 	import type { PageProps } from './$types';
 	let { data }: Pick<PageProps, 'data'> = $props();
 	const explorer = new Explorer();
+	import { imageFile } from '#lib/document/panels.js';
+	import Icon from '#lib/components/editor/Icon.svelte';
+	import type { IconName } from '#lib/components/editor/icons.js';
 	import type { Section } from '#lib/components/editor/extensions.js';
 	let sections = $state<Section[]>([]);
 	let counts = $state({ words: 0, characters: 0 });
@@ -36,10 +39,11 @@
 		title: 'Title',
 		h1: 'Heading 1',
 		h2: 'Heading 2',
+		h3: 'Heading 3',
 		paragraph: 'Paragraph',
 		...blocks,
 		footnote: 'Footnote'
-	});
+	}) as [IconName, string][];
 	let second = $state.raw<EditorHandle>();
 	async function unsplit(prepared = false) {
 		if (!prepared && second && !(await second.close())) return false;
@@ -63,7 +67,7 @@
 		SourceHandle | undefined
 	>;
 	function isImage(path: string) {
-		return /\.(png|jpe?g|webp|gif|svg)$/i.test(path);
+		return imageFile.test(path);
 	}
 	function canSplit(path: string) {
 		return !split && (path.endsWith('.typdoc') || (isImage(path) && !sourceImages.includes(path)));
@@ -221,13 +225,16 @@
 			<div class="samples">
 				{#each elements as [kind, label] (kind)}<button
 						type="button"
-						class="text-left hover:underline"
+						class="flex items-center gap-2.5 text-left hover:underline"
 						draggable="true"
 						ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-kind', kind)}
 						onclick={() => (secondary ? second : editors[active])?.insert(kind)}
 					>
+						<Icon name={kind} />
 						{#if kind === 'title'}<strong class="title-sample">{label}</strong>
-						{:else if kind === 'h1'}<strong>{label}</strong>{:else if kind === 'h2'}<b>
+						{:else if kind === 'h1'}<strong>
+								{label}
+							</strong>{:else if kind === 'h2' || kind === 'h3'}<b>
 								{label}
 							</b>{:else}{label}{/if}
 					</button>{/each}

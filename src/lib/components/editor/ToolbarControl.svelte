@@ -1,41 +1,28 @@
-<script module lang="ts">
-	const paths = {
-		chevron: 'm6 9 6 6 6-6',
-		bulletList: 'M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01',
-		orderedList:
-			'M11 6h10M11 12h10M11 18h10M3.5 4.5l2-1.5v7M3 16c0-2.7 4.5-2.7 4.5 0 0 1.7-4.5 3-4.5 5h4.5',
-		quote: 'M4 6v12M9 8h4v4c0 2-1 3-3 4m6-8h4v4c0 2-1 3-3 4',
-		code: 'm8 6-6 6 6 6m8-12 6 6-6 6',
-		table: 'M3 4h18v16H3zM3 10h18M3 15h18M9 4v16m6-16v16',
-		tableActions: 'M3 5h12v14H3zm0 5h12m-7-5v14m11-10 2 2-2 2',
-		undo: 'm8 5-5 5 5 5m-5-5h12a5 5 0 0 1 0 10h-3',
-		redo: 'm16 5 5 5-5 5m5-5H9a5 5 0 0 0 0 10h3',
-		figures: 'M3 5h9M3 10h18M3 15h9M3 20h9M15 5h6v10h-6z',
-		find: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.8 4.2L21 21',
-		preview: 'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
-		edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
-		takeControl: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0m-4 7v3'
-	} as const;
-</script>
-
 <script lang="ts">
+	import Icon from './Icon.svelte';
+	import type { IconName } from './icons.js';
+
 	type Option = { value: string; label: string };
 	let {
 		label,
 		icon,
 		modes,
 		symbol,
+		detail,
 		disabled,
 		pressed,
+		expanded,
 		onclick,
 		options,
 		value,
 		onchange
 	}: {
 		label: string;
-		icon?: keyof typeof paths;
-		modes?: { icon: keyof typeof paths; current: boolean }[];
+		icon?: IconName;
+		modes?: { icon: IconName; current: boolean }[];
 		symbol?: string;
+		detail?: string;
+		expanded?: boolean;
 		disabled?: boolean;
 		pressed?: boolean;
 		onclick?: () => void;
@@ -52,18 +39,14 @@
 	}
 </script>
 
-{#snippet drawing(name: keyof typeof paths)}
-	<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
-		<path d={paths[name]} />
-	</svg>
-{/snippet}
 {#snippet art()}
 	{#if modes}
 		{#each modes as mode (mode.icon)}
-			<span class:current={mode.current}>{@render drawing(mode.icon)}</span>
+			<span class:current={mode.current}><Icon name={mode.icon} /></span>
 		{/each}
 	{:else if icon}
-		{@render drawing(icon)}
+		<Icon name={icon} />
+		{#if detail}<span class="detail">{detail}</span>{/if}
 	{:else}
 		<span class="symbol" class:italic={symbol === 'I'} aria-hidden="true">{symbol}</span>
 	{/if}
@@ -78,9 +61,7 @@
 	{#if options}
 		<span class="select-icon" aria-hidden="true">
 			{@render art()}
-			<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
-				<path d={paths.chevron} />
-			</svg>
+			<Icon name="chevron" size={12} />
 		</span>
 		<select aria-label={label} {disabled} {value} {onchange}>
 			{#each options as option (option.value)}
@@ -92,6 +73,7 @@
 			type="button"
 			aria-label={label}
 			aria-pressed={pressed}
+			aria-expanded={expanded}
 			class:modes
 			{disabled}
 			{onclick}
@@ -121,6 +103,7 @@
 	}
 	button:hover:not(:disabled),
 	button[aria-pressed='true'],
+	button[aria-expanded='true'],
 	.control:has(select:hover:not(:disabled)) .select-icon {
 		background: var(--selected);
 	}
@@ -151,13 +134,9 @@
 		font-family: Georgia, serif;
 		font-style: italic;
 	}
-	svg {
-		flex: none;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.65;
-		stroke-linecap: round;
-		stroke-linejoin: round;
+	.detail {
+		color: var(--muted);
+		font-size: 12px;
 	}
 	select {
 		position: absolute;

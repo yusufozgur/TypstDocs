@@ -2,7 +2,7 @@
 	import type { Editor } from '@tiptap/core';
 	import ToolbarControl from './ToolbarControl.svelte';
 	import type { Level } from '@tiptap/extension-heading';
-	import { figureView } from './margin-figures.svelte.js';
+	import { zoom, zoomRange } from './zoom.svelte.js';
 	import { undo, redo } from '@tiptap/pm/history';
 	import { styles } from './extensions.js';
 	import type { ManuscriptSession } from './session.svelte.js';
@@ -39,14 +39,19 @@
 		togglePreview: () => void;
 	} = $props();
 
-	const blockStyles = [
+	// Offer three heading levels, plus the current one in documents that use more.
+	const blockStyles = $derived([
 		{ value: '0', label: 'Paragraph' },
-		...[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: 'Heading ' + n }))
-	];
+		...[1, 2, 3, ...(Number(format) > 3 ? [Number(format)] : [])].map((n) => ({
+			value: String(n),
+			label: 'Heading ' + n
+		}))
+	]);
 	const tableOptions = [
 		{ value: '', label: 'Table actions' },
 		...Object.keys(tableActions).map((label) => ({ value: label, label }))
 	];
+	let zooming = $state(false);
 	const markNames = {
 		bold: 'Bold',
 		italic: 'Italic',
@@ -160,13 +165,27 @@
 			</div>
 		</fieldset>
 		<div class="group">
-			<ToolbarControl
-				label="Show figures in the margin"
-				icon="figures"
-				pressed={figureView.aside}
-				onclick={() => figureView.toggle()}
-			/>
 			<ToolbarControl label="Find" icon="find" onclick={toggleFind} />
+		</div>
+		<div class="group zoom">
+			<ToolbarControl
+				label="Zoom"
+				icon="zoom"
+				detail={zoom.percent + '%'}
+				expanded={zooming}
+				onclick={() => (zooming = !zooming)}
+			/>
+			{#if zooming}
+				<input
+					type="range"
+					aria-label="Zoom level"
+					title="Double-click for 100%"
+					{...zoomRange}
+					value={zoom.percent}
+					oninput={(event) => zoom.set(event.currentTarget.valueAsNumber)}
+					ondblclick={() => zoom.set(100)}
+				/>
+			{/if}
 		</div>
 	{/if}
 	<span class="status" role="status">{session.status}</span>
@@ -213,6 +232,11 @@
 	fieldset + .group {
 		border-left: 1px solid var(--line);
 		padding-left: 3px;
+	}
+	.zoom input {
+		width: 90px;
+		margin: 0 6px;
+		accent-color: var(--accent);
 	}
 	.retry {
 		padding: 5px 9px;

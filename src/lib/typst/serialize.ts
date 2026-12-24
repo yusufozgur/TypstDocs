@@ -1,5 +1,6 @@
 import type { TypDoc, Inline, Panel } from '../document/typdoc.generated.js';
 import { fontSizes } from '../document/typography.js';
+import { panelRows } from '../document/panels.js';
 import { findTemplate, htmlStyle, type TextScale } from './templates/index.js';
 
 function quote(value: string) {
@@ -61,13 +62,8 @@ function inline(nodes: Inline = []) {
 
 function figure(panels: Panel[], html: boolean) {
 	if (!panels.length) throw new Error('Add an image to the empty figure.');
-	const rows: Panel[][] = [];
-	for (const panel of panels) {
-		if (!rows.length || panel.breakBefore) rows.push([]);
-		rows.at(-1)!.push(panel);
-	}
 	let i = 0;
-	return rows
+	return panelRows(panels)
 		.map((row) => {
 			const columns = row.map((p) => p.width + 'fr').join(', ');
 			const cells = row.map(
@@ -82,7 +78,11 @@ function figure(panels: Panel[], html: boolean) {
 			);
 			// Typst's HTML export ignores grids and their contents.
 			if (html) return cells.map((cell) => '#box' + cell).join(' ');
-			return '#grid(columns: (' + columns + ',), gutter: 8pt, ' + cells.join(', ') + ')';
+			const grid = 'grid(columns: (' + columns + ',), gutter: 8pt, ' + cells.join(', ') + ')';
+			const width = row.reduce((sum, panel) => sum + panel.width, 0);
+			return row.length > 1 && width < 100
+				? '#block(width: ' + width + '%, ' + grid + ')'
+				: '#' + grid;
 		})
 		.join('\n\n');
 }
