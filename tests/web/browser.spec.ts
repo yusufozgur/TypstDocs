@@ -348,3 +348,20 @@ test('keeps a selected reference when text is typed', async ({ page }) => {
 	await expect(reference).toHaveCount(1);
 	expect(problems).toEqual([]);
 });
+
+test('drags a reference from the arrow in the outline', async ({ page }) => {
+	await page.addInitScript(() => {
+		DataTransfer.prototype.setDragImage = (image, x) =>
+			(document.documentElement.dataset.ghost = x + ' ' + image.textContent);
+	});
+	const { body, problems } = await openExample(page);
+	const paragraph = body.locator('p', { hasText: 'switch to the preview to view' });
+	await page
+		.getByRole('button', { name: 'Insert reference to Figure 1' })
+		.dragTo(paragraph, { targetPosition: { x: 120, y: 12 } });
+	const reference = paragraph.locator('[data-kind="crossReference"]');
+	await expect(reference).toHaveCount(1);
+	await expect(reference).toHaveAttribute('data-reference-title', '[Figure 1]');
+	await expect(page.locator('html')).toHaveAttribute('data-ghost', /^12\s+Figure 1\s+This frog/);
+	expect(problems).toEqual([]);
+});

@@ -52,6 +52,13 @@
 		footnote: 'Footnote'
 	}) as [IconName, string][];
 	let second = $state.raw<EditorHandle>();
+	function dragReference(event: DragEvent & { currentTarget: HTMLElement }, id: string) {
+		event.dataTransfer?.setData('application/x-typstdocs-ref', id);
+		// Dragging the arrow shows its entry under the pointer, as dragging the entry does.
+		const entry = event.currentTarget.previousElementSibling;
+		if (!entry) return;
+		event.dataTransfer?.setDragImage(entry, 12, entry.clientHeight / 2);
+	}
 	let shell = $state.raw<{ reveal: () => void }>();
 	function jump(position: number) {
 		(secondary ? second : editors[active])?.jump(position);
@@ -286,8 +293,7 @@
 							type="button"
 							class="outline-target py-2 text-left hover:underline"
 							draggable={!!section.id}
-							ondragstart={(event) =>
-								event.dataTransfer?.setData('application/x-typstdocs-ref', section.id)}
+							ondragstart={(event) => dragReference(event, section.id)}
 							onclick={() => jump(section.position)}
 						>
 							{#if section.detail !== undefined}
@@ -302,7 +308,9 @@
 							<button
 								type="button"
 								class="insert-reference"
-								title={'Insert reference to ' + section.title}
+								title={'Insert reference to ' + section.title + ' (click or drag)'}
+								draggable="true"
+								ondragstart={(event) => dragReference(event, section.id)}
 								aria-label={'Insert reference to ' + section.title}
 								onclick={() =>
 									(secondary ? second : editors[active])?.insert('crossReference', section.id)}
@@ -525,6 +533,10 @@
 		padding: 4px;
 		border-radius: 4px;
 		color: var(--muted);
+	}
+	/* The entry looks the same in the drag image as when it is dragged itself. */
+	.outline-target:has(+ .insert-reference:active) {
+		text-decoration: underline;
 	}
 	.insert-reference:hover {
 		background: var(--hover);
