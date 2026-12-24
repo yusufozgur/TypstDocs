@@ -1,14 +1,24 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { readFile, rm, writeFile } from 'node:fs/promises';
+
+async function createManuscript(page: Page, path: string) {
+	const root = page.locator('button[data-path="."]');
+	await root.hover();
+	await root
+		.locator('..')
+		.getByRole('button', { name: /^New manuscript in / })
+		.click();
+	const filename = page.getByLabel('Manuscript filename');
+	await filename.fill(path);
+	await filename.press('Enter');
+}
 
 test('writes, saves and reopens a manuscript', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
 		await page.goto('/');
-		await page.locator('nav').getByLabel('New manuscript').click();
-		await page.getByLabel('Filename').fill(path);
-		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		await createManuscript(page, path);
 		const body = page.getByLabel('Manuscript body');
 		await expect(body).toBeVisible();
 		await page.getByLabel('Manuscript title').fill('Light & λ');
@@ -47,9 +57,7 @@ test('autosaves and fences the prior writer after takeover', async ({ page, cont
 	const second = await context.newPage();
 	try {
 		await page.goto('/');
-		await page.locator('nav').getByLabel('New manuscript').click();
-		await page.getByLabel('Filename').fill(path);
-		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		await createManuscript(page, path);
 		await page.getByLabel('Manuscript title').fill('Saved via debounce');
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await second.goto('/');
@@ -76,9 +84,7 @@ test('inserts a rendered equation, reopens it and typesets the result', async ({
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
 		await page.goto('/');
-		await page.locator('nav').getByLabel('New manuscript').click();
-		await page.getByLabel('Filename').fill(path);
-		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		await createManuscript(page, path);
 		await page.getByLabel('Manuscript body').click();
 		await page.getByRole('tab', { name: 'Elements' }).click();
 		await page.getByRole('button', { name: 'Equation', exact: true }).click();
@@ -120,9 +126,7 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await file.click();
 		await expect(page.getByAltText(image)).toBeVisible();
 		await page.getByLabel('Close ' + image).click();
-		await page.locator('nav').getByLabel('New manuscript').click();
-		await page.getByLabel('Filename').fill(path);
-		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		await createManuscript(page, path);
 		const body = page.getByLabel('Manuscript body');
 		await file.dragTo(body);
 		const figure = body.locator('figure');
@@ -178,9 +182,7 @@ test('selects and edits a BibTeX file, refreshes citation keys and preserves con
 	await writeFile(existing, '@book{existingkey, title={Existing}}', { flag: 'wx' });
 	try {
 		await page.goto('/');
-		await page.locator('nav').getByLabel('New manuscript').click();
-		await page.getByLabel('Filename').fill(path);
-		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		await createManuscript(page, path);
 		const body = page.getByLabel('Manuscript body');
 		await expect(body).toBeEditable();
 		await page.getByRole('button', { name: 'Document settings' }).click();
@@ -228,9 +230,7 @@ test('edits lists, quotes, code, tables and inline math, then saves and exports'
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
 		await page.goto('/');
-		await page.locator('nav').getByLabel('New manuscript').click();
-		await page.getByLabel('Filename').fill(path);
-		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		await createManuscript(page, path);
 		const body = page.getByLabel('Manuscript body');
 		await body.click();
 		await page.keyboard.type('Sample sample');
@@ -299,9 +299,7 @@ test('pastes academic nodes with fresh IDs and retargets the copied cross-refere
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
 		await page.goto('/');
-		await page.locator('nav').getByLabel('New manuscript').click();
-		await page.getByLabel('Filename').fill(path);
-		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		await createManuscript(page, path);
 		const body = page.getByLabel('Manuscript body');
 		await body.click();
 		const paste = (html: string) =>

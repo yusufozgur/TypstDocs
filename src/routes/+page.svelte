@@ -41,9 +41,6 @@
 		string,
 		EditorHandle | undefined
 	>;
-	let dialog: HTMLDialogElement;
-	let name = $state('');
-	let error = $state('');
 	function openFile(path: string) {
 		if (!/\.(typdoc|png|jpe?g|webp|gif|svg)$/i.test(path)) return;
 		if (!paths.includes(path)) paths.push(path);
@@ -60,25 +57,9 @@
 			explorer.selected = active || null;
 		}
 	}
-	async function create() {
-		const path = name.trim().endsWith('.typdoc') ? name.trim() : name.trim() + '.typdoc';
-		if (!name.trim() || path === '.typdoc') {
-			error = 'Enter a filename.';
-			return;
-		}
-		try {
-			await requestDocument('create', path);
-			openFile(path);
-			explorer.refresh();
-			dialog.close();
-		} catch (e) {
-			error = String(e);
-		}
-	}
-	function newDocument() {
-		name = '';
-		error = '';
-		dialog.showModal();
+	async function create(path: string) {
+		await requestDocument('create', path);
+		openFile(path);
 	}
 	onMount(() => {
 		if (data.document) openFile(data.document);
@@ -88,7 +69,7 @@
 <svelte:head><title>TypstDocs</title></svelte:head>
 <AppShell workspace={data.workspace}>
 	{#snippet left()}
-		<FileExplorer workspace={data.workspace} {explorer} onfile={openFile} />
+		<FileExplorer workspace={data.workspace} {explorer} onfile={openFile} oncreate={create} />
 	{/snippet}
 	{#snippet right(tab)}
 		{#if tab === 2}
@@ -142,46 +123,25 @@
 			<p>{tab === 0 ? 'Section headings will appear here.' : 'Cited works will appear here.'}</p>
 		{/if}
 	{/snippet}
-	<dialog bind:this={dialog}>
-		<form
-			onsubmit={(event) => {
-				event.preventDefault();
-				void create();
-			}}
-		>
-			<h2>New manuscript</h2>
-			<label>Filename<input required placeholder="paper.typdoc" bind:value={name} /></label>
-			{#if error}<p role="alert">{error}</p>{/if}
-			<div class="flex justify-end gap-4">
-				<button type="button" onclick={() => dialog.close()}>Cancel</button><button
-					class="primary"
-					type="submit"
-				>
-					Create
-				</button>
-			</div>
-		</form>
-	</dialog>
-	<nav aria-label="Open files">
-		{#each paths as path (path)}
-			<div class={active === path ? 'current' : ''}>
-				<button type="button" title={path} onclick={() => openFile(path)}>
-					{path.split('/').at(-1)}
-				</button>
-				<button type="button" aria-label={'Close ' + path} onclick={() => void close(path)}>
-					×
-				</button>
-			</div>
-		{/each}
-		<button type="button" aria-label="New manuscript" title="New manuscript" onclick={newDocument}>
-			＋
-		</button>
-		{#if split}<button type="button" onclick={() => void unsplit()}>
-				Close split
-			</button>{:else if active}<button type="button" onclick={() => (split = active)}>
-				Split right
-			</button>{/if}
-	</nav>
+	{#if paths.length || split}
+		<nav aria-label="Open files">
+			{#each paths as path (path)}
+				<div class={active === path ? 'current' : ''}>
+					<button type="button" title={path} onclick={() => openFile(path)}>
+						{path.split('/').at(-1)}
+					</button>
+					<button type="button" aria-label={'Close ' + path} onclick={() => void close(path)}>
+						×
+					</button>
+				</div>
+			{/each}
+			{#if split}<button type="button" onclick={() => void unsplit()}>
+					Close split
+				</button>{:else if active}<button type="button" onclick={() => (split = active)}>
+					Split right
+				</button>{/if}
+		</nav>
+	{/if}
 	<div class={['panes', { split: !!split, empty: !active }]}>
 		{#each paths as path (path)}
 			<article
@@ -245,7 +205,7 @@
 				</g>
 			</svg>
 			<h2>No manuscript open</h2>
-			<button type="button" class="primary" onclick={newDocument}>New manuscript</button>
+			<p>In Files, hover over a folder, right-click it and choose New manuscript.</p>
 		</section>
 	{/if}
 </AppShell>
@@ -328,36 +288,6 @@
 	}
 	b {
 		font-size: 20px;
-	}
-	dialog {
-		margin: auto;
-		padding: 26px;
-		border-radius: 10px;
-		color: inherit;
-		width: min(380px, 95vw);
-	}
-	dialog::backdrop {
-		background: #0005;
-	}
-	input {
-		display: block;
-		width: 100%;
-		border: 1px solid var(--line);
-		padding: 8px;
-		margin: 6px 0 16px;
-		border-radius: 5px;
-	}
-	.primary {
-		background: var(--panel);
-		border: 1px solid var(--line);
-		padding: 9px 15px;
-		border-radius: 6px;
-		font-weight: 600;
-		font-size: 13px;
-		margin-top: 10px;
-	}
-	.primary:hover {
-		background: var(--hover);
 	}
 	nav,
 	nav div {

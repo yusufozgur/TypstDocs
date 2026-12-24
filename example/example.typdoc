@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 3,
+  "metadata": {
+    "title": "",
+    "authors": [],
+    "language": "en"
+  },
+  "bibliographies": [],
+  "publication": {
+    "template": "default",
+    "options": {}
+  },
+  "content": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph"
+      }
+    ]
+  }
+}
