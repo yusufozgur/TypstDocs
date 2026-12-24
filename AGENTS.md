@@ -57,7 +57,7 @@ The decisions below include planned behavior. The editor supports split views,
 autosave, draft recovery, academic elements and on-demand Typst preview.
 The current Typst download contains source only. Keep its dependencies in place.
 
-The authoritative format is `schemas/typdoc-v4.schema.json`. Run
+The authoritative format is `schemas/typdoc-v5.schema.json`. Run
 `pnpm schema:generate` after schema changes. Keep previous schema versions
 for validating inputs before migration. Opening an older document migrates it
 in memory. A legacy metadata title becomes a title block at the top of the
@@ -126,11 +126,12 @@ document order. A section ends at the next heading of equal or higher rank.
 Use stable identifiers for reference targets so renaming or reordering a section
 does not break references.
 
-Author details live in metadata. A draggable author block specifies where to
-display them. Generated blocks such as the table of contents and bibliography
-also record placement. Keep document structure flexible while rejecting invalid
-nesting and duplicate singleton blocks such as the bibliography. Multiple
-plain-text title blocks are allowed. The first nonempty title supplies the
+Author details live in metadata. A draggable author block displays and edits them.
+Exports include authors only when that block is present. Generated blocks such as
+the table of contents and references also record placement. Each references block
+stores its own BibTeX paths, and a manuscript can contain several. Keep document
+structure flexible while rejecting invalid nesting and duplicate singleton blocks
+such as the table of contents. Multiple plain-text title blocks are allowed. The first nonempty title supplies the
 exported document metadata title.
 
 ### Portability
@@ -213,14 +214,16 @@ Generate panel labels in reading order and keep captions editable.
 
 ### Bibliography and cross-references
 
-Document settings selects or creates a workspace BibTeX file and stores its
-manuscript-relative path. Existing documents with multiple bibliography paths
-retain them until the author selects a replacement. The source editor saves
+A references block selects or creates a workspace BibTeX file inline and stores its
+manuscript-relative path. Migrated blocks with multiple paths retain them until
+the author selects a replacement. BibTeX drafts are keyed by file so that moving
+or removing a block does not discard them. The source editor saves
 explicitly and keeps its draft when the file revision on disk has changed.
 BibTeX writes reuse atomic file replacement with a short-lived sidecar lock.
 
-The References pane uses the manuscript's bibliography paths for citation keys
-and lets the author place the bibliography block by clicking or dragging. The
+The References pane lists the citation keys of one references block. A dropdown
+chooses between blocks with different files. Authors add references blocks from
+the Elements pane or by dropping a BibTeX file into the manuscript. The
 outline inserts references to stable IDs. The editor displays target names,
 while Typst resolves native heading, figure and equation numbering in PDF.
 

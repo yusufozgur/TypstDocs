@@ -230,6 +230,8 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(figure.locator('.panels')).toHaveCount(2);
 		await page.getByLabel('Figure caption').fill('Optics');
 		await page.locator('aside').getByRole('button', { name: bib }).dragTo(body);
+		const references = body.locator('[data-kind="bibliography"]');
+		await expect(references).toContainText(bib);
 		await page.getByRole('tab', { name: 'References' }).click();
 		await page.getByRole('button', { name: 'testkey' }).click();
 		await expect(body.getByText('[testkey]')).toBeVisible();
@@ -244,12 +246,10 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await body.press('Enter');
 		await page.getByRole('button', { name: 'Insert reference to Methods' }).click();
 		await expect(body.locator('[data-reference-title="[Methods]"]')).toBeVisible();
-		await page.getByRole('tab', { name: 'References' }).click();
-		const placement = page.getByRole('button', { name: 'Place bibliography' });
-		await placement.click();
-		await expect(body.locator('[data-kind="bibliography"]')).toHaveCount(1);
-		await placement.dragTo(body.locator('h1'));
-		await expect(body.locator('[data-kind="bibliography"]')).toHaveCount(1);
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		const element = page.getByRole('button', { name: 'References', exact: true });
+		await element.dragTo(body.locator('h1'));
+		await expect(references).toHaveCount(2);
 		await expect(figure).toBeVisible();
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await page.getByRole('button', { name: 'Switch to preview' }).click();
@@ -278,7 +278,7 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 	}
 });
 
-test('selects and edits a BibTeX file, refreshes citation keys and preserves conflicting edits', async ({
+test('edits authors and BibTeX files inline and chooses between references blocks', async ({
 	page
 }) => {
 	const base = 'test-' + randomUUID();
@@ -292,37 +292,80 @@ test('selects and edits a BibTeX file, refreshes citation keys and preserves con
 		await createManuscript(page, path);
 		const body = page.getByLabel('Manuscript body');
 		await expect(body).toBeEditable();
-		await page.getByRole('button', { name: 'Document settings' }).click();
-		const settings = page.getByRole('region', { name: 'Document settings' });
-		await settings.getByRole('button', { name: 'Browse workspace' }).click();
-		await settings.getByRole('button', { name: existing, exact: true }).click();
-		const source = page.getByLabel('BibTeX source');
-		await expect(source).toHaveValue('@book{existingkey, title={Existing}}');
-		await page.getByRole('tab', { name: 'References' }).click();
-		await expect(page.getByRole('button', { name: 'existingkey' })).toBeVisible();
-		await page.getByLabel('BibTeX file').fill(bib);
-		await page.getByRole('button', { name: 'Use or create file' }).click();
+		const pane = page.getByRole('complementary', { name: 'Right sidebar' });
+		const elements = pane.getByRole('tab', { name: 'Elements' });
+		const referencesTab = pane.getByRole('tab', { name: 'References' });
+		await elements.click();
+		await pane.getByRole('button', { name: 'Authors' }).click();
+		const authors = body.getByLabel('Authors');
+		await authors.fill('Ada Lovelace');
+		await authors.press('Enter');
+		await authors.pressSequentially('Alan Turing');
+		await expect(authors).toHaveValue('Ada Lovelace\nAlan Turing');
+
+		const blocks = body.locator('[data-kind="bibliography"]');
+		const element = pane.getByRole('button', { name: 'References', exact: true });
+		await element.click();
+		await blocks.getByRole('button', { name: 'Browse workspace' }).click();
+		await blocks.getByRole('button', { name: existing, exact: true }).click();
+		await expect(blocks.getByLabel('BibTeX file')).toHaveCount(0);
+		await referencesTab.click();
+		const choice = pane.getByLabel('References block');
+		await expect(pane.getByRole('button', { name: 'existingkey' })).toBeVisible();
+		await expect(choice).toHaveCount(0);
+
+		await elements.click();
+		await element.click();
+		await expect(blocks).toHaveCount(2);
+		await blocks.getByLabel('BibTeX file').fill(bib);
+		await blocks.getByRole('button', { name: 'Use or create file' }).click();
+		const source = body.getByLabel('BibTeX source of ' + bib);
 		await expect(source).toHaveValue('');
 		await expect.poll(() => readFile(bib, 'utf8')).toBe('');
 		await source.fill(entry);
 		await source.press('Control+s');
-		const citation = page.getByRole('button', { name: 'newkey' });
+		await expect(body.getByText('BibTeX saved')).toBeVisible();
+
+		await referencesTab.click();
+		await choice.selectOption(bib);
+		const citation = pane.getByRole('button', { name: 'newkey' });
 		await expect(citation).toBeVisible();
-		await expect(page.getByRole('button', { name: 'existingkey' })).toHaveCount(0);
-		await page.getByRole('button', { name: 'Document settings' }).click();
-		await citation.dragTo(body);
+		await expect(pane.getByRole('button', { name: 'existingkey' })).toHaveCount(0);
+		await citation.click();
 		await expect(body.getByText('[newkey]')).toBeVisible();
-		await page.getByRole('button', { name: 'Document settings' }).click();
+
 		await writeFile(bib, entry + '\n% externally edited');
 		const draft = entry + '\n% editor draft';
 		await source.fill(draft);
-		await page.getByRole('button', { name: 'Save BibTeX' }).click();
-		await expect(page.getByRole('alert')).toContainText('changed on disk');
+		await body.getByRole('button', { name: 'Save BibTeX' }).click();
+		await expect(body.getByRole('alert')).toContainText('changed on disk');
+		// Moving the block recreates its view. The draft must survive.
+		await blocks.filter({ hasText: bib }).getByText('References').dragTo(authors);
+		await expect(blocks.first()).toContainText(bib);
 		await expect(source).toHaveValue(draft);
 		expect(await readFile(bib, 'utf8')).toBe(entry + '\n% externally edited');
+
+		await page
+			.locator('aside')
+			.getByRole('button', { name: bib, exact: true })
+			.dragTo(blocks.last().getByText('References'));
+		await expect(blocks.last()).toContainText(bib);
+		await expect(blocks).toHaveCount(2);
+		await expect(choice).toHaveCount(0);
+		await page.keyboard.press('Control+z');
+		await expect(blocks.last()).toContainText(existing);
+
 		await expect(page.getByRole('status')).toHaveText('Saved');
-		const document = JSON.parse(await readFile(path, 'utf8')) as { bibliographies: string[] };
-		expect(document.bibliographies).toEqual([bib]);
+		const document = JSON.parse(await readFile(path, 'utf8')) as {
+			metadata: { authors: string[] };
+			content: { content: { type: string; attrs?: { files: string[] } }[] };
+		};
+		expect(document.metadata.authors).toEqual(['Ada Lovelace', 'Alan Turing']);
+		expect(
+			document.content.content
+				.filter((block) => block.type === 'bibliography')
+				.map((block) => block.attrs?.files)
+		).toEqual([[bib], [existing]]);
 		page.once('dialog', (dialog) => dialog.accept());
 		await page.getByLabel('Close ' + path).click();
 		await expect(body).toHaveCount(0);

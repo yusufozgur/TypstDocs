@@ -24,7 +24,7 @@
 	let active = $state('');
 	let split = $state('');
 	let secondary = $state(false);
-	let bibs = $state('');
+	let bibs = $state.raw<string[]>([]);
 	let bibVersion = $state(0);
 	let sourceImages = $state<string[]>([]);
 	let moving = '';
@@ -37,7 +37,7 @@
 		paragraph: 'Paragraph',
 		...blocks,
 		footnote: 'Footnote'
-	}).filter(([kind]) => kind !== 'bibliography');
+	});
 	let second = $state.raw<EditorHandle>();
 	async function unsplit(prepared = false) {
 		if (!prepared && second && !(await second.close())) return false;
@@ -226,7 +226,6 @@
 				path={secondary ? split : active}
 				{bibs}
 				{bibVersion}
-				place={() => (secondary ? second : editors[active])?.insert('bibliography')}
 				insert={(key: string) => (secondary ? second : editors[active])?.insert('citation', key)}
 			/>
 		{:else if tab === 0 && (secondary ? split : active).endsWith('.typdoc') && sections.length}
@@ -322,7 +321,7 @@
 				{#if path.endsWith('.typdoc')}<Manuscript
 						workspaceId={data.workspaceId}
 						active={active === path && !secondary}
-						onrefs={(value: string) => (bibs = value)}
+						onrefs={(value: string[]) => (bibs = value)}
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}
 						onoutline={(items: Section[]) => (sections = items)}
@@ -358,7 +357,7 @@
 						onoutline={(items: Section[]) => (sections = items)}
 						oncounts={(value: typeof counts) => (counts = value)}
 						onpreview={(value?: typeof previewing) => (previewing = value)}
-						onrefs={(value: string) => (bibs = value)}
+						onrefs={(value: string[]) => (bibs = value)}
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}
 						bind:this={second}

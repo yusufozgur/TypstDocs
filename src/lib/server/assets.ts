@@ -17,7 +17,8 @@ export async function stageAssets(doc: TypDoc, path: string, cwd: string) {
 	for (const block of doc.content.content) {
 		if (block.type === 'figure')
 			for (const panel of block.attrs.panels) panel.src = await stage(panel.src);
+		if (block.type === 'bibliography')
+			for (const [i, src] of block.attrs.files.entries())
+				block.attrs.files[i] = await stage(src, true);
 	}
-	for (const [i, src] of doc.bibliographies.entries())
-		doc.bibliographies[i] = await stage(src, true);
 }

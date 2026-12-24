@@ -3,34 +3,35 @@
 		path,
 		bibs,
 		bibVersion,
-		insert,
-		place
+		insert
 	}: {
 		path: string;
-		bibs: string;
+		bibs: string[];
 		bibVersion: number;
 		insert: (key: string) => void;
-		place: () => void;
 	} = $props();
 	let keys = $state<string[]>([]);
 	let issue = $state('');
 	let query = $state('');
+	let chosen = $state('');
+	// Follow the first block when the chosen file is no longer in the manuscript.
+	const current = $derived(bibs.includes(chosen) ? chosen : (bibs[0] ?? ''));
 	$effect(() => {
 		void bibVersion;
 		const abort = new AbortController();
-		const files = bibs.split('\n').filter(Boolean);
-		const current = path;
+		const files = current;
+		const manuscript = path;
 		keys = [];
 		issue = '';
-		if (!files.length) return;
+		if (!files) return;
 		const load = async () => {
 			try {
 				const response = await fetch(
 					'/api/references?' +
 						'path=' +
-						encodeURIComponent(current) +
+						encodeURIComponent(manuscript) +
 						'&bibs=' +
-						encodeURIComponent(files.join('\n')),
+						encodeURIComponent(files),
 					{ signal: abort.signal }
 				);
 				if (!response.ok) throw new Error();
@@ -47,21 +48,21 @@
 	});
 </script>
 
-{#if bibs}
-	<button
-		class="placement"
-		type="button"
-		title="Click to insert or drag to position the bibliography"
-		draggable="true"
-		ondragstart={(event) =>
-			event.dataTransfer?.setData('application/x-typstdocs-kind', 'bibliography')}
-		onclick={place}
-	>
-		Place bibliography
-	</button>
+{#if bibs.length > 1}
+	<label>
+		References block
+		<select value={current} onchange={(event) => (chosen = event.currentTarget.value)}>
+			{#each bibs as files (files)}
+				<option value={files}>{files.replaceAll('\n', ', ')}</option>
+			{/each}
+		</select>
+	</label>
 {/if}
 {#if issue}<p role="alert">{issue}</p>
-{:else if !bibs}<p>Choose a .bib file in Document settings or drag one into the manuscript.</p>
+{:else if !current}<p>
+		Add a References block from Elements and choose its BibTeX file, or drag a .bib file into the
+		manuscript.
+	</p>
 {:else}
 	<input placeholder="Search citation keys" aria-label="Search citation keys" bind:value={query} />
 	{#each keys.filter((k) => k.toLowerCase().includes(query.toLowerCase())) as key (key)}
@@ -78,11 +79,14 @@
 
 <style>
 	p,
+	label,
+	select,
 	input,
 	button {
 		font-size: 13px;
 		color: var(--muted);
 	}
+	select,
 	input,
 	button {
 		width: 100%;
@@ -90,16 +94,12 @@
 		overflow-wrap: anywhere;
 		text-align: left;
 	}
+	select,
 	input {
 		border: 1px solid var(--line);
 		background: white;
 		border-radius: 4px;
 		margin-bottom: 6px;
-	}
-	.placement {
-		border: 1px solid var(--line);
-		border-radius: 4px;
-		margin-bottom: 8px;
 	}
 	button:hover {
 		background: var(--hover);

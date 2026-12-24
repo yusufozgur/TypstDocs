@@ -13,7 +13,8 @@
 	import { Publishing } from './publishing.svelte.js';
 	import { renderEquations } from './equations.js';
 	import EditorToolbar from './EditorToolbar.svelte';
-	import DocumentSettings from './DocumentSettings.svelte';
+	import { BibSources } from './bib-sources.svelte.js';
+	import { componentViews } from './component-views.svelte.js';
 	import EditorInspectors from './EditorInspectors.svelte';
 	import EditorStatus from './EditorStatus.svelte';
 	import Preview from './Preview.svelte';
@@ -36,7 +37,7 @@
 		active: boolean;
 		oncounts: (counts: { words: number; characters: number }) => void;
 		onpreview: (controls?: ComponentProps<typeof PreviewControls>) => void;
-		onrefs: (bibs: string) => void;
+		onrefs: (bibs: string[]) => void;
 		onbibchange: () => void;
 		onfileschange: () => void;
 		onoutline: (sections: Section[]) => void;
@@ -55,8 +56,7 @@
 	let source = $state('');
 	let caption = $state('');
 	let panels = $state.raw<Panel[]>([]);
-	let metadata = $state(false);
-	let bibDirty = $state(false);
+	let bibs = $state.raw<string[]>([]);
 	let scroll = 0;
 
 	// Each mounted pane is bound to a single document until it closes.
@@ -67,7 +67,11 @@
 			editor?.destroy();
 			editor = new Editor({
 				element: host,
-				extensions: [...documentExtensions, editing],
+				extensions: [
+					...documentExtensions,
+					editing,
+					componentViews(session, bibSources, relative, () => onfileschange())
+				],
 				content,
 				editable,
 				editorProps: {
@@ -86,6 +90,7 @@
 		makeReadOnly: () => editor?.setEditable(false, false)
 	});
 	const publishing = new Publishing(path);
+	const bibSources = new BibSources(path, () => onbibchange());
 
 	function togglePreview() {
 		const article = host.closest('article');
@@ -137,7 +142,6 @@
 			caption = String(node?.attrs.caption);
 			panels = node?.attrs.panels as Panel[];
 		}
-		if (chosen === 'authors') metadata = true;
 	}
 	function update(attrs: Record<string, unknown>) {
 		if (!session.token || !editor) return;
@@ -156,16 +160,17 @@
 			placeTitle(e.state.selection.from);
 			return;
 		}
+		if (name === 'bibliography') {
+			placeReferences(e.state.selection.to);
+			return;
+		}
 		if (name === 'crossReference' && !sections.some((section) => section.id === value)) return;
 		if (singletons.includes(name)) {
 			let existing: number | undefined;
 			e.state.doc.forEach((node, position) => {
 				if (node.type.name === name) existing = position;
 			});
-			if (existing !== undefined) {
-				if (name === 'bibliography') jump(existing);
-				return;
-			}
+			if (existing !== undefined) return;
 		}
 		const selected = e.state.selection;
 		if (selected instanceof NodeSelection) {
@@ -233,6 +238,17 @@
 		editor.view.focus();
 	}
 
+	function placeReferences(hit: number, files: string[] = []) {
+		if (!editor || !session.token || publishing.preview) return;
+		const references = editor.schema.nodes.bibliography.create({ files });
+		const tr = editor.state.tr;
+		const position = dropPoint(tr.doc, hit, new Slice(Fragment.from(references), 0, 0));
+		if (position === null) return;
+		tr.insert(position, references).setSelection(NodeSelection.create(tr.doc, position));
+		editor.view.dispatch(tr.scrollIntoView());
+		editor.view.focus();
+	}
+
 	function drop(event: DragEvent) {
 		const asset = event.dataTransfer?.getData('application/x-typstdocs-file');
 		const kind = event.dataTransfer?.getData('application/x-typstdocs-kind');
@@ -240,10 +256,19 @@
 		const target = event.dataTransfer?.getData('application/x-typstdocs-ref');
 		if (!editor || !session.token || (!asset && !kind && !target && !cite)) return false;
 		event.preventDefault();
+		const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
 		if (asset && /\.bib$/i.test(asset)) {
-			session.bibs = relative(asset);
-			metadata = true;
-			session.changed();
+			const block =
+				event.target instanceof Element && event.target.closest('[data-kind="bibliography"]');
+			if (block) {
+				const position = editor.view.posAtDOM(block, 0);
+				const current = editor.state.doc.nodeAt(position);
+				if (current?.type.name === 'bibliography')
+					editor.view.dispatch(
+						editor.state.tr.setNodeMarkup(position, undefined, { files: [relative(asset)] })
+					);
+			} else if (hit) placeReferences(hit.pos, [relative(asset)]);
+			editor.view.focus();
 			return true;
 		}
 		const figure = event.target instanceof Element ? event.target.closest('figure') : null;
@@ -256,28 +281,12 @@
 				return true;
 			}
 		}
-		const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
 		if (kind === 'title' && hit) {
 			placeTitle(hit.pos);
 			return true;
 		}
 		if (kind === 'bibliography' && hit) {
-			const e = editor;
-			const tr = e.state.tr;
-			e.state.doc.forEach((node, position) => {
-				if (node.type.name === 'bibliography') tr.delete(position, position + node.nodeSize);
-			});
-			const node = e.schema.nodes.bibliography.create();
-			const position = dropPoint(
-				tr.doc,
-				tr.mapping.map(hit.pos),
-				new Slice(Fragment.from(node), 0, 0)
-			);
-			if (position !== null) {
-				tr.insert(position, node).setSelection(NodeSelection.create(tr.doc, position));
-				e.view.dispatch(tr.scrollIntoView());
-				e.view.focus();
-			}
+			placeReferences(hit.pos);
 			return true;
 		}
 		if (hit) editor.commands.setTextSelection(hit.pos);
@@ -298,7 +307,9 @@
 	}
 	function describe(e: Editor) {
 		const next: Section[] = [];
+		const groups: string[] = [];
 		e.state.doc.descendants((node, pos) => {
+			if (node.type.name === 'bibliography') groups.push((node.attrs.files as string[]).join('\n'));
 			if (referenceable.includes(node.type.name))
 				next.push({
 					id: node.attrs.id as string,
@@ -308,6 +319,7 @@
 				});
 		});
 		sections = next;
+		bibs = [...new Set(groups.filter(Boolean))];
 		queueMicrotask(decorate);
 		currentDocument = e.state.doc;
 		const text = e.getText();
@@ -316,7 +328,7 @@
 	}
 	$effect(() => {
 		if (active) onoutline(sections);
-		if (active) onrefs(session.bibs);
+		if (active) onrefs(bibs);
 		if (active) oncounts({ words, characters });
 		if (active)
 			onpreview(publishing.preview ? { session, publishing, exit: togglePreview } : undefined);
@@ -330,13 +342,13 @@
 	}
 
 	export async function close() {
-		if (bibDirty && !confirm('Close the manuscript and discard unsaved BibTeX edits?'))
+		if (bibSources.dirty && !confirm('Close the manuscript and discard unsaved BibTeX edits?'))
 			return false;
 		return session.close();
 	}
 
 	export async function prepareMove() {
-		return !bibDirty && (await session.close(false));
+		return !bibSources.dirty && (await session.close(false));
 	}
 
 	onMount(() => {
@@ -365,7 +377,7 @@
 <svelte:window
 	onkeydown={shortcut}
 	onbeforeunload={(event: BeforeUnloadEvent) => {
-		if (session.dirty || bibDirty) event.preventDefault();
+		if (session.dirty || bibSources.dirty) event.preventDefault();
 	}}
 	onpagehide={() => session.pageHide()}
 />
@@ -380,21 +392,7 @@
 	insertMath={() => insert('inlineEquation')}
 	toggleFind={() => (findOpen = !findOpen)}
 	{togglePreview}
-	toggleSettings={() => (metadata = !metadata)}
-	settingsOpen={metadata}
 />
-{#if editor}
-	<div hidden={!metadata || !!publishing.preview}>
-		<DocumentSettings
-			{session}
-			{path}
-			{relative}
-			changed={onbibchange}
-			filesChanged={onfileschange}
-			bind:dirty={bibDirty}
-		/>
-	</div>
-{/if}
 {#if session.problem}<p role="alert">{session.problem}</p>{/if}
 {#if publishing.preview}
 	<Preview {publishing} />

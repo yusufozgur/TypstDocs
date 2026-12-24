@@ -25,9 +25,7 @@
 		inTable,
 		insertMath,
 		toggleFind,
-		togglePreview,
-		toggleSettings,
-		settingsOpen
+		togglePreview
 	}: {
 		editor: Editor | undefined;
 		session: ManuscriptSession;
@@ -38,8 +36,6 @@
 		insertMath: () => void;
 		toggleFind: () => void;
 		togglePreview: () => void;
-		toggleSettings: () => void;
-		settingsOpen: boolean;
 	} = $props();
 
 	const blockStyles = [
@@ -163,12 +159,6 @@
 			</div>
 		</fieldset>
 		<div class="group">
-			<ToolbarControl
-				label="Document settings"
-				icon="settings"
-				expanded={settingsOpen}
-				onclick={toggleSettings}
-			/>
 			<ToolbarControl label="Find" icon="find" onclick={toggleFind} />
 		</div>
 	{/if}

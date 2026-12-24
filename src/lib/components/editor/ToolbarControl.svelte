@@ -10,8 +10,6 @@
 		tableActions: 'M3 5h12v14H3zm0 5h12m-7-5v14m11-10 2 2-2 2',
 		undo: 'm8 5-5 5 5 5m-5-5h12a5 5 0 0 1 0 10h-3',
 		redo: 'm16 5 5 5-5 5m5-5H9a5 5 0 0 0 0 10h3',
-		settings:
-			'm10 3-.6 2.5-1.6.9-2.5-.7-2 3.5 1.9 1.8v2l-1.9 1.8 2 3.5 2.5-.7 1.6.9.6 2.5h4l.6-2.5 1.6-.9 2.5.7 2-3.5-1.9-1.8v-2l1.9-1.8-2-3.5-2.5.7-1.6-.9L14 3zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
 		find: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.8 4.2L21 21',
 		preview: 'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
 		edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
@@ -28,7 +26,6 @@
 		symbol,
 		disabled,
 		pressed,
-		expanded,
 		onclick,
 		options,
 		value,
@@ -40,7 +37,6 @@
 		symbol?: string;
 		disabled?: boolean;
 		pressed?: boolean;
-		expanded?: boolean;
 		onclick?: () => void;
 		options?: Option[];
 		value?: string;
@@ -95,7 +91,6 @@
 			type="button"
 			aria-label={label}
 			aria-pressed={pressed}
-			aria-expanded={expanded}
 			class:modes
 			{disabled}
 			{onclick}
@@ -125,7 +120,6 @@
 	}
 	button:hover:not(:disabled),
 	button[aria-pressed='true'],
-	button[aria-expanded='true'],
 	.control:has(select:hover:not(:disabled)) .select-icon {
 		background: var(--selected);
 	}

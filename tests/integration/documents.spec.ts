@@ -172,7 +172,7 @@ test.each(['SIGTERM', 'SIGKILL'] as const)(
 			await Promise.race([once(owner.stdout, 'data').then(() => true), exit.then(() => false)])
 		).toBe(true);
 		await expect(store.edit(path, { takeover: true })).rejects.toThrow(/Another editor/);
-		expect((await store.load(path)).document.schemaVersion).toBe(4);
+		expect((await store.load(path)).document.schemaVersion).toBe(5);
 		owner.kill(signal);
 		await exit;
 		expect((await readdir(folder)).includes('.one.typdoc.lock')).toBe(signal === 'SIGKILL');
@@ -200,7 +200,7 @@ test('heartbeat renews ownership and an idle lease expires', async () => {
 	}
 });
 
-test.each([1, 2, 3])(
+test.each([1, 2, 3, 4])(
 	'loads v%i in memory and backs up exact bytes before the first upgrade',
 	async (version) => {
 		const { store, file, folder } = await setup();
@@ -208,14 +208,23 @@ test.each([1, 2, 3])(
 		const old = JSON.stringify({
 			...blank.document,
 			schemaVersion: version,
-			metadata: { ...blank.document.metadata, title: 'Existing title λ' }
+			bibliographies: ['refs.bib'],
+			metadata: {
+				...blank.document.metadata,
+				...(version < 4 ? { title: 'Existing title λ' } : {})
+			}
 		});
 		await writeFile(file, old);
 		const edit = await store.edit(path);
-		expect(edit.document.schemaVersion).toBe(4);
-		expect(edit.document.content.content[0]).toEqual({
-			type: 'title',
-			content: [{ type: 'text', text: 'Existing title λ' }]
+		expect(edit.document.schemaVersion).toBe(5);
+		if (version < 4)
+			expect(edit.document.content.content[0]).toEqual({
+				type: 'title',
+				content: [{ type: 'text', text: 'Existing title λ' }]
+			});
+		expect(edit.document.content.content.at(-1)).toEqual({
+			type: 'bibliography',
+			attrs: { files: ['refs.bib'] }
 		});
 		expect(edit.document.metadata).not.toHaveProperty('title');
 		expect(await readFile(file, 'utf8')).toBe(old);

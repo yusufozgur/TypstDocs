@@ -132,31 +132,22 @@ function hasCrossReference(node: ContentNode): boolean {
 }
 
 export function serializeTypst(doc: TypDoc) {
-	const { authors } = doc.metadata;
 	const preprint = doc.publication.template === 'preprint';
 	const blocks = doc.content.content;
-	const firstTitle = blocks.find((block) => block.type === 'title');
 	const metadataTitle = blocks.find((block) => block.type === 'title' && titleText(block).trim());
 	const title = metadataTitle?.type === 'title' ? titleText(metadataTitle) : '';
-	const hasAuthorsBlock = blocks.some((block) => block.type === 'authors');
+	const authors = blocks.some((block) => block.type === 'authors') ? doc.metadata.authors : [];
 	const authorLine = authors.length ? '#align(center, authors.join(", "))' : '';
-	const refs = doc.bibliographies.length
-		? '#bibliography((' + doc.bibliographies.map((b) => quote(b) + ',').join(' ') + '))'
-		: '';
 	const body = blocks.map((block) => {
-		const label = 'attrs' in block ? '#label(' + quote(block.attrs.id) + ')' : '';
+		const label =
+			'attrs' in block && 'id' in block.attrs ? '#label(' + quote(block.attrs.id) + ')' : '';
 		switch (block.type) {
 			case 'title':
-				return [
-					titleText(block)
-						? '#title(text(size: 20pt, weight: "bold", ' +
+				return titleText(block)
+					? '#title(text(size: 20pt, weight: "bold", ' +
 							(block === metadataTitle ? 'manuscript-title' : quote(titleText(block))) +
 							'))'
-						: '',
-					block === firstTitle && !hasAuthorsBlock ? authorLine : ''
-				]
-					.filter(Boolean)
-					.join('\n');
+					: '';
 			case 'paragraph':
 			case 'blockquote':
 			case 'codeBlock':
@@ -173,7 +164,9 @@ export function serializeTypst(doc: TypDoc) {
 			case 'contents':
 				return '#outline()';
 			case 'bibliography':
-				return refs;
+				return block.attrs.files.length
+					? '#bibliography((' + block.attrs.files.map((file) => quote(file) + ',').join(' ') + '))'
+					: '';
 			case 'equation':
 				return math(block.attrs.source) + label;
 			case 'figure':
@@ -199,10 +192,8 @@ export function serializeTypst(doc: TypDoc) {
 		'#set par(justify: ' + String(preprint) + ')',
 		'#set math.equation(numbering: "(1)")',
 		preprint || blocks.some(hasCrossReference) ? '#set heading(numbering: "1.")' : '',
-		!firstTitle && !hasAuthorsBlock ? authorLine : '',
 		'',
 		body.join('\n\n'),
-		blocks.some((b) => b.type === 'bibliography') ? '' : refs,
 		''
 	].join('\n');
 }

@@ -7,9 +7,9 @@ export const blocks = {
 	contents: 'Table of contents',
 	figure: 'Figure',
 	equation: 'Equation',
-	bibliography: 'Bibliography'
+	bibliography: 'References'
 };
-export const singletons = ['authors', 'contents', 'bibliography', 'abstract'];
+export const singletons = ['authors', 'contents', 'abstract'];
 export const referenceable = ['heading', 'equation', 'figure'];
 
 function parsePanels(element: HTMLElement): Panel[] {
@@ -38,6 +38,19 @@ function parsePanels(element: HTMLElement): Panel[] {
 	}
 }
 
+function parseFiles(element: HTMLElement): string[] {
+	try {
+		const files: unknown = JSON.parse(element.dataset.files ?? '[]');
+		if (!Array.isArray(files)) return [];
+		return files.filter(
+			(file): file is string =>
+				typeof file === 'string' && !!file && !/^(?:[a-z]:|\/)|[\\\0]/iu.test(file)
+		);
+	} catch {
+		return [];
+	}
+}
+
 export const academic = [
 	Node.create({
 		name: 'title',
@@ -56,7 +69,7 @@ export const academic = [
 			return ['section', { 'data-kind': 'abstract' }, 0];
 		}
 	}),
-	...['authors', 'contents', 'bibliography'].map((name) =>
+	...['authors', 'contents'].map((name) =>
 		Node.create({
 			name,
 			group: 'block',
@@ -68,6 +81,23 @@ export const academic = [
 			}
 		})
 	),
+	Node.create({
+		name: 'bibliography',
+		group: 'block',
+		atom: true,
+		draggable: true,
+		addAttributes() {
+			return { files: { default: [], parseHTML: parseFiles } };
+		},
+		parseHTML: () => [{ tag: 'div[data-kind="bibliography"]' }],
+		renderHTML({ node }) {
+			return [
+				'div',
+				{ 'data-kind': 'bibliography', 'data-files': JSON.stringify(node.attrs.files) },
+				blocks.bibliography
+			];
+		}
+	}),
 	Node.create({
 		name: 'equation',
 		group: 'block',

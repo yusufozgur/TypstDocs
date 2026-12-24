@@ -34,7 +34,7 @@ export type Inline = (
 )[];
 
 export interface TypDoc {
-	schemaVersion: 4;
+	schemaVersion: 5;
 	metadata: {
 		/**
 		 * @minItems 0
@@ -42,10 +42,6 @@ export interface TypDoc {
 		authors: string[];
 		language: string;
 	};
-	/**
-	 * @minItems 0
-	 */
-	bibliographies: string[];
 	publication: {
 		template: string;
 		options: Options;
@@ -143,8 +139,17 @@ export interface Authors {
 export interface Contents {
 	type: 'contents';
 }
+/**
+ * A list of cited works from the BibTeX files selected for this block.
+ */
 export interface Bibliography {
 	type: 'bibliography';
+	attrs: {
+		/**
+		 * @minItems 0
+		 */
+		files: string[];
+	};
 }
 export interface Equation {
 	type: 'equation';

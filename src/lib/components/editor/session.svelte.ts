@@ -13,7 +13,6 @@ interface EditorContent {
 export class ManuscriptSession {
 	token = $state('');
 	authors = $state('');
-	bibs = $state('');
 	template = $state('');
 	status = $state('Opening…');
 	problem = $state('');
@@ -68,7 +67,6 @@ export class ManuscriptSession {
 			this.snapshot = result;
 			this.token = result.token ?? '';
 			this.authors = result.document.metadata.authors.join('\n');
-			this.bibs = result.document.bibliographies.join('\n');
 			this.template = result.document.publication.template;
 			this.content.load(result.document.content, !!this.token);
 			this.status = this.token ? 'Saved' : 'Read-only';
@@ -89,7 +87,6 @@ export class ManuscriptSession {
 				...document.metadata,
 				authors: this.authors.split('\n').filter(Boolean)
 			},
-			bibliographies: this.bibs.split('\n').filter(Boolean),
 			publication: { ...document.publication, template: this.template },
 			content: this.content.read()
 		};
@@ -122,7 +119,6 @@ export class ManuscriptSession {
 		}
 		if (!this.canRestore(draft)) return;
 		this.authors = document.metadata.authors.join('\n');
-		this.bibs = document.bibliographies.join('\n');
 		this.template = document.publication.template;
 		this.content.restore(document.content);
 		this.changed();
