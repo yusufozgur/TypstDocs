@@ -7,6 +7,7 @@
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
 	import { editing, listSections, listUses, styles, type Section, type Use } from './extensions.js';
+	import { changedAuthors } from './authors-history.js';
 	import { dropBlock, dropElement, insertElement } from './insertion.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
@@ -99,7 +100,10 @@
 					handleDrop: (_view, event, slice, moved) => drop(event, slice, moved),
 					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }
 				},
-				onTransaction: ({ editor: e }) => selection(e),
+				onTransaction: ({ editor: e, transaction }) => {
+					session.authors = changedAuthors(transaction) ?? session.authors;
+					selection(e);
+				},
 				onUpdate: ({ editor: e }) => {
 					describe(e);
 					session.changed();

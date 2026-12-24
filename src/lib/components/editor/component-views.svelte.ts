@@ -5,6 +5,7 @@ import { redo, undo } from '@tiptap/pm/history';
 import type { NodeViewConstructor } from '@tiptap/pm/view';
 import { mount, unmount } from 'svelte';
 import AuthorsBlock from './AuthorsBlock.svelte';
+import { changeAuthors } from './authors-history.js';
 import { equationView } from './equations.svelte.js';
 import type { FormattedReferences } from './formatted-references.svelte.js';
 import TableCaption from './TableCaption.svelte';
@@ -20,6 +21,7 @@ type Fields = {
 	// Continues writing after the block.
 	leave: () => void;
 	undo: (redo: boolean) => void;
+	setAuthors: (before: string, after: string) => void;
 	// Counts the blocks of the same type before this one.
 	index: () => number;
 };
@@ -59,6 +61,7 @@ function componentView(
 				view.focus();
 			},
 			undo: (again) => void (again ? redo : undo)(view.state, view.dispatch),
+			setAuthors: (before, after) => view.dispatch(changeAuthors(view.state, before, after)),
 			index() {
 				let count = 0;
 				view.state.doc.nodesBetween(0, getPos() ?? 0, (other, position) => {
@@ -146,7 +149,12 @@ export function componentViews(
 		equation: equationView,
 		inlineEquation: equationView,
 		table: tableView(session),
-		authors: componentView((target) => mount(AuthorsBlock, { target, props: { session } })),
+		authors: componentView((target, { setAuthors, undo }) =>
+			mount(AuthorsBlock, {
+				target,
+				props: { session, undo, update: (names: string) => setAuthors(session.authors, names) }
+			})
+		),
 		figure: componentView((target, { attrs, update, leave, undo }) =>
 			mount(FigureBlock, {
 				target,

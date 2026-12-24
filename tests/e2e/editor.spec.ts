@@ -118,6 +118,39 @@ test('drags headings between blocks, and converts the selected text on a click',
 	}
 });
 
+test('undoes author names together with other edits', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Authors', exact: true }).click();
+		const authors = page.getByRole('textbox', { name: 'Authors', exact: true });
+		await authors.click();
+		await page.keyboard.type('Ada');
+		await page.waitForTimeout(700);
+		await page.keyboard.type(' Lovelace');
+		await expect(authors).toHaveValue('Ada Lovelace');
+		const undo = page.getByRole('button', { name: 'Undo', exact: true });
+		await undo.click();
+		await expect(authors).toHaveValue('Ada');
+		await undo.click();
+		await expect(authors).toHaveValue('');
+		await page.getByRole('button', { name: 'Redo', exact: true }).click();
+		await expect(authors).toHaveValue('Ada');
+		await authors.press('Control+Shift+z');
+		await expect(authors).toHaveValue('Ada Lovelace');
+		await authors.press('Control+z');
+		await expect(authors).toHaveValue('Ada');
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		expect(await readFile(path, 'utf8')).toContain('"Ada"');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('moves blocks above or below a line without losing them or their references', async ({
 	page
 }) => {

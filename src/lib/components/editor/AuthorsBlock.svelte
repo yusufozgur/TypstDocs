@@ -1,6 +1,21 @@
 <script lang="ts">
 	import type { ManuscriptSession } from './session.svelte.js';
-	let { session }: { session: ManuscriptSession } = $props();
+	let {
+		session,
+		update,
+		undo
+	}: {
+		session: ManuscriptSession;
+		update: (authors: string) => void;
+		undo: (redo: boolean) => void;
+	} = $props();
+
+	function shortcut(event: KeyboardEvent) {
+		const key = event.key.toLowerCase();
+		if (!(event.ctrlKey || event.metaKey) || (key !== 'z' && key !== 'y')) return;
+		event.preventDefault();
+		undo(key === 'y' || event.shiftKey);
+	}
 </script>
 
 <label>
@@ -9,8 +24,9 @@
 		placeholder="One author per line"
 		rows={session.authors.split('\n').length}
 		readonly={!session.token}
-		bind:value={session.authors}
-		oninput={() => session.changed()}></textarea>
+		value={session.authors}
+		onkeydown={shortcut}
+		oninput={(event) => update(event.currentTarget.value)}></textarea>
 </label>
 
 <style>
