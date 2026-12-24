@@ -37,8 +37,11 @@
 
 <section aria-label="Browser storage">
 	<p>
-		<strong>Your files are stored only in this browser.</strong> Clearing its site data deletes them,
-		so download a copy of your work.
+		<strong>Your files are stored only in this browser.</strong> Clearing its site data deletes
+		them, so download a copy of your work. For long-term work, use the
+		<a href="https://github.com/yusufozgur/TypstDocs#building" target="_blank" rel="noreferrer">
+			local build
+		</a>, which keeps your files on your computer.
 	</p>
 	<button type="button" disabled={busy} onclick={() => void backUp()}>Download everything</button>
 	<button type="button" disabled={busy} onclick={() => files?.click()}>Upload files</button>
@@ -80,6 +83,10 @@
 	strong {
 		font-weight: 600;
 		color: var(--accent);
+	}
+	a {
+		color: var(--accent);
+		text-decoration: underline;
 	}
 	button {
 		padding: 6px 9px;
