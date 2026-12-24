@@ -6,6 +6,7 @@ import { dropPoint } from '@tiptap/pm/transform';
 import { blocks, singletons } from '#lib/document/academic.js';
 import { addPanel } from '#lib/document/panels.js';
 import type { Panel } from '#lib/document/typdoc.generated.js';
+import { draggedBlock, emptyLine, nearestBoundary, textKinds } from './drop-cursor.js';
 import { listSections } from './extensions.js';
 
 // The attribute that holds the value of each inline element.
@@ -20,11 +21,16 @@ function boundary(editor: Editor, position: number, block: Node) {
 	return dropPoint(editor.state.doc, position, new Slice(Fragment.from(block), 0, 0));
 }
 
-function placeTitle(editor: Editor, near: number) {
-	const title = editor.schema.nodes.title.create();
-	const position = boundary(editor, near, title);
+// Adds an empty title, heading or paragraph and puts the cursor in it. It replaces the content up
+// to the end, if there is one.
+function placeText(editor: Editor, near: number, name: string, end?: number) {
+	const { nodes } = editor.schema;
+	const block = /^h\d$/.test(name)
+		? nodes.heading.create({ level: Number(name[1]) })
+		: nodes[name].create();
+	const position = boundary(editor, near, block);
 	if (position === null) return;
-	const tr = editor.state.tr.insert(position, title);
+	const tr = closeHistory(editor.state.tr).replaceWith(position, end ?? position, block);
 	tr.setSelection(TextSelection.create(tr.doc, position + 1));
 	editor.view.dispatch(tr.scrollIntoView());
 	editor.view.focus();
@@ -81,7 +87,7 @@ function insertBlock(editor: Editor, name: string, value?: string) {
 // a cross-reference or the text of a footnote.
 export function insertElement(editor: Editor, name: string, value?: string) {
 	const { doc, selection } = editor.state;
-	if (name === 'title') return placeTitle(editor, selection.from);
+	if (name === 'title') return placeText(editor, selection.from, name);
 	if (name === 'bibliography') return placeReferences(editor, selection.to);
 	if (name === 'crossReference' && !listSections(doc).some(({ id }) => id === value)) return;
 	if (singletons.includes(name) && doc.children.some((node) => node.type.name === name)) return;
@@ -112,13 +118,13 @@ function blockAt(editor: Editor, event: DragEvent, name: string) {
 	return node?.type.name === name ? { dom, position, node } : undefined;
 }
 
-function dropBibliography(editor: Editor, event: DragEvent, file: string, near?: number) {
+function dropBibliography(editor: Editor, event: DragEvent, file: string) {
 	const block = blockAt(editor, event, 'bibliography');
 	if (block)
 		editor.view.dispatch(
 			closeHistory(editor.state.tr).setNodeMarkup(block.position, undefined, { files: [file] })
 		);
-	else if (near !== undefined) placeReferences(editor, near, [file]);
+	else placeReferences(editor, nearestBoundary(editor.view, event.clientY).position, [file]);
 	editor.view.focus();
 }
 
@@ -133,6 +139,29 @@ function dropOnFigure(editor: Editor, event: DragEvent, image: string) {
 	const panels = addPanel(node.attrs.panels as Panel[], image, index);
 	const tr = editor.state.tr.setNodeMarkup(position, undefined, { ...node.attrs, panels });
 	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, position)));
+	return true;
+}
+
+// Moves or copies a block of the manuscript to the boundary nearest to the pointer.
+export function dropBlock(editor: Editor, event: DragEvent, slice: Slice, move: boolean) {
+	const { state, view } = editor;
+	const block = draggedBlock(state.doc, slice);
+	if (!view.dragging || !block) return false;
+	event.preventDefault();
+	const { position } = nearestBoundary(view, event.clientY);
+	const tr = closeHistory(state.tr);
+	if (move) {
+		// ProseMirror records the dragged node only if it was not selected.
+		const { node } = view.dragging as { node?: NodeSelection };
+		const source = node ?? state.selection;
+		if (position === source.from || position === source.to) return true;
+		source.replace(tr);
+	}
+	const target = tr.mapping.map(position);
+	tr.insert(target, block);
+	if (NodeSelection.isSelectable(block)) tr.setSelection(NodeSelection.create(tr.doc, target));
+	view.focus();
+	view.dispatch(tr.setMeta('uiEvent', 'drop'));
 	return true;
 }
 
@@ -151,18 +180,23 @@ export function dropElement(
 	const target = read('ref');
 	if (!file && !kind && !cite && !target) return false;
 	event.preventDefault();
-	const near = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
 	if (file && /\.bib$/i.test(file)) {
-		dropBibliography(editor, event, relative(file), near);
+		dropBibliography(editor, event, relative(file));
 		return true;
 	}
 	if (file && dropOnFigure(editor, event, relative(file))) return true;
-	if (near !== undefined) {
-		if (kind === 'title') placeTitle(editor, near);
-		else if (kind === 'bibliography') placeReferences(editor, near);
-		if (kind === 'title' || kind === 'bibliography') return true;
-		editor.commands.setTextSelection(near);
+	if (textKinds.includes(kind ?? '')) {
+		const empty = emptyLine(editor.view, event.clientY);
+		if (empty) placeText(editor, empty.from, kind!, empty.to);
+		else placeText(editor, nearestBoundary(editor.view, event.clientY).position, kind!);
+		return true;
 	}
+	if (kind === 'bibliography') {
+		placeReferences(editor, nearestBoundary(editor.view, event.clientY).position);
+		return true;
+	}
+	const near = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+	if (near !== undefined) editor.commands.setTextSelection(near);
 	if (file) insert('figure', relative(file));
 	else if (cite) insert('citation', cite);
 	else if (target) insert('crossReference', target);

@@ -2,12 +2,12 @@
 	import { onMount, tick, untrack, type ComponentProps } from 'svelte';
 	import { Editor } from '@tiptap/core';
 	import { NodeSelection, Selection } from '@tiptap/pm/state';
-	import type { Attrs, Node as ProseMirrorNode } from '@tiptap/pm/model';
+	import type { Attrs, Node as ProseMirrorNode, Slice } from '@tiptap/pm/model';
 	import type { Citation } from '#lib/document/academic.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
 	import { editing, listSections, listUses, styles, type Section, type Use } from './extensions.js';
-	import { dropElement, insertElement } from './insertion.js';
+	import { dropBlock, dropElement, insertElement } from './insertion.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
 	import { headingNumbers } from './heading-numbers.svelte.js';
@@ -96,7 +96,7 @@
 				content,
 				editable,
 				editorProps: {
-					handleDrop: (_view, event) => drop(event),
+					handleDrop: (_view, event, slice, moved) => drop(event, slice, moved),
 					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }
 				},
 				onTransaction: ({ editor: e }) => selection(e),
@@ -182,8 +182,9 @@
 		if (field instanceof HTMLTextAreaElement) field.select();
 	}
 
-	function drop(event: DragEvent) {
-		return !!editor && !!session.token && dropElement(editor, event, insert, relative);
+	function drop(event: DragEvent, slice: Slice, moved: boolean) {
+		if (!editor || !session.token) return false;
+		return dropElement(editor, event, insert, relative) || dropBlock(editor, event, slice, moved);
 	}
 	$effect(() => {
 		if (editor && currentDocument && figureView.aside) return stackFigures(editor.view.dom);
@@ -501,7 +502,24 @@
 		float: left;
 		height: 0;
 	}
+	.sheet
+		:global(
+			.tiptap :is(h1, h2, h3):not([data-kind]):has(> .ProseMirror-trailingBreak:only-child)::before
+		) {
+		content: var(--ghost);
+		color: var(--muted);
+		pointer-events: none;
+		float: left;
+		height: 0;
+	}
+	.sheet :global(.tiptap h1) {
+		--ghost: 'Heading 1';
+	}
+	.sheet :global(.tiptap h3) {
+		--ghost: 'Heading 3';
+	}
 	.sheet :global(.tiptap h2) {
+		--ghost: 'Heading 2';
 		font-size: var(--h2);
 	}
 	.sheet :global(.tiptap ul) {

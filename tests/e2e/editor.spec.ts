@@ -14,6 +14,159 @@ async function createManuscript(page: Page, path: string) {
 	await filename.press('Enter');
 }
 
+test('drops a title above or below a line, wherever the pointer is along it', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('Word');
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		const title = page.getByRole('button', { name: 'Title', exact: true });
+		const cursor = page.locator('.drop-cursor');
+		const line = (await body.locator('p').first().boundingBox())!;
+		for (const x of [4, line.width / 2, line.width - 4]) {
+			for (const above of [true, false]) {
+				await title.hover();
+				await page.mouse.down();
+				const y = line.y + (above ? 4 : line.height - 4);
+				await page.mouse.move(line.x + x, y);
+				await page.mouse.move(line.x + x + 1, y);
+				await expect(cursor).toHaveCount(1);
+				const shown = (await cursor.boundingBox())!;
+				expect(shown.width).toBeGreaterThan(shown.height);
+				expect(shown.y < line.y + line.height / 2).toBe(above);
+				await page.mouse.up();
+				await expect(cursor).toHaveCount(0);
+				const first = body.locator(':scope > *').first();
+				await expect(body.locator('[data-kind="title"]')).toHaveCount(1);
+				if (above) await expect(first).toHaveAttribute('data-kind', 'title');
+				else await expect(first).toHaveText('Word');
+				await page.keyboard.press('Control+z');
+				await expect(body.locator('[data-kind="title"]')).toHaveCount(0);
+				await expect(body).toContainText('Word');
+			}
+		}
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('drags headings between blocks, and converts the selected text on a click', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('Word');
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Authors', exact: true }).click();
+		await body.locator('[data-kind="authors"]').dragTo(body.locator('p').first(), {
+			sourcePosition: { x: 3, y: 3 },
+			targetPosition: { x: 9, y: 4 }
+		});
+		await expect(body.locator('[data-kind="authors"] + p')).toHaveText('Word');
+		const word = body.locator(':scope > p', { hasText: 'Word' });
+		const element = (name: string) => page.getByRole('button', { name, exact: true });
+		const line = (await word.boundingBox())!;
+		const right = line.width - 9;
+		await element('Heading 1').dragTo(word, { targetPosition: { x: right, y: 4 } });
+		await page.keyboard.type('Above');
+		await expect(body.locator('[data-kind="authors"] + h1')).toHaveText('Above');
+		await element('Heading 2').dragTo(word, { targetPosition: { x: right, y: line.height - 4 } });
+		await page.keyboard.type('Below');
+		await expect(body.locator('h1 + p')).toHaveText('Word');
+		await expect(body.locator('p + h2')).toHaveText('Below');
+		await word.click();
+		await element('Heading 3').click();
+		await expect(body.locator('h1 + h3')).toHaveText('Word');
+		const ghost = (level: string) =>
+			body
+				.locator(level)
+				.last()
+				.evaluate((heading) => getComputedStyle(heading, '::before').content);
+		expect(await ghost('h3')).toBe('none');
+		// An empty line is replaced, also from the space below the last one.
+		await body.locator('h2').click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await expect(body.locator('h2 + p')).toHaveText('');
+		const blocks = body.locator(':scope > *');
+		const count = await blocks.count();
+		const empty = (await body.locator('h2 + p').boundingBox())!;
+		await element('Heading 3').hover();
+		await page.mouse.down();
+		for (const x of [40, 41]) await page.mouse.move(empty.x + x, empty.y + empty.height + 20);
+		const target = page.locator('.sheet > .drop-target');
+		await expect(target).toBeVisible();
+		await page.mouse.up();
+		await expect(target).toHaveCount(0);
+		await expect(blocks).toHaveCount(count);
+		await expect(body.locator('h2 + h3')).toHaveText('');
+		expect(await ghost('h3')).toBe('"Heading 3"');
+		await page.keyboard.type('Last');
+		await expect(body.locator('h2 + h3')).toHaveText('Last');
+		expect(await ghost('h3')).toBe('none');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('moves blocks above or below a line without losing them or their references', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('Word');
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Authors', exact: true }).click();
+		await page.getByRole('button', { name: 'Figure', exact: true }).click();
+		const word = body.locator(':scope > p', { hasText: 'Word' });
+		await word.click();
+		await page.keyboard.press('End');
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await page
+			.locator('aside')
+			.getByRole('button', { name: /^Figure 1/ })
+			.dragTo(word);
+		const reference = body.locator('[data-kind="crossReference"]');
+		await expect(reference).toHaveAttribute('data-reference-title', /Figure 1/);
+		const cursor = page.locator('.drop-cursor');
+		for (const kind of ['authors', 'figure']) {
+			const block = body.locator('[data-kind="' + kind + '"]');
+			for (const above of [true, false, true]) {
+				await block.hover({ position: { x: 3, y: 3 } });
+				await page.mouse.down();
+				const line = (await word.boundingBox())!;
+				const y = line.y + (above ? 4 : line.height - 4);
+				await page.mouse.move(line.x + line.width - 9, y);
+				await page.mouse.move(line.x + line.width - 8, y);
+				await expect(cursor).toHaveCount(1);
+				await page.mouse.up();
+				await expect(cursor).toHaveCount(0);
+				await expect(block).toHaveCount(1);
+				const next = body.locator('[data-kind="' + kind + '"] + p', { hasText: 'Word' });
+				const previous = body.locator('p + [data-kind="' + kind + '"]');
+				await expect(above ? next : previous).toHaveCount(1);
+				await expect(reference).toHaveAttribute('data-reference-title', /Figure 1/);
+			}
+		}
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('writes, saves and reopens a manuscript', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
@@ -231,6 +384,8 @@ test('inserts a rendered equation, reopens it and typesets the result', async ({
 		await card.getByRole('button', { name: 'Block' }).click();
 		await expect(equation.locator('img')).toBeVisible();
 		await page.getByLabel('Close ' + path).click();
+		// Closing saves first. Opening the file before that ends would not keep it open.
+		await expect(body).toHaveCount(0);
 		await page.getByRole('tab', { name: 'Files' }).click();
 		await page.locator('aside').getByRole('button', { name: path }).click();
 		await expect(page.getByAltText('x^2 + y^2')).toBeVisible();

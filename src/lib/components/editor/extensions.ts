@@ -64,7 +64,9 @@ export const editing = Extension.create({
 			}),
 			new Plugin({
 				props: {
-					transformPasted: (slice, view) => preparePaste(slice, view.state.doc)
+					// Moved content keeps its ids, so that references to it still work.
+					transformPasted: (slice, view) =>
+						view.dragging?.move ? slice : preparePaste(slice, view.state.doc)
 				},
 				appendTransaction(transactions, _old, state) {
 					if (!transactions.some((tr) => tr.docChanged)) return null;
