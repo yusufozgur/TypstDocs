@@ -9,19 +9,11 @@ import { preparePaste } from './clipboard.js';
 import { structureShortcuts } from './structure-commands.js';
 import { history, undo, redo } from '@tiptap/pm/history';
 
-function referenceTitle(node: Node) {
-	if (node.type.name === 'heading') return node.textContent || 'Untitled section';
-	if (node.type.name === 'figure') return String(node.attrs.caption || 'Figure');
-	return 'Equation';
-}
-
 function referenceDecorations(doc: Node) {
-	const titles = new Map<string, string>();
+	const titles = new Map(listSections(doc).map(({ id, title }) => [id, title]));
 	const references: { pos: number; node: Node }[] = [];
 	doc.descendants((node, pos) => {
-		if (referenceable.includes(node.type.name))
-			titles.set(String(node.attrs.id), referenceTitle(node));
-		else if (node.type.name === 'crossReference') references.push({ pos, node });
+		if (node.type.name === 'crossReference') references.push({ pos, node });
 	});
 	return DecorationSet.create(
 		doc,
@@ -121,7 +113,8 @@ export function listSections(doc: Node) {
 		const id = node.attrs.id as string;
 		if (kind === 'heading') {
 			level = Number(node.attrs.level);
-			sections.push({ id, level, title: referenceTitle(node), position: pos + 1 });
+			const title = node.textContent || 'Untitled section';
+			sections.push({ id, level, title, position: pos + 1 });
 		} else if (kind === 'figure' || kind === 'equation') {
 			sections.push({
 				id,

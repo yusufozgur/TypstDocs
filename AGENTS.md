@@ -249,7 +249,8 @@ The References pane lists the citation keys of one references block. A dropdown
 chooses between blocks with different files. Authors add references blocks from
 the Elements pane or by dropping a BibTeX file into the manuscript. The
 outline lists figures and equations by number below their section and inserts
-references to stable IDs. The editor displays target names,
+references to stable IDs. The editor numbers figure captions. References show the
+section name or the figure or equation number,
 while Typst resolves native heading, figure and equation numbering in PDF.
 
 ### Preview

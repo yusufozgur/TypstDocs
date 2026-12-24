@@ -178,7 +178,7 @@ export const academic = [
 				[
 					'figcaption',
 					{},
-					String(node.attrs.caption) || (panels.length ? 'Figure' : 'Drop an image here')
+					String(node.attrs.caption) || (panels.length ? '' : 'Drop an image here')
 				]
 			];
 		}

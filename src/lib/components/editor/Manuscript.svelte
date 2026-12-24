@@ -506,8 +506,18 @@
 	.sheet :global(.tiptap :not(.ProseMirror-selectednode) > img:has(+ .problem)) {
 		display: none;
 	}
+	.sheet :global(.tiptap) {
+		counter-reset: figure;
+	}
+	.sheet :global(figure[data-kind='figure']) {
+		counter-increment: figure;
+	}
 	.sheet :global(figcaption) {
 		font-size: var(--small);
+	}
+	.sheet :global(figcaption::before) {
+		content: 'Figure ' counter(figure) ': ';
+		font-weight: bold;
 	}
 	.sheet :global([data-reference-title] > span) {
 		display: none;

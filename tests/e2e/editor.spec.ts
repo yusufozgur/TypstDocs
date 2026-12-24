@@ -280,7 +280,7 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await page.getByRole('tab', { name: 'Outline' }).click();
 		await page.getByRole('button', { name: 'Figure 1 Optics' }).waitFor();
 		await page.getByRole('button', { name: 'Insert reference to Figure 1' }).click();
-		await expect(body.locator('[data-reference-title="[Optics]"]')).toBeVisible();
+		await expect(body.locator('[data-reference-title="[Figure 1]"]')).toBeVisible();
 		await body.press('End');
 		await body.press('Enter');
 		await page.keyboard.type('Methods');
