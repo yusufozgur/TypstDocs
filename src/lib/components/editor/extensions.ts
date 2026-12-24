@@ -19,9 +19,14 @@ function numberDecorations(doc: Node) {
 		if (node.type.name === 'crossReference') references.push({ pos, node });
 	});
 	return DecorationSet.create(doc, [
-		// The page shows the numbers in the chosen style.
-		...sections.flatMap(({ counts, position }) => {
-			const heading = counts && doc.nodeAt(position - 1);
+		// The page shows the numbers of headings in the chosen style.
+		...sections.flatMap(({ counts, position, title }) => {
+			// Captions read the number of their block from this property.
+			if (!counts)
+				return Decoration.node(position, position + doc.nodeAt(position)!.nodeSize, {
+					style: '--number: "' + title + '"'
+				});
+			const heading = doc.nodeAt(position - 1);
 			if (!heading) return [];
 			return Decoration.node(position - 1, position - 1 + heading.nodeSize, {
 				'data-decimal': formatNumber(counts, 'decimal'),

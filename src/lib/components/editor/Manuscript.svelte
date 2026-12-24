@@ -402,12 +402,6 @@
 	.sheet :global(.tiptap :not(.ProseMirror-selectednode) > img:has(+ .problem)) {
 		display: none;
 	}
-	.sheet :global(.tiptap) {
-		counter-reset: figure table;
-	}
-	.sheet :global(figure[data-kind='figure']) {
-		counter-increment: figure;
-	}
 	.sheet :global([data-reference-title] > span) {
 		display: none;
 	}
@@ -532,7 +526,6 @@
 		overflow-x: auto;
 	}
 	.sheet :global(.tiptap .table) {
-		counter-increment: table;
 		margin-block: 1em;
 		scroll-margin-top: 90px;
 	}

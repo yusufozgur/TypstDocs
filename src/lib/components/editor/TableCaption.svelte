@@ -15,7 +15,7 @@
 		font-size: var(--small);
 	}
 	.line::before {
-		content: 'Table ' counter(table) ':';
+		content: var(--number) ':';
 		flex: none;
 		font-weight: bold;
 	}

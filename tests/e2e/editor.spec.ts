@@ -579,6 +579,20 @@ test('edits lists, quotes, code, tables and inline math, then saves and exports'
 		await expect(body.locator('th').first()).toHaveText(/Measurement/);
 		await expect(body.locator('th').first()).toHaveText(/Longest/);
 		await expect(body.getByLabel('Table caption')).toHaveValue('Lengths');
+		const number = (index: number) =>
+			body
+				.locator('.table .line')
+				.nth(index)
+				.evaluate((element) => getComputedStyle(element, '::before').content);
+		expect(await number(0)).toBe('"Table 1:"');
+		await body.locator('blockquote p').click();
+		await page.keyboard.press('Control+Enter');
+		await page.getByRole('button', { name: 'Insert table' }).click();
+		await expect(body.locator('.table')).toHaveCount(2);
+		expect([await number(0), await number(1)]).toEqual(['"Table 1:"', '"Table 2:"']);
+		await page.keyboard.press('Control+z');
+		await expect(body.locator('.table')).toHaveCount(1);
+		expect(await number(0)).toBe('"Table 1:"');
 		await body.locator('ol li').last().click();
 		await page.getByRole('tab', { name: 'Outline' }).click();
 		await page.getByRole('button', { name: 'Insert reference to Table 1' }).click();

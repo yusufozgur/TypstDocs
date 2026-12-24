@@ -274,7 +274,7 @@
 		font-size: var(--small);
 	}
 	figcaption::before {
-		content: 'Figure ' counter(figure) ':';
+		content: var(--number) ':';
 		flex: none;
 		font-weight: bold;
 	}
