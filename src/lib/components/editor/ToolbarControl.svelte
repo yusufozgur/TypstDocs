@@ -15,7 +15,6 @@
 		find: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.8 4.2L21 21',
 		preview: 'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
 		edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
-		save: 'M4 3h14l3 3v15H3V3zm3 0v6h10V3M7 21v-7h10v7',
 		takeControl: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0m-4 7v3'
 	} as const;
 </script>

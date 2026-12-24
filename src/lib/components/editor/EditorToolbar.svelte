@@ -183,9 +183,9 @@
 			onclick={togglePreview}
 		/>
 	{/if}
-	{#if session.token}
-		<ToolbarControl label="Save" icon="save" onclick={() => void session.save()} />
-	{:else if editor && !session.dirty}
+	{#if session.token && session.status === 'Save failed'}
+		<button class="retry" type="button" onclick={() => void session.save()}>Retry save</button>
+	{:else if editor && !session.token && !session.dirty}
 		<ToolbarControl
 			label="Take control"
 			icon="takeControl"
@@ -220,6 +220,15 @@
 	fieldset + .group {
 		border-left: 1px solid var(--line);
 		padding-left: 3px;
+	}
+	.retry {
+		padding: 5px 9px;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+		font-weight: 600;
+	}
+	.retry:hover {
+		background: var(--selected);
 	}
 	.status {
 		color: var(--muted);

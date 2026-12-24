@@ -39,7 +39,7 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await expect(titles).toHaveCount(2);
 		await page.keyboard.insertText('Second title');
 		await expect(titles).toHaveText(['Light & λ', 'Second title']);
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.keyboard.press('Control+s');
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await page.getByLabel('Close ' + path).click();
 		await page.locator('aside').getByRole('button', { name: path }).click();
@@ -110,6 +110,33 @@ test('restores open files and the active tab after a reload', async ({ page }) =
 	} finally {
 		await rm(first, { force: true });
 		await rm(second, { force: true });
+	}
+});
+
+test('offers to retry only after a failed save', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const retry = page.getByRole('button', { name: 'Retry save' });
+	const status = page.getByRole('status');
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await expect(retry).toHaveCount(0);
+		await page.route('**/api/document', (route) =>
+			(route.request().postDataJSON() as { action: string }).action === 'save'
+				? route.abort()
+				: route.continue()
+		);
+		await body.fill('Saved on retry');
+		await expect(status).toHaveText('Save failed');
+		await page.unroute('**/api/document');
+		await retry.click();
+		await expect(status).toHaveText('Saved');
+		await expect(retry).toHaveCount(0);
+		expect(await readFile(path, 'utf8')).toContain('Saved on retry');
+	} finally {
+		await rm(path, { force: true });
 	}
 });
 
@@ -353,7 +380,7 @@ test('edits lists, quotes, code, tables and inline math, then saves and exports'
 		await page.getByLabel('Table actions').selectOption('Add row');
 		await expect(body.locator('tr')).toHaveCount(3);
 		await expect(body.locator('tr').first().locator('th')).toHaveCount(3);
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.keyboard.press('Control+s');
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await page.getByLabel('Close ' + path).click();
 		await page.locator('aside').getByRole('button', { name: path }).click();
@@ -407,7 +434,7 @@ test('pastes academic nodes with fresh IDs and retargets the copied cross-refere
 		await page.keyboard.press('Enter');
 		await paste(copy);
 		await expect(body.locator('h1')).toHaveCount(2);
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.keyboard.press('Control+s');
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		const saved = await readFile(path, 'utf8');
 		const headings = [...saved.matchAll(/"id": "([^"]+)"/gu)].map((match) => match[1]);

@@ -175,7 +175,8 @@ another process owns the lock.
 ### Save and takeover
 
 1. Debounce edits by roughly 600 ms and save periodically during continuous
-   typing. Allow one in-flight save per document.
+   typing. Allow one in-flight save per document. Ctrl+S saves immediately.
+   Offer a retry button only after a failed save.
 2. Serialize saves and ownership changes for the same file. Hold exclusive
    access through token and revision validation and atomic replacement.
    Write the temporary file in the destination directory.
