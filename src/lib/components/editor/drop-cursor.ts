@@ -39,8 +39,12 @@ export function nearestBoundary(view: EditorView, y: number) {
 	let bottom: number | undefined;
 	for (const node of view.state.doc.children) {
 		const dom = view.nodeDOM(position);
-		// Figures shown in the margin lie outside the column of text.
-		if (dom instanceof HTMLElement && getComputedStyle(dom).position !== 'absolute') {
+		// Figures shown in the margin lie outside the column of text. Collapsed blocks have no box.
+		if (
+			dom instanceof HTMLElement &&
+			dom.getClientRects().length &&
+			getComputedStyle(dom).position !== 'absolute'
+		) {
 			const box = dom.getBoundingClientRect();
 			const last = position + node.nodeSize === view.state.doc.content.size;
 			// Nothing goes below the empty paragraph that ends a manuscript.
@@ -61,7 +65,7 @@ export function emptyLine(view: EditorView, y: number) {
 	for (const node of doc.children) {
 		const end = position + node.nodeSize;
 		const dom = node.type.name === 'paragraph' && !node.childCount && view.nodeDOM(position);
-		if (dom instanceof HTMLElement) {
+		if (dom instanceof HTMLElement && dom.getClientRects().length) {
 			const box = dom.getBoundingClientRect();
 			if (y >= box.top && (y <= box.bottom || end === doc.content.size))
 				return { from: position, to: end, box };

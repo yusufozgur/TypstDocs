@@ -193,3 +193,60 @@ for (const device of ['Pixel 7', 'iPad']) {
 		await context.close();
 	});
 }
+
+test('collapses sections and lists them in the table of contents', async ({ page }) => {
+	const { body, problems } = await openExample(page);
+	const right = page.getByRole('complementary', { name: 'Right sidebar' });
+	await body.locator('[data-kind="abstract"]').click();
+	await right.getByRole('tab', { name: 'Elements' }).click();
+	await right.getByRole('button', { name: 'Table of contents' }).click();
+	const contents = body.getByRole('navigation', { name: 'Table of contents' });
+	const entries = contents.locator('.entry');
+	await expect(entries.first()).toHaveText('Introduction');
+	await expect(entries.last()).toHaveText('References');
+	await expect(contents).not.toContainText('Abstract');
+
+	const heading = body.locator('h1', { hasText: 'Some examples to get started' });
+	const inside = body.locator('h2', { hasText: 'How to include Figures' });
+	const arrow = body.locator('.fold-mark:has(+ h1) .fold-arrow').last();
+	await page.mouse.move(0, 0);
+	await expect(arrow).toHaveCSS('opacity', '0');
+	await heading.hover();
+	await expect(arrow).toHaveCSS('opacity', '1');
+	const [text, mark] = [(await heading.boundingBox())!, (await arrow.boundingBox())!];
+	expect(Math.abs(text.y - mark.y)).toBeLessThan(2);
+	expect(mark.x + mark.width).toBeLessThanOrEqual(text.x + 1);
+	await arrow.click();
+	await expect(inside).toBeHidden();
+	await expect(body.locator('figure')).toBeHidden();
+	await expect(body.locator('[data-kind="bibliography"]')).toBeVisible();
+	await page.mouse.move(0, 0);
+	await expect(arrow).toHaveCSS('opacity', '1');
+
+	// Going to a hidden heading opens its section, and typing after a collapsed heading does too.
+	await entries.filter({ hasText: 'How to include Figures' }).click();
+	await expect(inside).toBeInViewport();
+	await arrow.click();
+	await heading.click();
+	await page.keyboard.press('End');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('Seen');
+	await expect(body.locator('p', { hasText: 'Seen' })).toBeVisible();
+	await expect(inside).toBeVisible();
+
+	await arrow.click();
+	await page.keyboard.press('Control+f');
+	await page.getByLabel('Find text').fill('This frog');
+	await page.getByLabel('Find text').fill('automatic numbering');
+	await expect(body.locator('.current-match')).toBeInViewport();
+
+	await contents.hover();
+	await contents.getByRole('button', { name: 'Collapse table of contents' }).click();
+	await expect(entries).toHaveCount(0);
+	await contents.getByRole('button', { name: 'Expand table of contents' }).click();
+	await expect(entries.first()).toBeVisible();
+	await expect(page.getByRole('status').first()).toHaveText('Saved');
+	await page.reload();
+	await expect(inside).toBeVisible();
+	expect(problems).toEqual([]);
+});

@@ -95,8 +95,8 @@ Source to "GitHub Actions".
   dragging.
 - Write inline or block equations in Typst math notation. They render as you
   type, and syntax errors are shown next to the equation.
-- Find and replace text, move around with the outline, and open two files side
-  by side.
+- Find and replace text, move around with the outline, collapse sections, and
+  open two files side by side.
 
 **Citations and cross-references**
 

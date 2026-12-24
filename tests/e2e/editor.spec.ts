@@ -40,7 +40,7 @@ test('drops a title above or below a line, wherever the pointer is along it', as
 				expect(shown.y < line.y + line.height / 2).toBe(above);
 				await page.mouse.up();
 				await expect(cursor).toHaveCount(0);
-				const first = body.locator(':scope > *').first();
+				const first = body.locator(':scope > :not(.fold-mark)').first();
 				await expect(body.locator('[data-kind="title"]')).toHaveCount(1);
 				if (above) await expect(first).toHaveAttribute('data-kind', 'title');
 				else await expect(first).toHaveText('Word');
@@ -78,7 +78,7 @@ test('drags headings between blocks, and converts the selected text on a click',
 		const right = line.width - 9;
 		await element('Heading 1').dragTo(word, { targetPosition: { x: right, y: 4 } });
 		await page.keyboard.type('Above');
-		await expect(body.locator('[data-kind="authors"] + h1')).toHaveText('Above');
+		await expect(body.locator('[data-kind="authors"] + .fold-mark + h1')).toHaveText('Above');
 		await element('Heading 2').dragTo(word, { targetPosition: { x: right, y: line.height - 4 } });
 		await page.keyboard.type('Below');
 		await expect(body.locator('h1 + p')).toHaveText('Word');
@@ -97,7 +97,7 @@ test('drags headings between blocks, and converts the selected text on a click',
 		await page.keyboard.press('End');
 		await page.keyboard.press('Enter');
 		await expect(body.locator('h2 + p')).toHaveText('');
-		const blocks = body.locator(':scope > *');
+		const blocks = body.locator(':scope > :not(.fold-mark)');
 		const count = await blocks.count();
 		const empty = (await body.locator('h2 + p').boundingBox())!;
 		await element('Heading 3').hover();

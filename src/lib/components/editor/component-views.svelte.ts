@@ -5,6 +5,7 @@ import { redo, undo } from '@tiptap/pm/history';
 import type { NodeViewConstructor } from '@tiptap/pm/view';
 import { mount, unmount } from 'svelte';
 import AuthorsBlock from './AuthorsBlock.svelte';
+import ContentsBlock from './ContentsBlock.svelte';
 import { changeAuthors } from './authors-history.js';
 import { equationView } from './equations.svelte.js';
 import type { FormattedReferences } from './formatted-references.svelte.js';
@@ -14,6 +15,7 @@ import ReferencesBlock from './ReferencesBlock.svelte';
 import type { Panel } from '#lib/document/typdoc.generated.js';
 import type { BibSources } from './bib-sources.svelte.js';
 import type { ManuscriptSession } from './session.svelte.js';
+import type { Section } from './extensions.js';
 
 type Fields = {
 	attrs: () => Attrs;
@@ -143,7 +145,9 @@ export function componentViews(
 	relative: (path: string) => string,
 	resolve: (src: string) => string,
 	filesChanged: () => void,
-	formatted: FormattedReferences
+	formatted: FormattedReferences,
+	contents: () => Section[],
+	jump: (position: number) => void
 ) {
 	const nodeViews = {
 		equation: equationView,
@@ -153,6 +157,17 @@ export function componentViews(
 			mount(AuthorsBlock, {
 				target,
 				props: { session, undo, update: (names: string) => setAuthors(session.authors, names) }
+			})
+		),
+		contents: componentView((target) =>
+			mount(ContentsBlock, {
+				target,
+				props: {
+					jump,
+					get entries() {
+						return contents();
+					}
+				}
 			})
 		),
 		figure: componentView((target, { attrs, update, leave, undo }) =>

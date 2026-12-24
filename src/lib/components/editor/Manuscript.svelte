@@ -57,6 +57,15 @@
 	let host: HTMLDivElement;
 	let editor = $state.raw<Editor>();
 	let sections = $state.raw<Section[]>([]);
+	// What the table of contents of an export lists.
+	const contents = $derived(
+		sections.filter(
+			({ kind, position }) =>
+				kind === 'heading' ||
+				(kind === 'bibliography' &&
+					!!(currentDocument?.nodeAt(position)?.attrs.files as string[] | undefined)?.length)
+		)
+	);
 	let uses = $state.raw<Record<string, Use[]>>({});
 	let words = $state(0);
 	let characters = $state(0);
@@ -91,7 +100,9 @@
 						relative,
 						resolveImage,
 						() => onfileschange(),
-						formatted
+						formatted,
+						() => contents,
+						jump
 					)
 				],
 				content,
@@ -533,6 +544,54 @@
 	.sheet :global(.tiptap h2) {
 		--ghost: 'Heading 2';
 		font-size: var(--h2);
+	}
+	.sheet :global(.tiptap .folded) {
+		display: none;
+	}
+	/* Takes no space and sits where the heading below it starts. */
+	.sheet :global(.fold-mark) {
+		position: relative;
+		height: 0;
+		margin-top: 1em;
+		font-size: 1em;
+	}
+	.sheet :global(.fold-mark[data-level='1']) {
+		font-size: var(--h1);
+	}
+	.sheet :global(.fold-mark[data-level='2']) {
+		font-size: var(--h2);
+	}
+	.sheet :global(.fold-arrow) {
+		position: absolute;
+		top: 0;
+		right: 100%;
+		display: grid;
+		place-items: center;
+		width: 20px;
+		height: 1.75em;
+		opacity: 0;
+	}
+	.sheet :global(.fold-arrow::before) {
+		content: '';
+		width: 5px;
+		height: 5px;
+		border: solid var(--muted);
+		border-width: 0 1.5px 1.5px 0;
+		transform: rotate(45deg);
+	}
+	.sheet :global(.fold-arrow[aria-expanded='false']::before) {
+		transform: rotate(-45deg);
+	}
+	/* A collapsed section keeps its arrow, since nothing else shows that text is hidden. */
+	.sheet :global(.fold-mark:is(:hover, :has(+ :hover)) .fold-arrow),
+	.sheet :global([data-kind='contents']:hover .fold-arrow),
+	.sheet :global(.fold-arrow:is(:focus-visible, [aria-expanded='false'])) {
+		opacity: 1;
+	}
+	@media (hover: none) {
+		.sheet :global(.fold-arrow) {
+			opacity: 0.5;
+		}
 	}
 	.sheet :global(.tiptap ul) {
 		list-style: disc;

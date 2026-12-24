@@ -13,6 +13,7 @@ import { tableEditing } from '@tiptap/pm/tables';
 import { showDropTarget } from './drop-cursor.js';
 import { formatNumber } from './heading-numbers.svelte.js';
 import { highlightMatches } from './find.js';
+import { foldSections } from './folding.js';
 import { preparePaste } from './clipboard.js';
 import { structureShortcuts } from './structure-commands.js';
 import { history, undo, redo } from '@tiptap/pm/history';
@@ -56,6 +57,7 @@ export const editing = Extension.create({
 			history(),
 			tableEditing(),
 			highlightMatches(),
+			foldSections(),
 			...showDropTarget(),
 			new Plugin<DecorationSet>({
 				state: {
@@ -122,6 +124,8 @@ export const editing = Extension.create({
 export type Section = {
 	// Empty for the abstract and references, which cross-references cannot point to.
 	id: string;
+	// The type of the node.
+	kind: string;
 	level: number;
 	title: string;
 	// How many headings of each level precede and include this one.
@@ -146,19 +150,20 @@ export function listSections(doc: Node) {
 			headings = Array.from({ length: level }, (_, i) => headings[i] ?? 0);
 			headings[level - 1]++;
 			const title = node.textContent || 'Untitled section';
-			sections.push({ id, level, title, counts: headings, position: pos + 1 });
+			sections.push({ id, kind, level, title, counts: headings, position: pos + 1 });
 		} else if (Object.hasOwn(numbered, kind)) {
 			const { label, detail } = numbered[kind];
 			counts[kind] = (counts[kind] ?? 0) + 1;
 			sections.push({
 				id,
+				kind,
 				level: level + 1,
 				title: label + ' ' + counts[kind],
 				detail: String(node.attrs[detail] ?? ''),
 				position: pos
 			});
 		} else if (kind === 'abstract' || kind === 'bibliography') {
-			sections.push({ id: '', level: 1, title: blocks[kind], position: pos });
+			sections.push({ id: '', kind, level: 1, title: blocks[kind], position: pos });
 		}
 	});
 	return sections;
