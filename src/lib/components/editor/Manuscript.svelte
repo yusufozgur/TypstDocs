@@ -1,16 +1,358 @@
 <script lang="ts">
-	import { requestDocument } from './api.js';
-	let { path }: { path: string } = $props();
+	import { onMount } from 'svelte';
+	import { Editor } from '@tiptap/core';
+	import type { Level } from '@tiptap/extension-heading';
+	import { undo, redo } from '@tiptap/pm/history';
+	import { documentExtensions } from '#lib/document/content.js';
+	import type { TypDoc } from '#lib/document/schema.js';
+	import { requestDocument, type Snapshot } from './api.js';
+	import { editing, type Section } from './extensions.js';
+
+	let {
+		path,
+		active,
+		onoutline
+	}: { path: string; active: boolean; onoutline: (sections: Section[]) => void } = $props();
+	let host: HTMLDivElement;
+	let editor = $state.raw<Editor>();
+	let token = $state('');
+	let title = $state('');
+	let status = $state('Opening…');
+	let problem = $state('');
+	let sections = $state<Section[]>([]);
+	let words = $state(0);
+	let format = $state('0');
+	let marks = $state<string[]>([]);
+	let dirty = $state(false);
+	let version = 0;
+	let snapshot: Snapshot;
+	let disposed = false;
+	let saving: Promise<void> | undefined;
+	let loading = $state(false);
+	const styles = [
+		['bold', 'B'],
+		['italic', 'I'],
+		['superscript', 'x²'],
+		['subscript', 'x₂']
+	] as const;
+	function selection(e: Editor) {
+		format = String(e.getAttributes('heading').level ?? 0);
+		marks = styles.map(([mark]) => mark).filter((mark) => e.isActive(mark));
+	}
+	function describe(e: Editor) {
+		const next: Section[] = [];
+		e.state.doc.descendants((node, pos) => {
+			if (node.type.name === 'heading')
+				next.push({
+					id: node.attrs.id as string,
+					level: node.attrs.level as number,
+					title: node.textContent || 'Untitled section',
+					position: pos + 1
+				});
+		});
+		sections = next;
+		words = e.getText().match(/\S+/gu)?.length ?? 0;
+	}
+	$effect(() => {
+		if (active) onoutline(sections);
+	});
+	export function jump(pos: number) {
+		editor?.chain().focus().setTextSelection(pos).scrollIntoView().run();
+	}
+	function changed() {
+		version++;
+		dirty = true;
+		status = 'Unsaved';
+	}
+	function contents(): TypDoc {
+		return {
+			...snapshot.document,
+			metadata: { ...snapshot.document.metadata, title },
+			content: editor!.getJSON() as TypDoc['content']
+		};
+	}
+	function lost() {
+		token = '';
+		editor?.setEditable(false, false);
+		status = 'Read-only';
+	}
+	async function begin(takeover = false) {
+		if (loading || dirty) return;
+		loading = true;
+		try {
+			const result = await requestDocument(takeover ? 'takeover' : 'edit', path);
+			if (disposed) {
+				if (result.token) await requestDocument('close', path, { token: result.token });
+				return;
+			}
+			if (takeover && !result.token) {
+				problem = 'Another server is editing this manuscript.';
+				return;
+			}
+			snapshot = result;
+			token = result.token ?? '';
+			title = result.document.metadata.title;
+			editor?.destroy();
+			editor = new Editor({
+				element: host,
+				extensions: [...documentExtensions, editing],
+				content: result.document.content,
+				editable: !!token,
+				editorProps: {
+					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }
+				},
+				onTransaction: ({ editor: e }) => selection(e),
+				onUpdate: ({ editor: e }) => {
+					describe(e);
+					changed();
+				}
+			});
+			describe(editor);
+			status = token ? 'Saved' : 'Read-only';
+			problem = '';
+		} catch (error) {
+			problem = String(error);
+			status = 'Unavailable';
+		} finally {
+			loading = false;
+		}
+	}
+	async function write() {
+		while (dirty && token) {
+			const submitted = version;
+			status = 'Saving…';
+			try {
+				const result = await requestDocument<{ revision: string }>('save', path, {
+					token,
+					revision: snapshot.revision,
+					document: contents()
+				});
+				snapshot.revision = result.revision;
+				dirty = version !== submitted;
+				status = 'Saved';
+				problem = '';
+			} catch (error) {
+				problem = String(error);
+				status = 'Save failed';
+				if (problem.includes('permission expired')) lost();
+				break;
+			}
+		}
+	}
+	async function save() {
+		saving ??= write().finally(() => {
+			saving = undefined;
+		});
+		await saving;
+	}
+	async function release() {
+		const current = token;
+		if (!current) return;
+		lost();
+		await requestDocument('close', path, { token: current }).catch(() => {});
+	}
 	export async function close() {
+		if (loading) return false;
+		await save();
+		if (dirty) return false;
+		disposed = true;
+		await release();
 		return true;
+	}
+	async function heartbeat() {
+		if (!token) return;
+		const current = token;
+		try {
+			await requestDocument('renew', path, { token: current });
+		} catch (error) {
+			if (current === token && String(error).includes('expired')) lost();
+		}
+	}
+	onMount(() => {
+		void begin();
+		const timer = setInterval(() => void heartbeat(), 10000);
+		return () => {
+			disposed = true;
+			clearInterval(timer);
+			editor?.destroy();
+			void release();
+		};
+	});
+	function shortcut(event: KeyboardEvent) {
+		if (active && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+			event.preventDefault();
+			void save();
+		}
 	}
 </script>
 
-{#await requestDocument('load', path)}
-	<p>Opening…</p>
-{:then snapshot}
-	<h2>{snapshot.document.metadata.title || path}</h2>
-	{#each snapshot.document.content.content as block, i (i)}
-		<p>{block.content?.map((item) => (item.type === 'text' ? item.text : '\n')).join('')}</p>
-	{/each}
-{:catch error}<p role="alert">{String(error)}</p>{/await}
+<svelte:window
+	onkeydown={shortcut}
+	onbeforeunload={(event) => {
+		if (dirty) event.preventDefault();
+	}}
+	onpagehide={() => {
+		if (!dirty) void release();
+	}}
+/>
+<div class="tools">
+	{#if editor}
+		<fieldset disabled={!token}>
+			<select
+				aria-label="Block style"
+				value={format}
+				onchange={(event) => {
+					const level = Number(event.currentTarget.value);
+					if (level)
+						editor
+							?.chain()
+							.focus()
+							.setHeading({ level: level as Level })
+							.run();
+					else editor?.chain().focus().setParagraph().run();
+				}}
+			>
+				<option value="0">Paragraph</option>
+				{#each [1, 2, 3, 4, 5, 6] as n (n)}<option value={String(n)}>Heading {n}</option>{/each}
+			</select>
+			{#each styles as [mark, label] (mark)}
+				<button
+					type="button"
+					aria-label={mark}
+					title={mark}
+					aria-pressed={marks.includes(mark)}
+					onclick={() => editor?.chain().focus().toggleMark(mark).run()}
+				>
+					{label}
+				</button>
+			{/each}
+			<button
+				type="button"
+				title="Undo"
+				aria-label="Undo"
+				onclick={() => {
+					if (editor) undo(editor.state, editor.view.dispatch);
+				}}
+			>
+				↶
+			</button>
+			<button
+				type="button"
+				title="Redo"
+				aria-label="Redo"
+				onclick={() => {
+					if (editor) redo(editor.state, editor.view.dispatch);
+				}}
+			>
+				↷
+			</button>
+		</fieldset>
+	{/if}
+	<span role="status">{status}</span>
+	{#if token}<button type="button" onclick={() => void save()}>Save</button>
+	{:else if editor && !dirty}<button type="button" onclick={() => void begin(true)}>
+			Take control
+		</button>{/if}
+</div>
+{#if problem}<p role="alert">{problem}</p>{/if}
+<div class="sheet" hidden={!editor}>
+	<input
+		aria-label="Manuscript title"
+		placeholder="Untitled manuscript"
+		bind:value={title}
+		oninput={changed}
+		readonly={!token}
+	/>
+	<div bind:this={host}></div>
+	<small>{words} {words === 1 ? 'word' : 'words'}</small>
+</div>
+
+<style>
+	.tools,
+	fieldset {
+		display: flex;
+		align-items: center;
+		gap: 3px;
+		flex-wrap: wrap;
+	}
+	.tools {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		padding: 6px 8px;
+		background: #f8fbff;
+		border: 1px solid var(--line);
+		font-size: 13px;
+		margin: 0 -18px 18px;
+	}
+	button,
+	select {
+		padding: 5px 9px;
+		border-radius: 4px;
+	}
+	button:hover,
+	button[aria-pressed='true'] {
+		background: #d8edff;
+		color: var(--accent);
+	}
+	button[aria-label='bold'] {
+		font-weight: bold;
+	}
+	button[aria-label='italic'] {
+		font-style: italic;
+	}
+	span,
+	small {
+		color: var(--muted);
+		font-size: 12px;
+		margin-left: auto;
+	}
+	.sheet {
+		max-width: 740px;
+		margin: auto;
+		background: white;
+		border: 1px solid var(--line);
+		padding: clamp(20px, 5vw, 72px);
+		min-height: calc(100% - 65px);
+	}
+	input {
+		width: 100%;
+		font:
+			bold 30px Georgia,
+			serif;
+		margin-bottom: 24px;
+	}
+	input:focus {
+		outline: none;
+		border-bottom: 1px solid #8cc6fc;
+	}
+	.sheet :global(.tiptap) {
+		outline: none;
+		min-height: 47vh;
+		font:
+			18px/1.75 Georgia,
+			serif;
+		overflow-wrap: anywhere;
+	}
+	.sheet :global(.tiptap p) {
+		margin-bottom: 1em;
+	}
+	.sheet :global(.tiptap :is(h1, h2, h3, h4, h5, h6)) {
+		font-weight: bold;
+		margin: 1em 0 0.45em;
+		scroll-margin-top: 90px;
+	}
+	.sheet :global(.tiptap h1) {
+		font-size: 1.55em;
+	}
+	.sheet :global(.tiptap h2) {
+		font-size: 1.3em;
+	}
+	.sheet :global(.tiptap h3) {
+		font-size: 1.15em;
+	}
+	[role='alert'] {
+		padding: 12px;
+		background: #fff2e1;
+	}
+</style>

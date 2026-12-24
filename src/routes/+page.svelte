@@ -5,6 +5,8 @@
 	import type { PageProps } from './$types';
 	let { data }: Pick<PageProps, 'data'> = $props();
 	const explorer = new Explorer();
+	import type { Section } from '#lib/components/editor/extensions.js';
+	let sections = $state<Section[]>([]);
 	import { onMount } from 'svelte';
 	import Manuscript from '#lib/components/editor/Manuscript.svelte';
 	import ImagePreview from '#lib/components/files/ImagePreview.svelte';
@@ -69,7 +71,18 @@
 		{/if}
 	{/snippet}
 	{#snippet right(tab)}
-		<p>{tab === 0 ? 'Section headings will appear here.' : 'Cited works will appear here.'}</p>
+		{#if tab === 0 && active.endsWith('.typdoc') && sections.length}
+			{#each sections as section (section.id)}<button
+					type="button"
+					class="block py-2 text-left hover:underline"
+					style:padding-left={(section.level - 1) * 10 + 'px'}
+					onclick={() => editors[active]?.jump(section.position)}
+				>
+					{section.title}
+				</button>{/each}
+		{:else}
+			<p>{tab === 0 ? 'Section headings will appear here.' : 'Cited works will appear here.'}</p>
+		{/if}
 	{/snippet}
 	<dialog bind:this={dialog}>
 		<form
@@ -108,7 +121,12 @@
 	</nav>
 	{#each paths as path (path)}
 		<article hidden={active !== path}>
-			{#if path.endsWith('.typdoc')}<Manuscript {path} bind:this={editors[path]} />
+			{#if path.endsWith('.typdoc')}<Manuscript
+					active={active === path}
+					onoutline={(items) => (sections = items)}
+					{path}
+					bind:this={editors[path]}
+				/>
 			{:else}<ImagePreview {path} />{/if}
 		</article>
 	{/each}

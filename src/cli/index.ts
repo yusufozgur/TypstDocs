@@ -52,15 +52,28 @@ Examples:
 	}
 	process.env.TYPSTDOCS_WORKSPACE = options.root;
 	process.env.TYPSTDOCS_DOCUMENT = options.document ?? '';
-	// Load the adapter only after setting the server's private environment.
-	const adapter = new URL('../handler.js', import.meta.url);
-	const { handler } = (await import(adapter.href)) as { handler: RequestListener };
-	const server = createServer(handler);
+	let handler: RequestListener | undefined;
+	const server = createServer((req, res) => {
+		if (!handler || req.headers.host !== new URL(process.env.ORIGIN!).host) {
+			res.writeHead(403).end();
+			return;
+		}
+		handler(req, res);
+	});
 	server.listen(options.port, '127.0.0.1');
 	await once(server, 'listening');
 	const address = server.address();
 	if (!address || typeof address === 'string') throw new Error('Missing HTTP address.');
 	const url = 'http://127.0.0.1:' + address.port + '/';
+	process.env.ORIGIN = new URL(url).origin;
+	process.env.BODY_SIZE_LIMIT ??= '10M';
+	try {
+		const adapter = new URL('../handler.js', import.meta.url);
+		handler = ((await import(adapter.href)) as { handler: RequestListener }).handler;
+	} catch (error) {
+		server.close();
+		throw error;
+	}
 	const shutdown = () => {
 		server.close();
 		setTimeout(() => server.closeAllConnections(), 5000).unref();
