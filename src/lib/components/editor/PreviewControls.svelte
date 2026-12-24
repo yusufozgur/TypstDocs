@@ -22,6 +22,7 @@
 			<option value="pdf">PDF</option>
 			<option value="html">HTML</option>
 			<option value="typ">Typst source (.typ)</option>
+			<option value="zip">Typst project (.zip)</option>
 		</select>
 	</label>
 	<!-- HTML exports leave the layout to the browser. -->
@@ -43,6 +44,9 @@
 			</select>
 		</label>
 	{/if}
+	{#if publishing.format === 'zip'}
+		<p>Contains main.typ with its images and BibTeX files, ready to compile with Typst.</p>
+	{/if}
 	<button type="button" disabled={unavailable} onclick={() => publishing.download()}>
 		Download
 	</button>
@@ -57,6 +61,9 @@
 	label {
 		display: grid;
 		gap: 6px;
+		color: var(--muted);
+	}
+	p {
 		color: var(--muted);
 	}
 	select,

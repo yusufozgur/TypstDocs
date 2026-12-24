@@ -474,7 +474,7 @@
 	}
 	h2,
 	.samples {
-		font-family: Georgia, serif;
+		font-family: var(--serif);
 	}
 	h2 {
 		font-size: clamp(23px, 2.3vw, 32px);

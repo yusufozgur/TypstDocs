@@ -233,9 +233,7 @@
 	}
 	.entries {
 		cursor: text;
-		font:
-			calc(var(--font-size) * var(--zoom)) / 1.6 Georgia,
-			serif;
+		font: calc(var(--font-size) * var(--zoom)) / 1.6 var(--serif);
 	}
 	[role='listitem'] {
 		margin: 0 0 0.4em;

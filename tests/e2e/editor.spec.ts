@@ -56,10 +56,10 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await expect(back).toBeInViewport();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
 		await page.getByLabel('Template').selectOption('preprint');
-		for (const format of ['pdf', 'typ', 'html']) {
+		for (const format of ['pdf', 'typ', 'zip', 'html']) {
 			await page.getByLabel('Export format').selectOption(format);
 			await expect(page.getByTitle('PDF preview')).toHaveCount(format === 'pdf' ? 1 : 0);
-			if (format === 'typ')
+			if (format === 'typ' || format === 'zip')
 				await expect(page.getByRole('region', { name: 'Typst source' })).toContainText(
 					'#let manuscript-title = "Light & λ"'
 				);
@@ -74,6 +74,7 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 			expect(await file.failure()).toBeNull();
 			const bytes = await readFile(await file.path());
 			if (format === 'pdf') expect(bytes.toString('ascii', 0, 4)).toBe('%PDF');
+			else if (format === 'zip') expect(bytes.toString('ascii', 0, 2)).toBe('PK');
 			else {
 				expect(bytes.toString()).toContain('Introduction');
 				expect(bytes.toString()).toContain('Second title');

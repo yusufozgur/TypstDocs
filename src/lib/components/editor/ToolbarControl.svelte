@@ -131,7 +131,7 @@
 		line-height: 1;
 	}
 	.italic {
-		font-family: Georgia, serif;
+		font-family: var(--serif);
 		font-style: italic;
 	}
 	.detail {

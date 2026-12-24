@@ -620,9 +620,7 @@
 	.sheet :global(.tiptap) {
 		outline: none;
 		min-height: 47vh;
-		font:
-			calc(var(--font-size) * var(--zoom)) / 1.75 Georgia,
-			serif;
+		font: calc(var(--font-size) * var(--zoom)) / 1.75 var(--serif);
 		overflow-wrap: anywhere;
 	}
 	.sheet :global(.tiptap p) {

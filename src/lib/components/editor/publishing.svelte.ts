@@ -1,7 +1,7 @@
 import type { TypDoc } from '#lib/document/schema.js';
 import { download } from './download.js';
 
-export type Format = 'pdf' | 'typ' | 'html';
+export type Format = 'pdf' | 'typ' | 'html' | 'zip';
 
 export class Publishing {
 	preview = $state(false);
@@ -60,8 +60,17 @@ export class Publishing {
 				}
 			);
 			if (!response.ok) throw new Error(await response.text());
-			const artifact = await response.blob();
-			const text = format === 'pdf' ? '' : await artifact.text();
+			let artifact: Blob;
+			let text = '';
+			if (format === 'zip') {
+				// The preview shows the main file of the project.
+				const parts = await response.formData();
+				artifact = parts.get('project') as File;
+				text = await (parts.get('source') as File).text();
+			} else {
+				artifact = await response.blob();
+				if (format !== 'pdf') text = await artifact.text();
+			}
 			if (id !== this.generation) return;
 			this.clear();
 			this.artifact = artifact;

@@ -2,6 +2,7 @@ import { stageAssets } from '#lib/server/assets.js';
 import { explainMath } from '#lib/typst/diagnostics.js';
 import { math } from '#lib/typst/serialize.js';
 import type { TypDoc } from '#lib/document/schema.js';
+import { zip } from '#lib/server/zip.js';
 import { compileTypst, describeFailure } from '#lib/server/typst.js';
 import { validateDocument } from '#lib/document/schema.js';
 import { serializeTypst } from '#lib/typst/serialize.js';
@@ -14,7 +15,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	)
 		return new Response(null, { status: 403 });
 	const format = url.searchParams.get('format');
-	if (format !== 'pdf' && format !== 'html' && format !== 'typ' && format !== 'svg')
+	if (!format || !['pdf', 'html', 'typ', 'svg', 'zip'].includes(format))
 		return new Response(null, { status: 400 });
 	let source: string;
 	let doc: TypDoc | undefined;
@@ -46,15 +47,24 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	};
 	if (format === 'typ') return new Response(source, { headers });
 	try {
+		let files = new Map<string, Buffer>();
 		const bytes = await compileTypst(
-			format,
+			// Compiling a project proves that the archive holds everything it needs.
+			format === 'html' || format === 'svg' ? format : 'pdf',
 			async (folder) => {
 				if (!doc) return source;
-				await stageAssets(doc, url.searchParams.get('path') ?? '', folder);
-				return serializeTypst(doc, format === 'html');
+				files = await stageAssets(doc, url.searchParams.get('path') ?? '', folder);
+				return (source = serializeTypst(doc, format === 'html'));
 			},
 			{ signal: request.signal, systemFonts }
 		);
+		if (format === 'zip') {
+			const parts = new FormData();
+			const project = zip(new Map([['main.typ', Buffer.from(source)], ...files]));
+			parts.set('project', new Blob([new Uint8Array(project)], { type: 'application/zip' }));
+			parts.set('source', new Blob([source], { type: 'text/plain' }));
+			return new Response(parts, { headers: { 'Cache-Control': 'no-store' } });
+		}
 		return new Response(new Uint8Array(bytes), {
 			headers: {
 				...headers,
