@@ -1,27 +1,17 @@
 <script lang="ts">
+	import FileExplorer from '#lib/components/files/FileExplorer.svelte';
+	import { Explorer } from '#lib/components/files/explorer.svelte.js';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import type { PageProps } from './$types';
 	let { data }: Pick<PageProps, 'data'> = $props();
+	const explorer = new Explorer();
 </script>
 
 <svelte:head><title>TypstDocs</title></svelte:head>
 <AppShell workspace={data.workspace}>
 	{#snippet left(tab)}
 		{#if tab === 0}
-			<div class="folder">
-				<svg
-					width="18"
-					height="18"
-					viewBox="0 0 24 24"
-					fill="#e0efeb"
-					stroke="var(--accent)"
-					stroke-width="1.6"
-					aria-hidden="true"
-				>
-					<path d="M2 7V5a1 1 0 011-1h6l3 3h9a1 1 0 011 1v11a1 1 0 01-1 1H3a1 1 0 01-1-1ZM2 9h20" />
-				</svg>{data.workspace}
-			</div>
-			{#if data.document}<p>{data.document}</p>{/if}
+			<FileExplorer workspace={data.workspace} {explorer} />
 		{:else}
 			<div class="samples"><strong>Heading 1</strong><b>Heading 2</b><span>Paragraph</span></div>
 			<p>Element preview</p>
@@ -87,18 +77,6 @@
 		font-size: 13px;
 		line-height: 1.65;
 		overflow-wrap: anywhere;
-	}
-	.folder {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		font-weight: 550;
-		font-size: 13px;
-		overflow-wrap: anywhere;
-		margin-bottom: 14px;
-	}
-	.folder svg {
-		flex: none;
 	}
 	.samples {
 		display: grid;

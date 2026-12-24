@@ -1,0 +1,28 @@
+import { SvelteMap } from 'svelte/reactivity';
+import type { WorkspaceEntry } from '#lib/server/workspace.js';
+
+type Folder =
+	{ state: 'loading' } | { state: 'error' } | { state: 'ready'; entries: WorkspaceEntry[] };
+
+export class Explorer {
+	folders = new SvelteMap<string, Folder>();
+	selected = $state<string | null>(null);
+
+	async expand(path: string) {
+		const pending: Folder = { state: 'loading' };
+		this.folders.set(path, pending);
+		try {
+			const response = await fetch('/api/files?path=' + encodeURIComponent(path));
+			if (!response.ok) throw new Error('Folder unavailable');
+			const entries = (await response.json()) as WorkspaceEntry[];
+			if (this.folders.get(path) === pending) this.folders.set(path, { state: 'ready', entries });
+		} catch {
+			if (this.folders.get(path) === pending) this.folders.set(path, { state: 'error' });
+		}
+	}
+
+	refresh() {
+		const paths = [...this.folders.keys()];
+		for (const path of paths.length ? paths : ['.']) void this.expand(path);
+	}
+}
