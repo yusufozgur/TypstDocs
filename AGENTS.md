@@ -86,6 +86,11 @@ stay within that root, including when resolving symbolic links.
 - SvelteKit routes delegate to server modules for filesystem access, editing
   rights, saves and Typst compilation.
 
+Each manuscript pane owns a `ManuscriptSession` for its lock, save queue,
+metadata and recovery drafts. The pane supplies the current Tiptap content
+when the session needs a snapshot. The publishing controller compiles snapshots
+on demand and owns the preview artifact and its lifetime.
+
 Keep unit tests in `tests/unit` and browser workflows in `tests/e2e`.
 
 ### Consequences

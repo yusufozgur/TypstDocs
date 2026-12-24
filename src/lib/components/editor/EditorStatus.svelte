@@ -1,0 +1,39 @@
+<script lang="ts">
+	import type { ManuscriptSession } from './session.svelte.js';
+	let { session }: { session: ManuscriptSession } = $props();
+</script>
+
+{#if session.storageError}
+	<p role="alert">Browser draft storage unavailable. Save before leaving.</p>
+{/if}
+{#each session.available as draft (draft.id)}
+	<p role="alert">
+		Local draft · {new Date(draft.time).toLocaleString()}
+		<button type="button" onclick={() => session.downloadCopy(draft.document)}>
+			Download draft
+		</button>
+		{#if session.canRestore(draft)}
+			<button type="button" onclick={() => session.restore(draft)}>Restore draft</button>
+		{/if}
+	</p>
+{/each}
+{#if session.dirty && (session.problem || !session.token)}
+	<button type="button" onclick={() => session.downloadCopy(session.contents())}>
+		Download unsaved copy
+	</button>
+{/if}
+
+<style>
+	button {
+		padding: 5px 9px;
+		border-radius: 4px;
+	}
+	button:hover {
+		background: #d8edff;
+		color: var(--accent);
+	}
+	[role='alert'] {
+		padding: 12px;
+		background: #fff2e1;
+	}
+</style>

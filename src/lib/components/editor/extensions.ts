@@ -34,3 +34,10 @@ export const editing = Extension.create({
 });
 
 export type Section = { id: string; level: number; title: string; position: number };
+
+export const styles = [
+	['bold', 'B'],
+	['italic', 'I'],
+	['superscript', 'x²'],
+	['subscript', 'x₂']
+] as const;
