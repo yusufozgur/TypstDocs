@@ -32,3 +32,6 @@ test-results
 
 # Files deleted in TypstDocs
 .typstdocs-trash/
+
+# Locks of open files
+.*.lock
