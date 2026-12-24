@@ -1,38 +1,40 @@
 import type { Editor } from '@tiptap/core';
-import type { Section } from './extensions.js';
 
-export function renderEquations(host: HTMLElement, editor: Editor, sections: Section[]) {
-	const list = Array.from(host.querySelectorAll<HTMLElement>('[data-kind="equation"]'));
-	if (!list.length) return;
+export function renderEquations(editor: Editor) {
+	const equations: { element: HTMLElement; source: string }[] = [];
+	editor.state.doc.descendants((node, pos) => {
+		if (node.type.name !== 'equation' && node.type.name !== 'inlineEquation') return;
+		const element = editor.view.nodeDOM(pos);
+		if (element instanceof HTMLElement)
+			equations.push({ element, source: String(node.attrs.source) });
+	});
+	if (!equations.length) return;
 	const abort = new AbortController();
 	const urls: string[] = [];
-	const renderEquations = async () => {
-		for (const el of list) {
-			const section = sections.find((item) => item.id === el.dataset.id);
-			if (!section) continue;
-			const mathNode = editor.state.doc.nodeAt(section.position);
-			if (!mathNode) continue;
+	async function render() {
+		for (const { element, source } of equations) {
+			if (abort.signal.aborted) return;
 			try {
-				const res = await fetch('/api/publish?format=svg', {
+				const response = await fetch('/api/publish?format=svg', {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ source: String(mathNode.attrs.source) }),
+					body: JSON.stringify({ source }),
 					signal: abort.signal
 				});
-				if (!res.ok) throw new Error();
-				const blob = await res.blob();
+				if (!response.ok) throw new Error('Invalid equation');
+				const blob = await response.blob();
 				if (abort.signal.aborted) return;
 				const img = new Image();
 				img.src = URL.createObjectURL(blob);
 				urls.push(img.src);
-				img.alt = String(mathNode.attrs.source);
-				el.replaceChildren(img);
+				img.alt = source;
+				element.replaceChildren(img);
 			} catch {
-				if (!abort.signal.aborted) el.textContent = 'Check equation syntax';
+				if (!abort.signal.aborted) element.textContent = 'Check equation syntax';
 			}
 		}
-	};
-	const timer = setTimeout(() => void renderEquations(), 350);
+	}
+	const timer = setTimeout(() => void render(), 350);
 	return () => {
 		clearTimeout(timer);
 		abort.abort();

@@ -13,7 +13,7 @@
 			Download draft
 		</button>
 		{#if session.canRestore(draft)}
-			<button type="button" onclick={() => session.restore(draft)}>Restore draft</button>
+			<button type="button" onclick={() => void session.restore(draft)}>Restore draft</button>
 		{/if}
 	</p>
 {/each}

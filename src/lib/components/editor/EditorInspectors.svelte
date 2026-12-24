@@ -37,7 +37,7 @@
 		</label>
 	</div>
 {/if}
-{#if chosen === 'equation'}
+{#if chosen === 'equation' || chosen === 'inlineEquation'}
 	<div class="properties">
 		<label>
 			Typst math<input

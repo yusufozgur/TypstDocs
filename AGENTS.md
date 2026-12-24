@@ -57,9 +57,9 @@ The decisions below include planned behavior. The editor supports split views,
 autosave, draft recovery, academic elements and on-demand Typst preview.
 The current Typst download contains source only. Keep its dependencies in place.
 
-The authoritative format is `schemas/typdoc-v2.schema.json`. Run
+The authoritative format is `schemas/typdoc-v3.schema.json`. Run
 `pnpm schema:generate` after schema changes. Keep previous schema versions
-for validating inputs before migration. Opening a v1 document migrates it in
+for validating inputs before migration. Opening a v1 or v2 document migrates it in
 memory. Its first save preserves a backup of the original bytes.
 
 ## 1. Workspace and application boundaries
@@ -130,10 +130,15 @@ Validate before loading or saving. Preserve the original on invalid JSON,
 unknown content or unsupported versions. Never silently drop nodes or replace
 an unreadable file with a blank document. Back up originals before migration.
 
-### Open questions
+### Clipboard and tables
 
-Define how copied nodes receive fresh identifiers and how references within
-copied sections behave.
+Pasted headings, figures and display equations receive fresh identifiers.
+Cross-references between nodes in the same paste follow the new targets.
+Figure paths retain their manuscript-relative meaning. Duplicate document-wide
+blocks are skipped when pasting. A duplicate abstract is pasted as a paragraph.
+
+Tables use a rectangular grid with an optional header row. The editor supports
+inserting and removing rows and columns.
 
 ## 3. Editing rights, autosave and recovery
 

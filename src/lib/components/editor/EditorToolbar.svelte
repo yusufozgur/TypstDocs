@@ -5,6 +5,13 @@
 	import { styles } from './extensions.js';
 	import type { ManuscriptSession } from './session.svelte.js';
 	import type { Publishing } from './publishing.svelte.js';
+	import {
+		insertTable,
+		run,
+		tableActions,
+		toggleCodeBlock,
+		toggleList
+	} from './structure-commands.js';
 
 	let {
 		editor,
@@ -12,6 +19,9 @@
 		publishing,
 		format,
 		marks,
+		inTable,
+		insertMath,
+		toggleFind,
 		togglePreview,
 		toggleDetails
 	}: {
@@ -20,6 +30,9 @@
 		publishing: Publishing;
 		format: string;
 		marks: string[];
+		inTable: boolean;
+		insertMath: () => void;
+		toggleFind: () => void;
 		togglePreview: () => void;
 		toggleDetails: () => void;
 	} = $props();
@@ -58,6 +71,66 @@
 			{/each}
 			<button
 				type="button"
+				onclick={() => {
+					editor?.commands.focus();
+					if (editor) toggleList(editor, 'bulletList');
+				}}
+			>
+				Bulleted list
+			</button>
+			<button
+				type="button"
+				onclick={() => {
+					editor?.commands.focus();
+					if (editor) toggleList(editor, 'orderedList');
+				}}
+			>
+				Numbered list
+			</button>
+			<button type="button" onclick={() => editor?.chain().focus().toggleWrap('blockquote').run()}>
+				Block quote
+			</button>
+			<button
+				type="button"
+				onclick={() => {
+					if (editor) toggleCodeBlock(editor);
+				}}
+			>
+				Code block
+			</button>
+			<button
+				type="button"
+				onclick={() => {
+					if (editor) {
+						editor.commands.focus();
+						insertTable(editor);
+					}
+				}}
+			>
+				Insert table
+			</button>
+			<button type="button" onclick={insertMath}>Inline math</button>
+			{#if inTable}
+				<select
+					aria-label="Table actions"
+					value=""
+					onchange={(event) => {
+						const command = tableActions[event.currentTarget.value as keyof typeof tableActions];
+						event.currentTarget.value = '';
+						if (editor && command) {
+							editor.commands.focus();
+							run(editor, command);
+						}
+					}}
+				>
+					<option value="">Table actions</option>
+					{#each Object.keys(tableActions) as label (label)}<option value={label}>
+							{label}
+						</option>{/each}
+				</select>
+			{/if}
+			<button
+				type="button"
 				title="Undo"
 				aria-label="Undo"
 				onclick={() => {
@@ -80,7 +153,9 @@
 	{/if}
 	{#if editor && !publishing.preview}<button type="button" onclick={toggleDetails}>
 			Details
-		</button>{/if}
+		</button>
+		<button type="button" onclick={toggleFind}>Find</button>
+	{/if}
 	<span role="status">{session.status}</span>
 	{#if editor}
 		<button type="button" onclick={togglePreview}>

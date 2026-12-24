@@ -11,11 +11,39 @@ export const blocks = {
 };
 export const singletons = ['authors', 'contents', 'bibliography', 'abstract'];
 export const referenceable = ['heading', 'equation', 'figure'];
+
+function parsePanels(element: HTMLElement): Panel[] {
+	try {
+		const panels: unknown = JSON.parse(element.dataset.panels ?? '[]');
+		if (!Array.isArray(panels)) return [];
+		return panels.flatMap((item: Partial<Panel>) => {
+			if (
+				!item ||
+				typeof item.src !== 'string' ||
+				!item.src ||
+				/^(?:[a-z]:|\/)|[\\\0]/iu.test(item.src)
+			)
+				return [];
+			const width = Number(item.width);
+			return [
+				{
+					src: item.src,
+					width: Number.isInteger(width) && width >= 10 && width <= 100 ? width : 100,
+					breakBefore: item.breakBefore === true
+				}
+			];
+		});
+	} catch {
+		return [];
+	}
+}
+
 export const academic = [
 	Node.create({
 		name: 'abstract',
 		group: 'block',
 		content: 'inline*',
+		parseHTML: () => [{ tag: 'section[data-kind="abstract"]' }],
 		renderHTML() {
 			return ['section', { 'data-kind': 'abstract' }, 0];
 		}
@@ -26,6 +54,7 @@ export const academic = [
 			group: 'block',
 			atom: true,
 			draggable: true,
+			parseHTML: () => [{ tag: 'div[data-kind="' + name + '"]' }],
 			renderHTML() {
 				return ['div', { 'data-kind': name }, blocks[name as keyof typeof blocks]];
 			}
@@ -37,13 +66,39 @@ export const academic = [
 		atom: true,
 		draggable: true,
 		addAttributes() {
-			return { id: { default: null }, source: { default: 'E = m c^2' } };
+			return {
+				id: { default: null, parseHTML: (el) => el.dataset.id },
+				source: { default: 'E = m c^2', parseHTML: (el) => el.dataset.source }
+			};
 		},
+		parseHTML: () => [{ tag: 'div[data-kind="equation"][data-source]' }],
 		renderHTML({ node }) {
 			return [
 				'div',
-				{ 'data-kind': 'equation', 'data-id': String(node.attrs.id) },
+				{
+					'data-kind': 'equation',
+					'data-id': String(node.attrs.id),
+					'data-source': String(node.attrs.source)
+				},
 				String(node.attrs.source) || 'Enter an equation'
+			];
+		}
+	}),
+	Node.create({
+		name: 'inlineEquation',
+		group: 'inline',
+		inline: true,
+		atom: true,
+		addAttributes() {
+			return { source: { default: 'x^2', parseHTML: (el) => el.dataset.source } };
+		},
+		parseHTML: () => [{ tag: 'span[data-kind="inlineEquation"][data-source]' }],
+		renderHTML({ node }) {
+			const source = String(node.attrs.source);
+			return [
+				'span',
+				{ 'data-kind': 'inlineEquation', 'data-source': source },
+				source || 'Enter math'
 			];
 		}
 	}),
@@ -53,8 +108,13 @@ export const academic = [
 		atom: true,
 		draggable: true,
 		addAttributes() {
-			return { id: { default: null }, panels: { default: [] }, caption: { default: '' } };
+			return {
+				id: { default: null, parseHTML: (el) => el.dataset.id },
+				panels: { default: [], parseHTML: parsePanels },
+				caption: { default: '', parseHTML: (el) => el.dataset.caption }
+			};
 		},
+		parseHTML: () => [{ tag: 'figure[data-kind="figure"][data-panels]' }],
 		renderHTML({ node }) {
 			const panels = node.attrs.panels as Panel[];
 			const rows: [string, { class: string }, ...DOMOutputSpec[]][] = [];
@@ -70,7 +130,12 @@ export const academic = [
 			});
 			return [
 				'figure',
-				{ 'data-kind': 'figure', 'data-id': String(node.attrs.id) },
+				{
+					'data-kind': 'figure',
+					'data-id': String(node.attrs.id),
+					'data-panels': JSON.stringify(panels),
+					'data-caption': String(node.attrs.caption)
+				},
 				...rows,
 				[
 					'figcaption',
@@ -88,10 +153,20 @@ export const academic = [
 				group: 'inline',
 				atom: true,
 				addAttributes() {
-					return { [key]: { default: '' } };
+					return { [key]: { default: '', parseHTML: (el) => el.dataset.value } };
+				},
+				parseHTML() {
+					return [
+						{
+							tag: 'span[data-kind="' + name + '"][data-value]',
+							getAttrs: (el) =>
+								key === 'note' || /\S/u.test(el.dataset.value ?? '') ? null : false
+						}
+					];
 				},
 				renderHTML({ node }) {
-					return ['span', { 'data-kind': name }, '[' + String(node.attrs[key]) + ']'];
+					const value = String(node.attrs[key]);
+					return ['span', { 'data-kind': name, 'data-value': value }, '[' + value + ']'];
 				}
 			})
 	)

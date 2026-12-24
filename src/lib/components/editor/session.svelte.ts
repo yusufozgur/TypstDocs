@@ -113,12 +113,22 @@ export class ManuscriptSession {
 		return !!this.token && !this.dirty && this.snapshot?.revision === draft.revision;
 	}
 
-	restore(draft: Draft) {
+	async restore(draft: Draft) {
 		if (!this.canRestore(draft)) return;
-		this.title = draft.document.metadata.title;
-		this.authors = draft.document.metadata.authors.join('\n');
-		this.bibs = draft.document.bibliographies.join('\n');
-		this.content.restore(draft.document.content);
+		let document: TypDoc;
+		try {
+			const { parseDocument } = await import('#lib/document/schema.js');
+			document = parseDocument(JSON.stringify(draft.document));
+		} catch (error) {
+			this.problem = String(error);
+			return;
+		}
+		if (!this.canRestore(draft)) return;
+		this.title = document.metadata.title;
+		this.authors = document.metadata.authors.join('\n');
+		this.bibs = document.bibliographies.join('\n');
+		this.template = document.publication.template;
+		this.content.restore(document.content);
 		this.changed();
 		this.available = this.available.filter((item) => item.id !== draft.id);
 		this.draftId = draft.id;

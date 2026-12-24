@@ -30,10 +30,11 @@ export type Inline = (
 	| Citation
 	| CrossReference
 	| Footnote
+	| InlineEquation
 )[];
 
 export interface TypDoc {
-	schemaVersion: 2;
+	schemaVersion: 3;
 	metadata: {
 		title: string;
 		/**
@@ -56,7 +57,19 @@ export interface TypDoc {
 		 * @minItems 1
 		 */
 		content: (
-			Heading | Paragraph | Abstract | Authors | Contents | Bibliography | Equation | Figure
+			| Heading
+			| Paragraph
+			| Abstract
+			| Authors
+			| Contents
+			| Bibliography
+			| Equation
+			| Figure
+			| BulletList
+			| OrderedList
+			| Blockquote
+			| CodeBlock
+			| Table
 		)[];
 	};
 }
@@ -92,6 +105,13 @@ export interface Footnote {
 	type: 'footnote';
 	attrs: {
 		note: string;
+	};
+	marks?: Marks;
+}
+export interface InlineEquation {
+	type: 'inlineEquation';
+	attrs: {
+		source: string;
 	};
 	marks?: Marks;
 }
@@ -131,4 +151,81 @@ export interface Panel {
 	src: string;
 	width: number;
 	breakBefore: boolean;
+}
+export interface BulletList {
+	type: 'bulletList';
+	/**
+	 * @minItems 1
+	 */
+	content: ListItem[];
+}
+export interface ListItem {
+	type: 'listItem';
+	/**
+	 * @minItems 1
+	 */
+	content: (Paragraph | BulletList | OrderedList)[];
+}
+export interface OrderedList {
+	type: 'orderedList';
+	/**
+	 * @minItems 1
+	 */
+	content: ListItem[];
+}
+export interface Blockquote {
+	type: 'blockquote';
+	/**
+	 * @minItems 1
+	 */
+	content: Paragraph[];
+}
+export interface CodeBlock {
+	type: 'codeBlock';
+	/**
+	 * @minItems 1
+	 * @maxItems 1
+	 */
+	content?: {
+		type: 'text';
+		text: string;
+	}[];
+}
+export interface Table {
+	type: 'table';
+	/**
+	 * @minItems 1
+	 */
+	content: TableRow[];
+}
+export interface TableRow {
+	type: 'tableRow';
+	/**
+	 * @minItems 1
+	 */
+	content: (TableCell | TableHeader)[];
+}
+export interface TableCell {
+	type: 'tableCell';
+	attrs: {
+		colspan: 1;
+		rowspan: 1;
+		colwidth: null;
+	};
+	/**
+	 * @minItems 1
+	 */
+	content: Paragraph[];
+}
+export interface TableHeader {
+	type: 'tableHeader';
+	attrs: {
+		colspan: 1;
+		rowspan: 1;
+		colwidth: null;
+	};
+	/**
+	 * @minItems 1
+	 */
+	content: Paragraph[];
 }

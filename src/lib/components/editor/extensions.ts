@@ -1,6 +1,9 @@
 import { referenceable } from '#lib/document/academic.js';
 import { Extension } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
+import { tableEditing } from '@tiptap/pm/tables';
+import { preparePaste } from './clipboard.js';
+import { structureShortcuts } from './structure-commands.js';
 import { history, undo, redo } from '@tiptap/pm/history';
 
 export const editing = Extension.create({
@@ -8,7 +11,11 @@ export const editing = Extension.create({
 	addProseMirrorPlugins() {
 		return [
 			history(),
+			tableEditing(),
 			new Plugin({
+				props: {
+					transformPasted: (slice, view) => preparePaste(slice, view.state.doc)
+				},
 				appendTransaction(transactions, _old, state) {
 					if (!transactions.some((tr) => tr.docChanged)) return null;
 					const ids = new Set<string>();
@@ -29,7 +36,12 @@ export const editing = Extension.create({
 	},
 	addKeyboardShortcuts() {
 		const run = (command: typeof undo) => command(this.editor.state, this.editor.view.dispatch);
-		return { 'Mod-z': () => run(undo), 'Mod-Shift-z': () => run(redo), 'Mod-y': () => run(redo) };
+		return {
+			...structureShortcuts(this.editor),
+			'Mod-z': () => run(undo),
+			'Mod-Shift-z': () => run(redo),
+			'Mod-y': () => run(redo)
+		};
 	}
 });
 

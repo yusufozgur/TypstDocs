@@ -1,4 +1,6 @@
 import { academic, referenceable, singletons } from './academic.js';
+import { structure } from './structure.js';
+import { TableMap } from '@tiptap/pm/tables';
 import { getSchema } from '@tiptap/core';
 import Document from '@tiptap/extension-document';
 import Paragraph from '@tiptap/extension-paragraph';
@@ -24,7 +26,8 @@ export const documentExtensions = [
 	Italic,
 	Superscript,
 	Subscript,
-	...academic
+	...academic,
+	...structure
 ];
 
 const schema = getSchema(documentExtensions);
@@ -55,6 +58,8 @@ export function validateContent(content: unknown) {
 	const ids = new Set<string>();
 	const seen = new Set<string>();
 	doc.descendants((node) => {
+		if (node.type.name === 'table' && TableMap.get(node).problems)
+			throw new Error('Table rows must have the same number of cells.');
 		if (singletons.includes(node.type.name)) {
 			if (seen.has(node.type.name)) throw new Error('Duplicate ' + node.type.name);
 			seen.add(node.type.name);

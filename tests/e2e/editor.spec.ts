@@ -149,3 +149,123 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		for (const f of [path, image, bib]) await rm(f, { force: true });
 	}
 });
+
+test('edits lists, quotes, code, tables and inline math, then saves and exports', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await page.locator('nav').getByLabel('New manuscript').click();
+		await page.getByLabel('Filename').fill(path);
+		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		const body = page.getByLabel('Manuscript body');
+		await body.click();
+		await page.keyboard.type('Sample sample');
+		await page.keyboard.press('Control+f');
+		await page.getByLabel('Find text').fill('sample');
+		await page.getByLabel('Replacement text').fill('result');
+		await page.getByRole('button', { name: 'Replace all' }).click();
+		await expect(body).toHaveText('Sample result');
+		await page.getByRole('button', { name: 'Close find' }).click();
+		await page.getByRole('button', { name: 'Bulleted list' }).click();
+		await expect(body.locator('ul li')).toHaveText('Sample result');
+		await page.getByRole('button', { name: 'Numbered list' }).click();
+		await expect(body.locator('ol li')).toHaveText('Sample result');
+		await expect(body).toBeFocused();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Second item');
+		await expect(body.locator('ol li')).toHaveCount(2);
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await page.getByRole('button', { name: 'Block quote' }).click();
+		await expect(body).toBeFocused();
+		await page.keyboard.type('Observation');
+		await expect(body.locator('blockquote')).toHaveText('Observation');
+		await page.getByRole('button', { name: 'Inline math' }).click();
+		await page.getByLabel('Typst math').fill('x^2 + 1');
+		await expect(body.getByAltText('x^2 + 1')).toBeVisible();
+		await body.locator('blockquote p').click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await page.getByRole('button', { name: 'Block quote' }).click();
+		await page.getByRole('button', { name: 'Code block' }).click();
+		await expect(body).toBeFocused();
+		await page.keyboard.type('x = "#ordinary text"');
+		await expect(body.locator('pre')).toHaveText('x = "#ordinary text"');
+		await page.keyboard.press('Control+Enter');
+		await page.getByRole('button', { name: 'Insert table' }).click();
+		await body.locator('th').first().click();
+		await page.keyboard.type('Measurement');
+		await page.getByLabel('Table actions').selectOption('Add column');
+		await page.getByLabel('Table actions').selectOption('Add row');
+		await expect(body.locator('tr')).toHaveCount(3);
+		await expect(body.locator('tr').first().locator('th')).toHaveCount(3);
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		await page.getByLabel('Close ' + path).click();
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		await expect(body.locator('ol li')).toHaveCount(2);
+		await expect(body.locator('blockquote')).toHaveCount(1);
+		await expect(body.locator('th').first()).toHaveText('Measurement');
+		await page.getByRole('button', { name: 'Preview', exact: true }).click();
+		await expect(page.getByTitle('PDF preview')).toBeVisible();
+		const waiting = page.waitForEvent('download');
+		await page.getByRole('button', { name: 'HTML', exact: true }).click();
+		const file = await waiting;
+		expect(await readFile(await file.path(), 'utf8')).toContain('Measurement');
+		await page.getByLabel('Close ' + path).click();
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('pastes academic nodes with fresh IDs and retargets the copied cross-reference', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await page.locator('nav').getByLabel('New manuscript').click();
+		await page.getByLabel('Filename').fill(path);
+		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		const body = page.getByLabel('Manuscript body');
+		await body.click();
+		const paste = (html: string) =>
+			body.evaluate((element, html) => {
+				const clipboardData = new DataTransfer();
+				clipboardData.setData('text/html', html);
+				element.dispatchEvent(
+					new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+				);
+			}, html);
+		await paste(
+			'<h1 id="old">Methods</h1><p><span data-kind="crossReference" data-value="old">[old]</span></p>'
+		);
+		await expect(body.locator('h1')).toHaveText('Methods');
+		await page.keyboard.press('Control+a');
+		const copy = await body.evaluate((element) => {
+			const clipboardData = new DataTransfer();
+			element.dispatchEvent(
+				new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true })
+			);
+			return clipboardData.getData('text/html');
+		});
+		expect(copy).toContain('data-pm-slice');
+		await page.keyboard.press('Control+End');
+		await page.keyboard.press('Enter');
+		await paste(copy);
+		await expect(body.locator('h1')).toHaveCount(2);
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		const saved = await readFile(path, 'utf8');
+		const headings = [...saved.matchAll(/"id": "([^"]+)"/gu)].map((match) => match[1]);
+		const refs = [...saved.matchAll(/"target": "([^"]+)"/gu)].map((match) => match[1]);
+		expect(new Set(headings).size).toBe(2);
+		expect(refs).toEqual(headings);
+		await page.getByLabel('Close ' + path).click();
+	} finally {
+		await rm(path, { force: true });
+	}
+});

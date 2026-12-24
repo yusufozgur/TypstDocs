@@ -45,6 +45,9 @@ function inline(nodes: Inline = []) {
 				case 'crossReference':
 					expr = 'ref(label(' + quote(node.attrs.target) + '))';
 					break;
+				case 'inlineEquation':
+					expr = '(' + math(node.attrs.source) + ')';
+					break;
 			}
 			const functions = { bold: 'strong', italic: 'emph', superscript: 'super', subscript: 'sub' };
 			for (const mark of node.marks ?? []) expr = functions[mark.type] + '(' + expr + ')';
@@ -79,6 +82,51 @@ function figure(panels: Panel[]) {
 		.join('\n\n');
 }
 
+type Block = TypDoc['content']['content'][number];
+
+function basicBlock(
+	block: Extract<
+		Block,
+		{
+			type: 'paragraph' | 'blockquote' | 'codeBlock' | 'bulletList' | 'orderedList' | 'table';
+		}
+	>
+): string {
+	switch (block.type) {
+		case 'paragraph':
+			return inline(block.content) || '#v(1em)';
+		case 'blockquote':
+			return '#quote(block: true)[' + block.content.map(basicBlock).join('\n\n') + ']';
+		case 'codeBlock':
+			return '#raw(' + quote(block.content?.[0]?.text ?? '') + ', block: true)';
+		case 'bulletList':
+		case 'orderedList': {
+			const items = block.content.map(
+				(item) => '[' + item.content.map(basicBlock).join('\n\n') + ']'
+			);
+			return '#' + (block.type === 'bulletList' ? 'list' : 'enum') + '(' + items.join(', ') + ')';
+		}
+		case 'table': {
+			const [first, ...rest] = block.content;
+			const cell = (value: (typeof first.content)[number]) =>
+				'[' + value.content.map(basicBlock).join('\n\n') + ']';
+			const rows = first.content.every((value) => value.type === 'tableHeader')
+				? [
+						'table.header(' + first.content.map(cell).join(', ') + ')',
+						...rest.flatMap((row) => row.content.map(cell))
+					]
+				: block.content.flatMap((row) => row.content.map(cell));
+			return '#table(columns: ' + first.content.length + ', ' + rows.join(', ') + ')';
+		}
+	}
+}
+
+type ContentNode = { type: string; content?: ContentNode[] };
+
+function hasCrossReference(node: ContentNode): boolean {
+	return node.type === 'crossReference' || !!node.content?.some(hasCrossReference);
+}
+
 export function serializeTypst(doc: TypDoc) {
 	const { title, authors } = doc.metadata;
 	const preprint = doc.publication.template === 'preprint';
@@ -91,7 +139,12 @@ export function serializeTypst(doc: TypDoc) {
 		const label = 'attrs' in block ? '#label(' + quote(block.attrs.id) + ')' : '';
 		switch (block.type) {
 			case 'paragraph':
-				return inline(block.content) || '#v(1em)';
+			case 'blockquote':
+			case 'codeBlock':
+			case 'bulletList':
+			case 'orderedList':
+			case 'table':
+				return basicBlock(block);
 			case 'heading':
 				return '#heading(level: ' + block.attrs.level + ')[' + inline(block.content) + ']' + label;
 			case 'abstract':
@@ -126,10 +179,7 @@ export function serializeTypst(doc: TypDoc) {
 			: '#set text(font: "Libertinus Serif", size: 12pt)',
 		'#set par(justify: ' + String(preprint) + ')',
 		'#set math.equation(numbering: "(1)")',
-		preprint ||
-		blocks.some((b) => 'content' in b && b.content?.some((n) => n.type === 'crossReference'))
-			? '#set heading(numbering: "1.")'
-			: '',
+		preprint || blocks.some(hasCrossReference) ? '#set heading(numbering: "1.")' : '',
 		title ? '#align(center, text(size: 20pt, weight: "bold", title))' : '',
 		blocks.some((b) => b.type === 'authors') ? '' : authorLine,
 		'',

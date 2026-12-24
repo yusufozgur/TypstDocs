@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { Editor } from '@tiptap/core';
 	import { NodeSelection } from '@tiptap/pm/state';
+	import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 	import { blocks, singletons, referenceable } from '#lib/document/academic.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
@@ -14,6 +15,7 @@
 	import EditorInspectors from './EditorInspectors.svelte';
 	import EditorStatus from './EditorStatus.svelte';
 	import Preview from './Preview.svelte';
+	import FindReplace from './FindReplace.svelte';
 
 	let {
 		workspaceId: workspace,
@@ -32,6 +34,10 @@
 	let editor = $state.raw<Editor>();
 	let sections = $state.raw<Section[]>([]);
 	let words = $state(0);
+	let characters = $state(0);
+	let currentDocument = $state.raw<ProseMirrorNode>();
+	let inTable = $state(false);
+	let findOpen = $state(false);
 	let format = $state('0');
 	let marks = $state<string[]>([]);
 	let chosen = $state('');
@@ -112,7 +118,7 @@
 		const selected = e.state.selection;
 		const node = selected instanceof NodeSelection ? selected.node : null;
 		chosen = node?.type.name ?? '';
-		if (chosen === 'equation') {
+		if (chosen === 'equation' || chosen === 'inlineEquation') {
 			source = String(node?.attrs.source);
 		}
 		if (chosen === 'figure') {
@@ -153,6 +159,13 @@
 				.focus()
 				.setHeading({ level: name === 'h1' ? 1 : 2 })
 				.run();
+			return;
+		}
+		if (name === 'inlineEquation') {
+			if (e.chain().focus().insertContent({ type: name }).run()) {
+				const pos = e.state.selection.from - 1;
+				if (e.state.doc.nodeAt(pos)?.type.name === name) e.commands.setNodeSelection(pos);
+			}
 			return;
 		}
 		if (name === 'citation' || name === 'footnote' || name === 'crossReference') {
@@ -217,12 +230,13 @@
 		return true;
 	}
 	$effect(() => {
-		if (editor) return renderEquations(host, editor, sections);
+		if (editor && currentDocument) return renderEquations(editor);
 	});
 	function selection(e: Editor) {
 		selectBlock(e);
 		format = String(e.getAttributes('heading').level ?? 0);
 		marks = styles.map(([mark]) => mark).filter((mark) => e.isActive(mark));
+		inTable = e.isActive('table');
 	}
 	function describe(e: Editor) {
 		const next: Section[] = [];
@@ -241,7 +255,10 @@
 		});
 		sections = next;
 		queueMicrotask(decorate);
-		words = e.getText().match(/\S+/gu)?.length ?? 0;
+		currentDocument = e.state.doc;
+		const text = e.getText();
+		words = text.match(/\S+/gu)?.length ?? 0;
+		characters = Array.from(text).length;
 	}
 	$effect(() => {
 		if (active) onoutline(sections);
@@ -268,9 +285,16 @@
 		};
 	});
 	function shortcut(event: KeyboardEvent) {
-		if (active && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+		if (!active || !(event.ctrlKey || event.metaKey)) return;
+		const key = event.key.toLowerCase();
+		if (key === 's') {
 			event.preventDefault();
 			void session.save();
+		}
+		if (key === 'f' && editor && !publishing.preview) {
+			event.preventDefault();
+			findOpen = true;
+			host.closest('article')?.querySelector<HTMLInputElement>('[aria-label="Find text"]')?.focus();
 		}
 	}
 </script>
@@ -289,13 +313,27 @@
 	{publishing}
 	{format}
 	{marks}
+	{inTable}
+	insertMath={() => insert('inlineEquation')}
+	toggleFind={() => (findOpen = !findOpen)}
 	{togglePreview}
 	toggleDetails={() => (metadata = !metadata)}
 />
 {#if session.problem}<p role="alert">{session.problem}</p>{/if}
 {#if publishing.preview}
 	<Preview {publishing} />
-{:else if editor}
+{:else if editor && currentDocument}
+	{#if findOpen}
+		<FindReplace
+			{editor}
+			document={currentDocument}
+			writable={!!session.token}
+			close={() => {
+				findOpen = false;
+				editor?.commands.focus();
+			}}
+		/>
+	{/if}
 	<EditorInspectors {session} {metadata} {chosen} {source} {caption} {panels} {update} />
 {/if}
 <div class="sheet" hidden={!editor || publishing.preview}>
@@ -307,7 +345,11 @@
 		readonly={!session.token}
 	/>
 	<div bind:this={host}></div>
-	<small>{words} {words === 1 ? 'word' : 'words'}</small>
+	<small>
+		{words}
+		{words === 1 ? 'word' : 'words'} · {characters}
+		{characters === 1 ? 'character' : 'characters'}
+	</small>
 </div>
 
 <style>
@@ -384,6 +426,56 @@
 	}
 	.sheet :global(.tiptap h3) {
 		font-size: 1.15em;
+	}
+	.sheet :global(.tiptap h4) {
+		font-size: 1.05em;
+	}
+	.sheet :global(.tiptap h5) {
+		font-size: 1em;
+	}
+	.sheet :global(.tiptap h6) {
+		font-size: 0.95em;
+	}
+	.sheet :global(.tiptap ul) {
+		list-style: disc;
+		padding-inline-start: 1.5em;
+	}
+	.sheet :global(.tiptap ol) {
+		list-style: decimal;
+		padding-inline-start: 1.5em;
+	}
+	.sheet :global(.tiptap li p) {
+		margin-bottom: 0.25em;
+	}
+	.sheet :global(.tiptap blockquote) {
+		border-inline-start: 3px solid var(--line);
+		padding-inline-start: 1em;
+	}
+	.sheet :global(.tiptap pre) {
+		background: #f4f9ff;
+		padding: 10px;
+		overflow-x: auto;
+	}
+	.sheet :global(.tiptap table) {
+		width: 100%;
+		border-collapse: collapse;
+		table-layout: fixed;
+		margin-block: 1em;
+	}
+	.sheet :global(.tiptap :is(td, th)) {
+		border: 1px solid var(--line);
+		padding: 4px 8px;
+		vertical-align: top;
+	}
+	.sheet :global(.tiptap :is(td, th) p:last-child) {
+		margin-bottom: 0;
+	}
+	.sheet :global(.tiptap .selectedCell) {
+		background: #d8edff;
+	}
+	.sheet :global(.tiptap [data-kind='inlineEquation'] img) {
+		display: inline-block;
+		vertical-align: middle;
 	}
 	[role='alert'] {
 		padding: 12px;

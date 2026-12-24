@@ -3,7 +3,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { link, lstat, open, readFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { createDocument } from '../document/defaults.js';
-import { parseDocument, serializeDocument, type TypDoc } from '../document/schema.js';
+import {
+	parseDocument,
+	schemaVersion,
+	serializeDocument,
+	type TypDoc
+} from '../document/schema.js';
 import type { openWorkspace } from './workspace.js';
 
 function revision(bytes: Buffer) {
@@ -41,8 +46,8 @@ async function publish(file: string, bytes: Buffer, expected?: string) {
 			const stored = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(previous)) as {
 				schemaVersion: number;
 			};
-			if (stored.schemaVersion === 1) {
-				await publish(file + '.v1.' + randomUUID() + '.bak', previous);
+			if (stored.schemaVersion < schemaVersion) {
+				await publish(file + '.v' + stored.schemaVersion + '.' + randomUUID() + '.bak', previous);
 				if (revision(await readFile(file)) !== expected) throw new RevisionConflict();
 			}
 			await rename(temp, file);
