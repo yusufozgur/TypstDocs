@@ -491,6 +491,14 @@
 	.letters .sheet :global([data-letters]::before) {
 		content: attr(data-letters) '\2002';
 	}
+	/* Matches the label of the authors. */
+	.sheet :global(.tiptap [data-kind='abstract']::before) {
+		content: 'Abstract';
+		display: block;
+		margin-bottom: 4px;
+		font: 12px system-ui;
+		color: var(--muted);
+	}
 	.sheet :global(.tiptap h1) {
 		font-size: var(--h1);
 	}
