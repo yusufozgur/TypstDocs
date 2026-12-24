@@ -71,3 +71,28 @@ test('autosaves and fences the prior writer after takeover', async ({ page, cont
 		await rm(path, { force: true });
 	}
 });
+
+test('inserts a rendered equation, reopens it and typesets the result', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await page.locator('nav').getByLabel('New manuscript').click();
+		await page.getByLabel('Filename').fill(path);
+		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		await page.getByLabel('Manuscript body').click();
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Equation', exact: true }).click();
+		await page.getByLabel('Typst math').fill('x^2 + y^2');
+		await expect(page.getByAltText('x^2 + y^2')).toBeVisible();
+		await page.getByLabel('Close ' + path).click();
+		await page.getByRole('tab', { name: 'Files' }).click();
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		await expect(page.getByAltText('x^2 + y^2')).toBeVisible();
+		await page.getByRole('button', { name: 'Preview', exact: true }).click();
+		await expect(page.getByTitle('PDF preview')).toBeVisible();
+		await page.getByLabel('Close ' + path).click();
+		await expect(page.getByTitle('PDF preview')).toHaveCount(0);
+	} finally {
+		await rm(path, { force: true });
+	}
+});

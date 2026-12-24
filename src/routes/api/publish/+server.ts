@@ -1,3 +1,6 @@
+import { stageAssets } from '#lib/server/assets.js';
+import { math } from '#lib/typst/serialize.js';
+import type { TypDoc } from '#lib/document/schema.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
@@ -15,11 +18,18 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	)
 		return new Response(null, { status: 403 });
 	const format = url.searchParams.get('format');
-	if (format !== 'pdf' && format !== 'html' && format !== 'typ')
+	if (format !== 'pdf' && format !== 'html' && format !== 'typ' && format !== 'svg')
 		return new Response(null, { status: 400 });
 	let source: string;
+	let doc: TypDoc | undefined;
 	try {
-		source = serializeTypst(validateDocument(await request.json()));
+		if (format === 'svg') {
+			const body = (await request.json()) as { source: string };
+			source = '#set page(width:auto,height:auto,margin:5pt)\n' + math(body.source);
+		} else {
+			doc = validateDocument(await request.json());
+			source = serializeTypst(doc);
+		}
 	} catch {
 		return new Response('Invalid manuscript.', { status: 400 });
 	}
@@ -34,6 +44,10 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	let cwd: string | undefined;
 	try {
 		cwd = await mkdtemp(join(tmpdir(), 'typstdocs-build-'));
+		if (doc) {
+			await stageAssets(doc, url.searchParams.get('path') ?? '', cwd);
+			source = serializeTypst(doc);
+		}
 		await writeFile(join(cwd, 'main.typ'), source);
 		const name = 'main.' + format;
 		await promisify(execFile)(
@@ -52,7 +66,12 @@ export const POST: RequestHandler = async ({ request, url }) => {
 		return new Response(new Uint8Array(bytes), {
 			headers: {
 				...headers,
-				'Content-Type': format === 'pdf' ? 'application/pdf' : 'text/html; charset=utf-8'
+				'Content-Type':
+					format === 'svg'
+						? 'image/svg+xml'
+						: format === 'pdf'
+							? 'application/pdf'
+							: 'text/html; charset=utf-8'
 			}
 		});
 	} catch {

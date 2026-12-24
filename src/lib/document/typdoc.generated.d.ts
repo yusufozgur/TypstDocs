@@ -27,10 +27,13 @@ export type Inline = (
 			type: 'hardBreak';
 			marks?: Marks;
 	  }
+	| Citation
+	| CrossReference
+	| Footnote
 )[];
 
 export interface TypDoc {
-	schemaVersion: 1;
+	schemaVersion: 2;
 	metadata: {
 		title: string;
 		/**
@@ -52,7 +55,9 @@ export interface TypDoc {
 		/**
 		 * @minItems 1
 		 */
-		content: (Heading | Paragraph)[];
+		content: (
+			Heading | Paragraph | Abstract | Authors | Contents | Bibliography | Equation | Figure
+		)[];
 	};
 }
 export interface Options {
@@ -69,7 +74,61 @@ export interface Heading {
 	};
 	content?: Inline;
 }
+export interface Citation {
+	type: 'citation';
+	attrs: {
+		key: string;
+	};
+	marks?: Marks;
+}
+export interface CrossReference {
+	type: 'crossReference';
+	attrs: {
+		target: string;
+	};
+	marks?: Marks;
+}
+export interface Footnote {
+	type: 'footnote';
+	attrs: {
+		note: string;
+	};
+	marks?: Marks;
+}
 export interface Paragraph {
 	type: 'paragraph';
 	content?: Inline;
+}
+export interface Abstract {
+	type: 'abstract';
+	content?: Inline;
+}
+export interface Authors {
+	type: 'authors';
+}
+export interface Contents {
+	type: 'contents';
+}
+export interface Bibliography {
+	type: 'bibliography';
+}
+export interface Equation {
+	type: 'equation';
+	attrs: {
+		id: string;
+		source: string;
+	};
+}
+export interface Figure {
+	type: 'figure';
+	attrs: {
+		id: string;
+		panels: Panel[];
+		caption: string;
+	};
+}
+export interface Panel {
+	src: string;
+	width: number;
+	breakBefore: boolean;
 }

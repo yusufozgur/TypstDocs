@@ -1,11 +1,13 @@
+import legacy from '../../../schemas/typdoc-v1.schema.json';
 import { Ajv } from 'ajv';
-import schema from '../../../schemas/typdoc-v1.schema.json';
+import schema from '../../../schemas/typdoc-v2.schema.json';
 import { validateContent } from './content.js';
 import type { TypDoc } from './typdoc.generated.js';
 
 export type { TypDoc };
 export const schemaVersion = schema.properties.schemaVersion.const as TypDoc['schemaVersion'];
 const ajv = new Ajv({ strict: true, ownProperties: true });
+const isLegacy = ajv.compile<Record<string, unknown>>(legacy);
 const isDocument = ajv.compile<TypDoc>(schema);
 
 export function validateDocument(value: unknown): TypDoc {
@@ -21,7 +23,9 @@ export function validateDocument(value: unknown): TypDoc {
 }
 
 export function parseDocument(json: string): TypDoc {
-	return validateDocument(JSON.parse(json));
+	const raw: unknown = JSON.parse(json);
+	if (isLegacy(raw)) return validateDocument({ ...raw, schemaVersion });
+	return validateDocument(raw);
 }
 
 export function serializeDocument(doc: TypDoc): string {

@@ -56,6 +56,8 @@
 		type="button"
 		class={['row', { root: !parent, manuscript: item.name.endsWith('.typdoc') }]}
 		data-path={item.path}
+		draggable={image || item.name.endsWith('.bib')}
+		ondragstart={(event) => event.dataTransfer?.setData('application/x-typstdocs-file', item.path)}
 		data-parent={parent}
 		aria-expanded={folder ? !!info : undefined}
 		aria-pressed={folder ? undefined : explorer.selected === item.path}

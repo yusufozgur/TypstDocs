@@ -171,7 +171,7 @@ test.each(['SIGTERM', 'SIGKILL'] as const)(
 			await Promise.race([once(owner.stdout, 'data').then(() => true), exit.then(() => false)])
 		).toBe(true);
 		await expect(store.edit(path, { takeover: true })).rejects.toThrow(/Another editor/);
-		expect((await store.load(path)).document.schemaVersion).toBe(1);
+		expect((await store.load(path)).document.schemaVersion).toBe(2);
 		owner.kill(signal);
 		await exit;
 		expect((await readdir(folder)).includes('.one.typdoc.lock')).toBe(signal === 'SIGKILL');
@@ -197,4 +197,18 @@ test('heartbeat renews ownership and an idle lease expires', async () => {
 	} finally {
 		vi.useRealTimers();
 	}
+});
+
+test('loads v1 in memory and backs up exact bytes before the first upgrade', async () => {
+	const { store, file, folder } = await setup();
+	const blank = await store.create(path);
+	const old = JSON.stringify({ ...blank.document, schemaVersion: 1 });
+	await writeFile(file, old);
+	const edit = await store.edit(path);
+	expect(edit.document.schemaVersion).toBe(2);
+	expect(await readFile(file, 'utf8')).toBe(old);
+	await store.save(path, edit.document, edit.revision, edit.token);
+	await store.close(edit.token);
+	const backup = (await readdir(folder)).find((name) => name.endsWith('.bak'))!;
+	expect(await readFile(join(folder, backup), 'utf8')).toBe(old);
 });

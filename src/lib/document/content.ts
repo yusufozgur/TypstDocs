@@ -1,3 +1,4 @@
+import { academic, referenceable, singletons } from './academic.js';
 import { getSchema } from '@tiptap/core';
 import Document from '@tiptap/extension-document';
 import Paragraph from '@tiptap/extension-paragraph';
@@ -22,7 +23,8 @@ export const documentExtensions = [
 	Bold,
 	Italic,
 	Superscript,
-	Subscript
+	Subscript,
+	...academic
 ];
 
 const schema = getSchema(documentExtensions);
@@ -51,10 +53,15 @@ export function validateContent(content: unknown) {
 	const doc = schema.nodeFromJSON(content);
 	doc.check();
 	const ids = new Set<string>();
+	const seen = new Set<string>();
 	doc.descendants((node) => {
-		if (node.type.name !== 'heading') return;
+		if (singletons.includes(node.type.name)) {
+			if (seen.has(node.type.name)) throw new Error('Duplicate ' + node.type.name);
+			seen.add(node.type.name);
+		}
+		if (!referenceable.includes(node.type.name)) return;
 		const id = node.attrs.id as string;
-		if (ids.has(id)) throw new Error('Duplicate heading id: ' + id);
+		if (ids.has(id)) throw new Error('Duplicate element id: ' + id);
 		ids.add(id);
 	});
 	checkRoundTrip(content, doc.toJSON(), 'content');

@@ -1,3 +1,4 @@
+import { referenceable } from '#lib/document/academic.js';
 import { Extension } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 import { history, undo, redo } from '@tiptap/pm/history';
@@ -13,7 +14,7 @@ export const editing = Extension.create({
 					const ids = new Set<string>();
 					const tr = state.tr;
 					state.doc.descendants((node, pos) => {
-						if (node.type.name !== 'heading') return;
+						if (!referenceable.includes(node.type.name)) return;
 						let id = node.attrs.id as string;
 						if (!id || ids.has(id)) {
 							id = crypto.randomUUID();

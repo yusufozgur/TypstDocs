@@ -32,11 +32,14 @@
 		busy = true;
 		buildError = '';
 		try {
-			const response = await fetch('/api/publish?format=' + format, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(contents())
-			});
+			const response = await fetch(
+				'/api/publish?format=' + format + '&path=' + encodeURIComponent(path),
+				{
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(contents())
+				}
+			);
 			if (!response.ok) throw new Error(await response.text());
 			const blob = await response.blob();
 			if (id !== generation || disposed) return;
@@ -119,6 +122,8 @@
 	function restore(draft: Draft) {
 		if (!editor || !token || dirty || snapshot.revision !== draft.revision) return;
 		title = draft.document.metadata.title;
+		authors = draft.document.metadata.authors.join('\n');
+		bibs = draft.document.bibliographies.join('\n');
 		editor.commands.setContent(draft.document.content);
 		changed();
 		available = available.filter((d) => d.id !== draft.id);
@@ -145,28 +150,208 @@
 		['superscript', 'x²'],
 		['subscript', 'x₂']
 	] as const;
+	import { blocks, singletons, referenceable } from '#lib/document/academic.js';
+	import { NodeSelection } from '@tiptap/pm/state';
+	import type { Panel } from '#lib/document/typdoc.generated.js';
+	let chosen = $state('');
+	let source = $state('');
+	let caption = $state('');
+	let panels = $state.raw<Panel[]>([]);
+	let authors = $state('');
+	let bibs = $state('');
+	let metadata = $state(false);
+	function relative(src: string) {
+		const from = path.split('/').slice(0, -1);
+		const to = src.split('/');
+		while (from.length && from[0] === to[0]) {
+			from.shift();
+			to.shift();
+		}
+		return '../'.repeat(from.length) + to.join('/');
+	}
+	function resolveImage(src: string) {
+		const parts = path.split('/').slice(0, -1);
+		for (const p of src.split('/')) {
+			if (p === '..') {
+				if (!parts.length) return '';
+				parts.pop();
+			} else if (p !== '.') parts.push(p);
+		}
+		return '/api/image?path=' + encodeURIComponent(parts.join('/'));
+	}
+	function decorate() {
+		for (const img of host.querySelectorAll<HTMLImageElement>('img[data-src]')) {
+			const url = resolveImage(img.dataset.src!);
+			if (url && img.getAttribute('src') !== url) img.src = url;
+		}
+	}
+	function selectBlock(e: Editor) {
+		const selected = e.state.selection;
+		const node = selected instanceof NodeSelection ? selected.node : null;
+		chosen = node?.type.name ?? '';
+		if (chosen === 'equation') {
+			source = String(node?.attrs.source);
+		}
+		if (chosen === 'figure') {
+			caption = String(node?.attrs.caption);
+			panels = node?.attrs.panels as Panel[];
+		}
+		if (chosen === 'authors') metadata = true;
+	}
+	function update(attrs: Record<string, unknown>) {
+		if (!token || !editor) return;
+		const tr = editor.state.tr;
+		const pos = editor.state.selection.from;
+		const node = editor.state.doc.nodeAt(pos);
+		if (node?.type.name !== chosen) return;
+		tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs });
+		tr.setSelection(NodeSelection.create(tr.doc, pos));
+		editor.view.dispatch(tr);
+	}
+	export function insert(name: string, value?: string) {
+		if (!editor || !token || preview) return;
+		const e = editor;
+		if (singletons.includes(name) && e.getJSON().content?.some((n) => n.type === name)) return;
+		if (name === 'paragraph') {
+			e.chain().focus().setParagraph().run();
+			return;
+		}
+		if (name === 'h1' || name === 'h2') {
+			e.chain()
+				.focus()
+				.setHeading({ level: name === 'h1' ? 1 : 2 })
+				.run();
+			return;
+		}
+		if (name === 'citation' || name === 'footnote' || name === 'crossReference') {
+			const text = value ?? prompt(name === 'citation' ? 'BibTeX key' : 'Footnote');
+			if (text)
+				e.chain()
+					.focus()
+					.insertContent({
+						type: name,
+						attrs: { [name === 'citation' ? 'key' : name === 'footnote' ? 'note' : 'target']: text }
+					})
+					.run();
+			return;
+		}
+		if (!Object.hasOwn(blocks, name)) return;
+		const id = crypto.randomUUID();
+		const attrs =
+			name === 'figure'
+				? { id, panels: value ? [{ src: value, width: 100, breakBefore: false }] : [] }
+				: name === 'equation'
+					? { id }
+					: {};
+		e.chain().focus().insertContent({ type: name, attrs }).run();
+		e.state.doc.forEach((node, pos) => {
+			if (node.type.name === name && (singletons.includes(name) || node.attrs.id === id)) {
+				if (name === 'abstract') e.commands.setTextSelection(pos + 1);
+				else e.commands.setNodeSelection(pos);
+			}
+		});
+	}
+	function drop(event: DragEvent) {
+		const asset = event.dataTransfer?.getData('application/x-typstdocs-file');
+		const kind = event.dataTransfer?.getData('application/x-typstdocs-kind');
+		const target = event.dataTransfer?.getData('application/x-typstdocs-ref');
+		if (!editor || !token || (!asset && !kind && !target)) return false;
+		event.preventDefault();
+		if (asset?.endsWith('.bib')) {
+			bibs = [...new Set([...bibs.split('\n').filter(Boolean), relative(asset)])].join('\n');
+			metadata = true;
+			changed();
+			return true;
+		}
+		const figure = event.target instanceof Element ? event.target.closest('figure') : null;
+		if (asset && figure) {
+			const position = editor.view.posAtDOM(figure, 0);
+			const node = editor.state.doc.nodeAt(position);
+			if (node?.type.name === 'figure') {
+				editor.commands.setNodeSelection(position);
+				update({ panels: [...panels, { src: relative(asset), width: 100, breakBefore: false }] });
+				return true;
+			}
+		}
+		const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+		if (hit) editor.commands.setTextSelection(hit.pos);
+		if (asset) insert('figure', relative(asset));
+		else if (target) insert('crossReference', target);
+		else if (kind) insert(kind);
+		return true;
+	}
+	$effect(() => {
+		const nodes = sections;
+		const list = Array.from(host?.querySelectorAll<HTMLElement>('[data-kind="equation"]') ?? []);
+		if (!nodes.length || !editor || !list.length) return;
+		const e = editor;
+		const abort = new AbortController();
+		const urls: string[] = [];
+		const renderEquations = async () => {
+			for (const el of list) {
+				const section = nodes.find((item) => item.id === el.dataset.id);
+				if (!section) continue;
+				const mathNode = e.state.doc.nodeAt(section.position);
+				if (!mathNode) continue;
+				try {
+					const res = await fetch('/api/publish?format=svg', {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify({ source: String(mathNode.attrs.source) }),
+						signal: abort.signal
+					});
+					if (!res.ok) throw new Error();
+					const blob = await res.blob();
+					if (abort.signal.aborted) return;
+					const img = new Image();
+					img.src = URL.createObjectURL(blob);
+					urls.push(img.src);
+					img.alt = String(mathNode.attrs.source);
+					el.replaceChildren(img);
+				} catch {
+					if (!abort.signal.aborted) el.textContent = 'Check equation syntax';
+				}
+			}
+		};
+		const timer = setTimeout(() => void renderEquations(), 350);
+		return () => {
+			clearTimeout(timer);
+			abort.abort();
+			urls.forEach((url) => URL.revokeObjectURL(url));
+		};
+	});
 	function selection(e: Editor) {
+		selectBlock(e);
 		format = String(e.getAttributes('heading').level ?? 0);
 		marks = styles.map(([mark]) => mark).filter((mark) => e.isActive(mark));
 	}
 	function describe(e: Editor) {
 		const next: Section[] = [];
 		e.state.doc.descendants((node, pos) => {
-			if (node.type.name === 'heading')
+			if (referenceable.includes(node.type.name))
 				next.push({
 					id: node.attrs.id as string,
-					level: node.attrs.level as number,
-					title: node.textContent || 'Untitled section',
-					position: pos + 1
+					level: Number(node.attrs.level ?? 1),
+					title:
+						node.textContent ||
+						(node.type.name === 'heading'
+							? 'Untitled section'
+							: String(node.attrs.caption || node.type.name)),
+					position: pos + (node.type.name === 'heading' ? 1 : 0)
 				});
 		});
 		sections = next;
+		queueMicrotask(decorate);
 		words = e.getText().match(/\S+/gu)?.length ?? 0;
 	}
 	$effect(() => {
 		if (active) onoutline(sections);
 	});
 	export function jump(pos: number) {
+		if (editor?.state.doc.nodeAt(pos)?.isAtom && editor?.state.doc.nodeAt(pos)?.isBlock) {
+			editor.chain().focus().setNodeSelection(pos).scrollIntoView().run();
+			return;
+		}
 		editor?.chain().focus().setTextSelection(pos).scrollIntoView().run();
 	}
 	function changed() {
@@ -178,7 +363,12 @@
 	function contents(): TypDoc {
 		return {
 			...snapshot.document,
-			metadata: { ...snapshot.document.metadata, title },
+			metadata: {
+				...snapshot.document.metadata,
+				title,
+				authors: authors.split('\n').filter(Boolean)
+			},
+			bibliographies: bibs.split('\n').filter(Boolean),
 			content: editor!.getJSON() as TypDoc['content']
 		};
 	}
@@ -203,6 +393,8 @@
 			snapshot = result;
 			token = result.token ?? '';
 			title = result.document.metadata.title;
+			authors = result.document.metadata.authors.join('\n');
+			bibs = result.document.bibliographies.join('\n');
 			editor?.destroy();
 			editor = new Editor({
 				element: host,
@@ -210,6 +402,7 @@
 				content: result.document.content,
 				editable: !!token,
 				editorProps: {
+					handleDrop: (_view, event) => drop(event),
 					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }
 				},
 				onTransaction: ({ editor: e }) => selection(e),
@@ -388,6 +581,9 @@
 			</button>
 		</fieldset>
 	{/if}
+	{#if editor && !preview}<button type="button" onclick={() => (metadata = !metadata)}>
+			Details
+		</button>{/if}
 	<span role="status">{status}</span>
 	{#if editor}
 		<button type="button" onclick={togglePreview}>{preview ? 'Write' : 'Preview'}</button>
@@ -439,6 +635,76 @@
 			style="width:100%;height:calc(100% - 80px);border:0"
 		></iframe>{/if}
 {/if}
+{#if !preview && editor}
+	{#if metadata}
+		<div class="properties">
+			<label>
+				Authors · one per line<textarea readonly={!token} bind:value={authors} oninput={changed}
+				></textarea>
+			</label>
+			<label>
+				Bibliographies · relative paths<textarea
+					readonly={!token}
+					bind:value={bibs}
+					oninput={changed}></textarea>
+			</label>
+		</div>
+	{/if}
+	{#if chosen === 'equation'}
+		<div class="properties">
+			<label>
+				Typst math<input
+					readonly={!token}
+					aria-label="Typst math"
+					value={source}
+					oninput={(event) => update({ source: event.currentTarget.value })}
+				/>
+			</label>
+		</div>
+	{:else if chosen === 'figure'}
+		<div class="properties">
+			<label>
+				Figure caption<input
+					readonly={!token}
+					value={caption}
+					oninput={(event) => update({ caption: event.currentTarget.value })}
+				/>
+			</label>
+			{#each panels as panel, i (i)}
+				<div>
+					{panel.src}
+					<input
+						type="range"
+						min="10"
+						max="100"
+						aria-label={'Panel ' + (i + 1) + ' width'}
+						disabled={!token}
+						value={panel.width}
+						oninput={(event) =>
+							update({
+								panels: panels.with(i, { ...panel, width: event.currentTarget.valueAsNumber })
+							})}
+					/>
+					{#if i > 0}<button
+							disabled={!token}
+							type="button"
+							onclick={() =>
+								update({ panels: panels.with(i, { ...panel, breakBefore: !panel.breakBefore }) })}
+						>
+							{panel.breakBefore ? 'Join row' : '↵ New row'}
+						</button>{/if}
+					<button
+						type="button"
+						disabled={!token}
+						onclick={() => update({ panels: panels.filter((_, index) => index !== i) })}
+					>
+						Remove
+					</button>
+				</div>
+			{/each}
+		</div>
+	{/if}
+{/if}
 <div class="sheet" hidden={!editor || preview}>
 	<input
 		aria-label="Manuscript title"
@@ -452,6 +718,51 @@
 </div>
 
 <style>
+	.properties {
+		background: white;
+		padding: 12px;
+		display: grid;
+		gap: 8px;
+		font-size: 13px;
+		max-width: 740px;
+		margin: 0 auto 12px;
+	}
+	.properties :is(input, textarea) {
+		display: block;
+		width: 100%;
+		font: 14px monospace;
+		padding: 6px;
+		border: 1px solid var(--line);
+		margin: 4px 0;
+	}
+	.properties button {
+		color: var(--accent);
+	}
+	.sheet :global([data-kind]) {
+		padding: 8px;
+		background: #f4f9ff;
+		color: #245f91;
+		margin: 10px 0;
+	}
+	.sheet :global(.ProseMirror-selectednode) {
+		outline: 2px solid #8fcaff;
+	}
+	.sheet :global(.panels) {
+		display: flex;
+		gap: 6px;
+	}
+	.sheet :global(.panels > div) {
+		min-width: 0;
+		text-align: center;
+	}
+	.sheet :global([data-kind] img) {
+		margin: auto;
+		max-width: 100%;
+	}
+	.sheet :global(span[data-kind]) {
+		padding: 1px 3px;
+		font-size: 0.85em;
+	}
 	.tools,
 	fieldset {
 		display: flex;

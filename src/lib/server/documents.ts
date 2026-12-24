@@ -36,7 +36,15 @@ async function publish(file: string, bytes: Buffer, expected?: string) {
 			// A hard link publishes the complete file only if the name is still free.
 			await link(temp, file);
 		} else {
-			if (revision(await readFile(file)) !== expected) throw new RevisionConflict();
+			const previous = await readFile(file);
+			if (revision(previous) !== expected) throw new RevisionConflict();
+			const stored = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(previous)) as {
+				schemaVersion: number;
+			};
+			if (stored.schemaVersion === 1) {
+				await publish(file + '.v1.' + randomUUID() + '.bak', previous);
+				if (revision(await readFile(file)) !== expected) throw new RevisionConflict();
+			}
 			await rename(temp, file);
 			moved = true;
 		}

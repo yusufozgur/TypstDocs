@@ -119,7 +119,7 @@ an unreadable file with a blank document. Back up originals before migration.
 
 ### Open questions
 
-Run `pnpm schema:generate` after editing `schemas/typdoc-v1.schema.json` to refresh
+Run `pnpm schema:generate` after editing `schemas/typdoc-v2.schema.json` to refresh
 the TypeScript types. Define how copied nodes receive fresh identifiers and how references
 within copied sections behave.
 

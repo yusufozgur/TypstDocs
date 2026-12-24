@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { blocks } from '#lib/document/academic.js';
 	import FileExplorer from '#lib/components/files/FileExplorer.svelte';
 	import { Explorer } from '#lib/components/files/explorer.svelte.js';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
@@ -13,7 +14,11 @@
 	import { requestDocument } from '#lib/components/editor/api.js';
 	let paths = $state<string[]>([]);
 	let active = $state('');
-	type EditorHandle = { close: () => Promise<boolean>; jump: (position: number) => void };
+	type EditorHandle = {
+		insert: (name: string) => void;
+		close: () => Promise<boolean>;
+		jump: (position: number) => void;
+	};
 	let editors: Record<string, EditorHandle | undefined> = Object.create(null) as Record<
 		string,
 		EditorHandle | undefined
@@ -67,8 +72,20 @@
 		{#if tab === 0}
 			<FileExplorer workspace={data.workspace} {explorer} onfile={openFile} />
 		{:else}
-			<div class="samples"><strong>Heading 1</strong><b>Heading 2</b><span>Paragraph</span></div>
-			<p>Element preview</p>
+			<div class="samples">
+				{#each Object.entries( { h1: 'Heading 1', h2: 'Heading 2', paragraph: 'Paragraph', ...blocks, citation: 'Citation', footnote: 'Footnote' } ) as [kind, label] (kind)}<button
+						type="button"
+						class="text-left hover:text-blue-700"
+						draggable="true"
+						ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-kind', kind)}
+						onclick={() => editors[active]?.insert(kind)}
+					>
+						{#if kind === 'h1'}<strong>{label}</strong>{:else if kind === 'h2'}<b>
+								{label}
+							</b>{:else}{label}{/if}
+					</button>{/each}
+			</div>
+			{#if !active}<p>Element preview</p>{/if}
 		{/if}
 	{/snippet}
 	{#snippet right(tab)}
@@ -77,6 +94,8 @@
 					type="button"
 					class="block py-2 text-left hover:underline"
 					style:padding-left={(section.level - 1) * 10 + 'px'}
+					draggable="true"
+					ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-ref', section.id)}
 					onclick={() => editors[active]?.jump(section.position)}
 				>
 					{section.title}
