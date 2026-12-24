@@ -232,6 +232,7 @@
 		color: var(--muted);
 	}
 	.entries {
+		cursor: text;
 		font:
 			calc(var(--font-size) * var(--zoom)) / 1.6 Georgia,
 			serif;

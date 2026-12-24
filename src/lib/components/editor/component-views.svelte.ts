@@ -26,7 +26,7 @@ type Fields = {
 function onControl(target: EventTarget | null) {
 	return (
 		target instanceof Element &&
-		!!target.closest('input, textarea, button, label, .picker, .resize')
+		!!target.closest('input, textarea, button, label, .picker, .resize, .entries')
 	);
 }
 
@@ -37,7 +37,7 @@ function componentView(
 		let node = $state.raw(initial);
 		const dom = document.createElement(initial.type.name === 'figure' ? 'figure' : 'div');
 		dom.dataset.kind = initial.type.name;
-		// Selecting text inside a control must not drag the whole block.
+		// Selecting text inside a control or a list of references must not drag the whole block.
 		dom.addEventListener('pointerdown', (event) => (dom.draggable = !onControl(event.target)));
 		const component = render(dom, {
 			attrs: () => node.attrs,

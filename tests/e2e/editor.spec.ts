@@ -320,6 +320,14 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(body.getByText('[testkey]')).toBeVisible();
 		await expect(references.getByRole('listitem')).toHaveText('[1] A. Test, A Book. Press, 2020.');
 		await expect(references.locator('em')).toHaveText('A Book');
+		const words = (await references.locator('em').boundingBox())!;
+		await page.mouse.move(words.x + 1, words.y + words.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(words.x + words.width, words.y + words.height / 2, { steps: 4 });
+		await page.mouse.up();
+		expect(await page.evaluate(() => getSelection()?.toString())).toBe('A Book');
+		await body.getByText('Some text').click();
+		await page.keyboard.press('End');
 		await page.getByRole('tab', { name: 'Outline' }).click();
 		await page.getByRole('button', { name: 'Figure 1 Optics' }).waitFor();
 		await page.getByRole('button', { name: 'Insert reference to Figure 1' }).click();
