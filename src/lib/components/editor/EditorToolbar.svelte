@@ -63,129 +63,134 @@
 
 <div class="tools">
 	{#if editor && !publishing.preview}
-		<fieldset disabled={!session.token}>
-			<div class="group">
-				<ToolbarControl
-					label="Block style"
-					symbol={headingSymbols[Number(format)] ?? '¶'}
-					options={blockStyles}
-					value={format}
-					onchange={(event: SelectEvent) => {
-						const level = Number(event.currentTarget.value);
-						if (level)
-							editor
-								?.chain()
-								.focus()
-								.setHeading({ level: level as Level })
-								.run();
-						else editor?.chain().focus().setParagraph().run();
-					}}
-				/>
-				{#each styles as [mark, symbol] (mark)}
+		<div class="editing">
+			<fieldset disabled={!session.token}>
+				<div class="group">
 					<ToolbarControl
-						label={markNames[mark]}
-						{symbol}
-						pressed={marks.includes(mark)}
-						onclick={() => editor?.chain().focus().toggleMark(mark).run()}
-					/>
-				{/each}
-			</div>
-			<div class="group">
-				<ToolbarControl
-					label="Bulleted list"
-					icon="bulletList"
-					onclick={() => {
-						editor?.commands.focus();
-						if (editor) toggleList(editor, 'bulletList');
-					}}
-				/>
-				<ToolbarControl
-					label="Numbered list"
-					icon="orderedList"
-					onclick={() => {
-						editor?.commands.focus();
-						if (editor) toggleList(editor, 'orderedList');
-					}}
-				/>
-				<ToolbarControl
-					label="Block quote"
-					icon="quote"
-					onclick={() => editor?.chain().focus().toggleWrap('blockquote').run()}
-				/>
-				<ToolbarControl
-					label="Code block"
-					icon="code"
-					onclick={() => {
-						if (editor) toggleCodeBlock(editor);
-					}}
-				/>
-				<ToolbarControl
-					label="Insert table"
-					icon="table"
-					onclick={() => {
-						if (editor) {
-							editor.commands.focus();
-							insertTable(editor);
-						}
-					}}
-				/>
-				{#if inTable}
-					<ToolbarControl
-						label="Table actions"
-						icon="tableActions"
-						options={tableOptions}
-						value=""
+						label="Block style"
+						symbol={headingSymbols[Number(format)] ?? '¶'}
+						options={blockStyles}
+						value={format}
 						onchange={(event: SelectEvent) => {
-							const command = tableActions[event.currentTarget.value as keyof typeof tableActions];
-							event.currentTarget.value = '';
-							if (editor && command) {
+							const level = Number(event.currentTarget.value);
+							if (level)
+								editor
+									?.chain()
+									.focus()
+									.setHeading({ level: level as Level })
+									.run();
+							else editor?.chain().focus().setParagraph().run();
+						}}
+					/>
+					{#each styles as [mark, symbol] (mark)}
+						<ToolbarControl
+							label={markNames[mark]}
+							{symbol}
+							pressed={marks.includes(mark)}
+							onclick={() => editor?.chain().focus().toggleMark(mark).run()}
+						/>
+					{/each}
+				</div>
+				<div class="group">
+					<ToolbarControl
+						label="Bulleted list"
+						icon="bulletList"
+						onclick={() => {
+							editor?.commands.focus();
+							if (editor) toggleList(editor, 'bulletList');
+						}}
+					/>
+					<ToolbarControl
+						label="Numbered list"
+						icon="orderedList"
+						onclick={() => {
+							editor?.commands.focus();
+							if (editor) toggleList(editor, 'orderedList');
+						}}
+					/>
+					<ToolbarControl
+						label="Block quote"
+						icon="quote"
+						onclick={() => editor?.chain().focus().toggleWrap('blockquote').run()}
+					/>
+					<ToolbarControl
+						label="Code block"
+						icon="code"
+						onclick={() => {
+							if (editor) toggleCodeBlock(editor);
+						}}
+					/>
+					<ToolbarControl
+						label="Insert table"
+						icon="table"
+						onclick={() => {
+							if (editor) {
 								editor.commands.focus();
-								run(editor, command);
+								insertTable(editor);
 							}
 						}}
 					/>
-				{/if}
-				<ToolbarControl label="Inline math" symbol="Σ" onclick={insertMath} />
-			</div>
+					{#if inTable}
+						<ToolbarControl
+							label="Table actions"
+							icon="tableActions"
+							options={tableOptions}
+							value=""
+							onchange={(event: SelectEvent) => {
+								const command =
+									tableActions[event.currentTarget.value as keyof typeof tableActions];
+								event.currentTarget.value = '';
+								if (editor && command) {
+									editor.commands.focus();
+									run(editor, command);
+								}
+							}}
+						/>
+					{/if}
+					<ToolbarControl label="Inline math" symbol="Σ" onclick={insertMath} />
+				</div>
+				<div class="group">
+					<ToolbarControl
+						label="Undo"
+						icon="undo"
+						onclick={() => {
+							if (editor) undo(editor.state, editor.view.dispatch);
+						}}
+					/>
+					<ToolbarControl
+						label="Redo"
+						icon="redo"
+						onclick={() => {
+							if (editor) redo(editor.state, editor.view.dispatch);
+						}}
+					/>
+				</div>
+			</fieldset>
 			<div class="group">
-				<ToolbarControl
-					label="Undo"
-					icon="undo"
-					onclick={() => {
-						if (editor) undo(editor.state, editor.view.dispatch);
-					}}
-				/>
-				<ToolbarControl
-					label="Redo"
-					icon="redo"
-					onclick={() => {
-						if (editor) redo(editor.state, editor.view.dispatch);
-					}}
-				/>
+				<ToolbarControl label="Find" icon="find" onclick={toggleFind} />
 			</div>
-		</fieldset>
-		<div class="group">
-			<ToolbarControl label="Find" icon="find" onclick={toggleFind} />
-		</div>
-		<div class="group zoom">
-			<ToolbarControl
-				label="Zoom"
-				icon="zoom"
-				detail={zoom.percent + '%'}
-				expanded={zooming}
-				onclick={() => (zooming = !zooming)}
-			/>
-			{#if zooming}
-				<input
-					type="range"
-					aria-label="Zoom level"
-					title="Double-click for 100%"
-					{...zoomRange}
-					value={zoom.percent}
-					oninput={(event) => zoom.set(event.currentTarget.valueAsNumber)}
-					ondblclick={() => zoom.set(100)}
+			<div class="group zoom">
+				<ToolbarControl
+					label="Zoom"
+					icon="zoom"
+					detail={zoom.percent + '%'}
+					expanded={zooming}
+					onclick={() => (zooming = !zooming)}
 				/>
-			{/if}
+				{#if zooming}
+					<input
+						type="range"
+						{@attach (slider: HTMLElement) =>
+							slider.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
+						aria-label="Zoom level"
+						title="Double-click for 100%"
+						{...zoomRange}
+						value={zoom.percent}
+						oninput={(event) => zoom.set(event.currentTarget.valueAsNumber)}
+						ondblclick={() => zoom.set(100)}
+					/>
+				{/if}
+			</div>
 		</div>
 	{/if}
 	<span class="status" role="status">{session.status}</span>
@@ -232,6 +237,31 @@
 	fieldset + .group {
 		border-left: 1px solid var(--line);
 		padding-left: 3px;
+	}
+	.editing {
+		display: contents;
+	}
+	/* On touch screens, the editing tools share one row that scrolls sideways. */
+	@media (pointer: coarse) {
+		.tools,
+		.editing,
+		.editing :is(fieldset, .group) {
+			flex-wrap: nowrap;
+		}
+		.editing {
+			display: flex;
+			align-items: center;
+			gap: 2px;
+			min-width: 0;
+			overflow-x: auto;
+			scrollbar-width: none;
+			/* The faded edge shows that there is more. */
+			padding-right: 24px;
+			mask-image: linear-gradient(to left, transparent, black 24px);
+		}
+		.editing > * {
+			flex: none;
+		}
 	}
 	.zoom input {
 		width: 90px;

@@ -264,3 +264,46 @@ test('shows the cursor in the text fields of a selected block', async ({ page })
 		await expect(field).not.toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)');
 	}
 });
+
+for (const device of ['Pixel 7', 'iPad (gen 7)'])
+	test('fits touch screens on ' + device, async ({ browser, baseURL }) => {
+		const context = await browser.newContext({ ...devices[device], baseURL });
+		const page = await context.newPage();
+		const { body, problems } = await openExample(page);
+		await expect(page.getByRole('complementary')).toHaveCount(0);
+
+		const button = (name: string) => page.getByRole('button', { name, exact: true });
+		const names = ['Bold', 'Redo', 'Find', 'Zoom', 'Switch to preview'];
+		const boxes = await Promise.all(names.map((name) => button(name).boundingBox()));
+		for (const box of boxes) {
+			expect(box!.height).toBeGreaterThanOrEqual(40);
+			expect(box!.width).toBeGreaterThanOrEqual(40);
+			expect(Math.abs(box!.y + box!.height / 2 - boxes[0]!.y - boxes[0]!.height / 2)).toBeLessThan(
+				2
+			);
+		}
+		await button('Zoom').tap();
+		await expect(page.getByLabel('Zoom level')).toBeInViewport({ ratio: 0.9 });
+		await expect(page.locator('.tooltip:visible')).toHaveCount(0);
+
+		// The figure's buttons are visible without a tap and leave the image uncovered.
+		const figure = body.locator('figure').first();
+		const add = figure.getByRole('button', { name: 'Add an image to row 1' });
+		await expect(figure.locator('.controls')).toHaveCSS('opacity', '1');
+		const image = (await figure.locator('img').first().boundingBox())!;
+		const box = (await add.boundingBox())!;
+		expect(box.width).toBeGreaterThanOrEqual(40);
+		expect(box.y).toBeGreaterThanOrEqual(image.y + image.height);
+		await add.tap();
+		await figure.getByRole('button', { name: 'frog.svg' }).tap();
+		await expect(figure.locator('img')).toHaveCount(2);
+
+		await button('Toggle right sidebar').tap();
+		await expect(page.getByRole('complementary')).toBeVisible();
+		await button('Close sidebar').tap({ position: { x: 20, y: 300 } });
+		await expect(page.getByRole('complementary')).toHaveCount(0);
+		const overflow = () => document.documentElement.scrollWidth - innerWidth;
+		expect(await page.evaluate(overflow)).toBe(0);
+		expect(problems).toEqual([]);
+		await context.close();
+	});

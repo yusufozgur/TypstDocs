@@ -602,6 +602,18 @@
 			opacity: 0.5;
 		}
 	}
+	/* The arrow keeps its place beside the heading, and only the area around it grows. */
+	@media (pointer: coarse) {
+		.sheet :global(.fold-arrow) {
+			min-width: 0;
+			min-height: 0;
+		}
+		.sheet :global(.fold-arrow::after) {
+			content: '';
+			position: absolute;
+			inset: -8px -4px -8px -16px;
+		}
+	}
 	.sheet :global(.tiptap ul) {
 		list-style: disc;
 		padding-inline-start: 1.5em;

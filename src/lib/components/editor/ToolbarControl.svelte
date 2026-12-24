@@ -164,8 +164,23 @@
 		text-align: center;
 		pointer-events: none;
 	}
-	.control:hover .tooltip,
 	.control:has(:focus-visible) .tooltip {
 		display: block;
+	}
+	/* On touch screens, a tap would leave the tooltip open. */
+	@media (hover: hover) {
+		.control:hover .tooltip {
+			display: block;
+		}
+	}
+	@media (pointer: coarse) {
+		button,
+		.select-icon {
+			min-width: 40px;
+			height: 40px;
+		}
+		.modes span {
+			padding: 8px 10px;
+		}
 	}
 </style>

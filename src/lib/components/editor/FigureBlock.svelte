@@ -96,8 +96,8 @@
 	<div class="panels">
 		{#each row as panel, j (j)}
 			{@const i = start + j}
-			<div class="panel" style:--width={panel.width}>
-				<div class={['image', { active: drag?.index === i }]}>
+			<div class={['panel', { active: drag?.index === i }]} style:--width={panel.width}>
+				<div class="image">
 					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 					<img
 						{@attach showImage(resolve(panel.src))}
@@ -106,37 +106,6 @@
 						onclick={(event) => viewImage(event.currentTarget.src, panel.src)}
 					/>
 					{#if writable}
-						<div class="controls">
-							<button
-								type="button"
-								title="Add an image to this row"
-								aria-label={'Add an image to row ' + (r + 1)}
-								aria-expanded={picking === r}
-								onclick={() => pick(r)}
-							>
-								+
-							</button>
-							{#if i > 0}
-								<button
-									type="button"
-									title={panel.breakBefore ? 'Join the row above' : 'Start a new row here'}
-									aria-label={(panel.breakBefore ? 'Join panel ' : 'Start a new row at panel ') +
-										(i + 1)}
-									aria-pressed={panel.breakBefore}
-									onclick={() => update({ panels: toggleRow(panels, i) })}
-								>
-									↵
-								</button>
-							{/if}
-							<button
-								type="button"
-								title="Remove this image"
-								aria-label={'Remove panel ' + (i + 1)}
-								onclick={() => update({ panels: removePanel(panels, i) })}
-							>
-								×
-							</button>
-						</div>
 						<span class="edge resize" role="presentation" onpointerdown={(e) => resize(e, i)}
 						></span>
 						<span class="corner resize" role="presentation" onpointerdown={(e) => resize(e, i)}
@@ -145,6 +114,39 @@
 					{/if}
 				</div>
 				{#if panels.length > 1}{String.fromCharCode(97 + i)}.{/if}
+				{#if writable}
+					<div class="controls">
+						<button
+							type="button"
+							title="Add an image to this row"
+							aria-label={'Add an image to row ' + (r + 1)}
+							aria-expanded={picking === r}
+							onclick={() => pick(r)}
+						>
+							+
+						</button>
+						{#if i > 0}
+							<button
+								type="button"
+								title={panel.breakBefore ? 'Join the row above' : 'Start a new row here'}
+								aria-label={(panel.breakBefore ? 'Join panel ' : 'Start a new row at panel ') +
+									(i + 1)}
+								aria-pressed={panel.breakBefore}
+								onclick={() => update({ panels: toggleRow(panels, i) })}
+							>
+								↵
+							</button>
+						{/if}
+						<button
+							type="button"
+							title="Remove this image"
+							aria-label={'Remove panel ' + (i + 1)}
+							onclick={() => update({ panels: removePanel(panels, i) })}
+						>
+							×
+						</button>
+					</div>
+				{/if}
 			</div>
 		{/each}
 	</div>
@@ -191,6 +193,7 @@
 		min-width: 0;
 		text-align: center;
 	}
+	.panel,
 	.image {
 		position: relative;
 	}
@@ -225,7 +228,7 @@
 	.add:not(.empty) {
 		opacity: 0;
 	}
-	.image:is(:hover, :focus-within, .active) :is(.controls, .resize),
+	.panel:is(:hover, :focus-within, .active) :is(.controls, .resize),
 	:global(figure:is(:hover, :focus-within, .ProseMirror-selectednode)) .add,
 	:global(figure.ProseMirror-selectednode) :is(.controls, .resize) {
 		opacity: 1;
@@ -249,6 +252,32 @@
 		border-radius: 3px;
 		background: var(--accent);
 		cursor: nwse-resize;
+	}
+	/* Touch screens cannot hover, so show the buttons below the image and keep them visible. */
+	@media (pointer: coarse) {
+		button {
+			min-width: 40px;
+		}
+		.controls {
+			position: static;
+			flex-wrap: wrap;
+			width: fit-content;
+			margin: 8px auto 4px;
+		}
+		.panel:only-child .controls {
+			flex-wrap: nowrap;
+			margin-left: 0;
+		}
+		.controls,
+		.resize,
+		.add:not(.empty) {
+			opacity: 1;
+		}
+		.corner::after {
+			content: '';
+			position: absolute;
+			inset: -14px;
+		}
 	}
 	output {
 		position: absolute;

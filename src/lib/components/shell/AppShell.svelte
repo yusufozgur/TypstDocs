@@ -18,6 +18,8 @@
 		preview?: Snippet<[number]>;
 		metrics?: Snippet;
 	} = $props();
+	// Sidebar.svelte repeats this query in its styles.
+	const overlayQuery = '(max-width: 760px), (max-width: 1024px) and (pointer: coarse)';
 	const key = 'typstdocs.layout.v1';
 	const tabs = { left: ['Files'], right: ['Outline', 'References', 'Elements', 'Document'] };
 	const minimum = { left: 196, right: 288 };
@@ -39,7 +41,7 @@
 		else layout[side].open = !layout[side].open;
 	}
 	onMount(() => {
-		const media = matchMedia('(max-width: 760px)');
+		const media = matchMedia(overlayQuery);
 		function update() {
 			narrow = media.matches;
 			overlay = null;
@@ -219,6 +221,11 @@
 		border-radius: 5px;
 		color: var(--muted);
 	}
+	@media (pointer: coarse) {
+		.controls button {
+			padding: 10px;
+		}
+	}
 	.controls button:hover {
 		background: var(--hover);
 	}
@@ -271,7 +278,7 @@
 	kbd:first-child {
 		margin-right: 10px;
 	}
-	@media (max-width: 520px) {
+	@media (max-width: 520px), (pointer: coarse) {
 		.hints {
 			display: none;
 		}

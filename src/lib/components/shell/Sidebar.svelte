@@ -152,7 +152,7 @@
 	.dragging {
 		background: linear-gradient(to right, transparent 3px, var(--accent) 3px 6px, transparent 6px);
 	}
-	@media (max-width: 760px) {
+	@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
 		aside {
 			position: absolute;
 			inset-block: 0;
