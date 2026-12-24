@@ -541,7 +541,7 @@ test('scrolls to search matches and moves figures into the margin', async ({ pag
 	const image = path.replace('typdoc', 'svg');
 	const figure = (id: string) => ({
 		type: 'figure',
-		attrs: { id, caption: id, panels: [{ src: image, width: 100, breakBefore: false }] }
+		attrs: { id, caption: id, panels: [{ src: image, width: 25, breakBefore: false }] }
 	});
 	const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 	await writeFile(
@@ -579,6 +579,9 @@ test('scrolls to search matches and moves figures into the margin', async ({ pag
 		await expect.poll(async () => (await box('two')).y - (await box('one')).y).toBeGreaterThan(90);
 		const column = (await text.boundingBox())!;
 		expect((await box('one')).x).toBeGreaterThan(column.x + column.width);
+		const picture = (await body.locator('figure img').first().boundingBox())!;
+		const margin = (await body.locator('figure').first().boundingBox())!;
+		expect(picture.width).toBeGreaterThan(margin.width - 24);
 		await page.reload();
 		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 		await page.getByRole('tab', { name: 'Document' }).click();

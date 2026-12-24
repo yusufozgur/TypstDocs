@@ -161,7 +161,7 @@ export const academic = [
 				const row = rows.at(-1)!;
 				row.push([
 					'div',
-					{ style: 'flex:0 1 ' + panel.width + '%' },
+					{ style: '--width:' + panel.width },
 					['img', { 'data-src': panel.src, alt: panel.src }],
 					panels.length > 1 ? String.fromCharCode(97 + i) + '.' : ''
 				]);

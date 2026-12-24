@@ -477,6 +477,7 @@
 		gap: 6px;
 	}
 	.sheet :global(.panels > div) {
+		flex: 0 1 calc(var(--width) * 1%);
 		min-width: 0;
 		text-align: center;
 	}
@@ -542,7 +543,7 @@
 	/* Narrow panes keep figures inline because the text would become unreadable. */
 	@container (min-width: 640px) {
 		.aside .sheet {
-			--side: clamp(190px, 30cqi, 340px);
+			--side: clamp(190px, 30cqi, 480px);
 			--gap: 24px;
 			--pad: clamp(20px, 5cqi, 64px);
 			--sheet: min(740px, 100cqi - var(--side) - var(--gap));
@@ -557,6 +558,13 @@
 			width: var(--side);
 			margin: var(--shift, 0px) 0 0;
 			background: white;
+		}
+		/* Sizes relative to the text would be tiny here. Fill the margin and keep the proportions. */
+		.aside .sheet :global(.panels > div) {
+			flex: var(--width) 1 0;
+		}
+		.aside .sheet :global(.panels img) {
+			width: 100%;
 		}
 		/* A line across the text marks the figure's position. */
 		.aside .sheet :global(figure[data-kind='figure']::before),

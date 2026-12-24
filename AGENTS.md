@@ -222,7 +222,8 @@ explicit row breaks so authors can split a row using a subtle break control.
 Generate panel labels in reading order and keep captions editable.
 
 A toggle in the toolbar and the Document tab moves figures into the margin beside the text. A thin line marks
-each figure's position. Panes narrower than 640 pixels keep figures inline. This is
+each figure's position. Each row of panels fills the margin and keeps its proportions.
+Panes narrower than 640 pixels keep figures inline. This is
 a personal view setting stored in the browser.
 
 The Document tab in the right pane sets the body font size in points. It stays
