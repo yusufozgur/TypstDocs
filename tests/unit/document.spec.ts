@@ -133,3 +133,19 @@ test('exports each references block and only displayed authors', () => {
 	doc.content.content.push({ type: 'authors' });
 	expect(serializeTypst(doc)).toContain('Ada');
 });
+
+test('HTML export avoids layout functions that discard their contents', () => {
+	const doc = createDocument();
+	doc.publication.template = 'preprint';
+	doc.metadata.authors = ['Ada'];
+	doc.content.content = [
+		{ type: 'authors' },
+		{ type: 'abstract', content: [text] },
+		{
+			type: 'figure',
+			attrs: { id: 'f', caption: '', panels: [{ src: 'a.png', width: 50, breakBefore: false }] }
+		}
+	];
+	expect(serializeTypst(doc)).toContain('A Preprint');
+	expect(serializeTypst(doc, true)).not.toMatch(/align\(|pad\(|grid\(/);
+});

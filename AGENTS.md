@@ -197,6 +197,8 @@ verify the pathname still points to the same device and inode. Unlink the matchi
 sidecar before closing the descriptor. Never treat existence alone as ownership.
 Takeover applies within one server. A second process must wait for release.
 The server expires idle editing tokens after 30 seconds without a heartbeat or save.
+A pane whose token expired reacquires it when the file revision is unchanged and no
+other pane is editing.
 
 ## 4. Writing, preview and export
 
@@ -211,6 +213,10 @@ Show figures inline by default. Dropping an image between paragraphs creates
 a figure. Dropping it into a figure adds a panel. Store relative sizes and
 explicit row breaks so authors can split a row using a subtle break control.
 Generate panel labels in reading order and keep captions editable.
+
+A toolbar toggle moves figures into the margin beside the text. A thin line marks
+each figure's position. Panes narrower than 640 pixels keep figures inline. This is
+a personal view setting stored in the browser.
 
 ### Bibliography and cross-references
 
@@ -255,8 +261,7 @@ Generated files are disposable. Removing them must leave all source data intact.
 ### Open questions
 
 Evaluate heading samples versus compact labels in the elements panel.
-Decide how the optional margin figure view behaves on narrow screens and
-which HTML features the initial exporter can support.
+Decide which HTML features the initial exporter can support.
 
 ## Standalone Linux release
 

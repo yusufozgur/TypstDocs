@@ -3,6 +3,7 @@
 	import { Editor } from '@tiptap/core';
 	import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 	import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+	import { closeHistory } from '@tiptap/pm/history';
 	import { dropPoint } from '@tiptap/pm/transform';
 	import { blocks, singletons, referenceable } from '#lib/document/academic.js';
 	import { documentExtensions } from '#lib/document/content.js';
@@ -242,7 +243,7 @@
 	function placeReferences(hit: number, files: string[] = []) {
 		if (!editor || !session.token || publishing.preview) return;
 		const references = editor.schema.nodes.bibliography.create({ files });
-		const tr = editor.state.tr;
+		const tr = closeHistory(editor.state.tr);
 		const position = dropPoint(tr.doc, hit, new Slice(Fragment.from(references), 0, 0));
 		if (position === null) return;
 		tr.insert(position, references).setSelection(NodeSelection.create(tr.doc, position));
@@ -266,7 +267,9 @@
 				const current = editor.state.doc.nodeAt(position);
 				if (current?.type.name === 'bibliography')
 					editor.view.dispatch(
-						editor.state.tr.setNodeMarkup(position, undefined, { files: [relative(asset)] })
+						closeHistory(editor.state.tr).setNodeMarkup(position, undefined, {
+							files: [relative(asset)]
+						})
 					);
 			} else if (hit) placeReferences(hit.pos, [relative(asset)]);
 			editor.view.focus();
@@ -385,6 +388,7 @@
 		if (session.dirty || bibSources.dirty) event.preventDefault();
 	}}
 	onpagehide={() => session.pageHide()}
+	onpageshow={(event: PageTransitionEvent) => session.pageShow(event)}
 />
 <EditorStatus {session} />
 <div class="top">

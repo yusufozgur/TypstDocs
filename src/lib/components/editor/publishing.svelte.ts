@@ -10,6 +10,7 @@ export class Publishing {
 	busy = $state(false);
 	private pdf: Blob | undefined;
 	private generation = 0;
+	private request: AbortController | undefined;
 
 	constructor(private readonly path: string) {}
 
@@ -20,6 +21,7 @@ export class Publishing {
 	}
 
 	exit() {
+		this.request?.abort();
 		this.generation++;
 		this.busy = false;
 		this.preview = false;
@@ -34,6 +36,8 @@ export class Publishing {
 
 	async publish(format: Format, document: TypDoc) {
 		const id = ++this.generation;
+		this.request?.abort();
+		const request = (this.request = new AbortController());
 		this.busy = true;
 		this.error = '';
 		try {
@@ -42,7 +46,8 @@ export class Publishing {
 				{
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify(document)
+					body: JSON.stringify(document),
+					signal: request.signal
 				}
 			);
 			if (!response.ok) throw new Error(await response.text());

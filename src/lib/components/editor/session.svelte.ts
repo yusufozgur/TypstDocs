@@ -26,6 +26,7 @@ export class ManuscriptSession {
 	private version = 0;
 	private draftId = '';
 	private saving: Promise<void> | undefined;
+	private reacquiring: Promise<boolean> | undefined;
 	private debounce: ReturnType<typeof setTimeout> | undefined;
 	private periodic: ReturnType<typeof setTimeout> | undefined;
 	private draftTimer: ReturnType<typeof setTimeout> | undefined;
@@ -147,6 +148,20 @@ export class ManuscriptSession {
 		void this.release();
 	}
 
+	pageShow(event: PageTransitionEvent) {
+		if (event.persisted && !this.token) void this.open();
+	}
+
+	async discard(draft: Draft) {
+		if (!confirm('Permanently discard this local draft?')) return;
+		try {
+			await changeDraft(draft.id);
+			this.available = this.available.filter((item) => item.id !== draft.id);
+		} catch {
+			this.storageFailed();
+		}
+	}
+
 	async close(allowDiscard = true) {
 		if (this.loading) return false;
 		await this.save();
@@ -199,12 +214,32 @@ export class ManuscriptSession {
 				this.status = 'Saved';
 				this.problem = '';
 			} catch (error) {
+				const expired = String(error).includes('permission expired');
+				if (expired && (await this.reacquire())) continue;
 				this.problem = String(error);
 				this.status = 'Save failed';
-				if (this.problem.includes('permission expired')) this.loseLock();
+				if (expired) this.loseLock();
 				break;
 			}
 		}
+	}
+
+	// Browsers pause timers in hidden tabs, so an idle lease can expire while nobody else edits.
+	private reacquire() {
+		return (this.reacquiring ??= this.requestLease().finally(() => {
+			this.reacquiring = undefined;
+		}));
+	}
+
+	private async requestLease() {
+		const result = await requestDocument('edit', this.path).catch(() => undefined);
+		if (!result?.token) return false;
+		if (this.disposed || result.revision !== this.snapshot?.revision) {
+			await requestDocument('close', this.path, { token: result.token }).catch(() => {});
+			return false;
+		}
+		this.token = result.token;
+		return true;
 	}
 
 	private loseLock() {
@@ -226,7 +261,8 @@ export class ManuscriptSession {
 		try {
 			await requestDocument('renew', this.path, { token });
 		} catch (error) {
-			if (token === this.token && String(error).includes('expired')) this.loseLock();
+			if (token !== this.token || !String(error).includes('expired')) return;
+			if (!(await this.reacquire()) && token === this.token) this.loseLock();
 		}
 	}
 }

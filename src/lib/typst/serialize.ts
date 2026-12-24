@@ -56,7 +56,7 @@ function inline(nodes: Inline = []) {
 		.join('');
 }
 
-function figure(panels: Panel[]) {
+function figure(panels: Panel[], html: boolean) {
 	if (!panels.length) throw new Error('Add an image to the empty figure.');
 	const rows: Panel[][] = [];
 	for (const panel of panels) {
@@ -77,6 +77,8 @@ function figure(panels: Panel[]) {
 					(panels.length > 1 ? String.fromCharCode(97 + i++) + '.' : '') +
 					']'
 			);
+			// Typst's HTML export ignores grids and their contents.
+			if (html) return cells.map((cell) => '#box' + cell).join(' ');
 			return '#grid(columns: (' + columns + ',), gutter: 8pt, ' + cells.join(', ') + ')';
 		})
 		.join('\n\n');
@@ -158,10 +160,16 @@ const preprintStyle = `#set page(
 }
 #show figure.caption: set text(size: 9pt)
 #set table(stroke: (x, y) => (top: if y == 1 { 0.5pt }))
-#show table: it => block(stroke: (y: 0.9pt), it)
+#set table(align: left)
+#show table: it => align(center, block(stroke: (y: 0.9pt), it))
 #set bibliography(title: "References")
 #show bibliography: set text(size: 9pt)
-#let author-list = align(center, authors.map(strong).join([ #h(2em) ]))
+#let author-list = block(
+  width: 100%,
+  above: 1.6em,
+  below: 2em,
+  align(center, authors.map(strong).join([ #h(2em) ])),
+)
 #let abstract(body) = {
   align(center, smallcaps(strong[Abstract]))
   pad(x: 0.5in, body)
@@ -173,7 +181,11 @@ const defaultStyle = `#set page(paper: "a4", numbering: "1")
 #let author-list = align(center, authors.join(", "))
 #let abstract(body) = block(inset: 12pt)[*Abstract* #body]`;
 
-export function serializeTypst(doc: TypDoc) {
+// HTML export discards page layout, including the contents of align and pad.
+const htmlStyle = `#let author-list = par(authors.join(", "))
+#let abstract(body) = block[*Abstract* #body]`;
+
+export function serializeTypst(doc: TypDoc, html = false) {
 	const preprint = doc.publication.template === 'preprint';
 	const blocks = doc.content.content;
 	const metadataTitle = blocks.find((block) => block.type === 'title' && titleText(block).trim());
@@ -189,7 +201,7 @@ export function serializeTypst(doc: TypDoc) {
 					? '#title(' +
 							(block === metadataTitle ? 'manuscript-title' : quote(titleText(block))) +
 							')' +
-							(preprint && block === metadataTitle
+							(preprint && !html && block === metadataTitle
 								? '\n#align(center, smallcaps("A Preprint"))'
 								: '')
 					: '';
@@ -217,7 +229,7 @@ export function serializeTypst(doc: TypDoc) {
 			case 'figure':
 				return (
 					'#figure([' +
-					figure(block.attrs.panels) +
+					figure(block.attrs.panels, html) +
 					'], kind: image, caption: [' +
 					'#text(' +
 					quote(block.attrs.caption) +
@@ -230,9 +242,11 @@ export function serializeTypst(doc: TypDoc) {
 		'#let manuscript-title = ' + quote(title),
 		'#let authors = (' + authors.map((author) => quote(author) + ',').join(' ') + ')',
 		'#set document(title: manuscript-title, author: authors)',
-		preprint ? preprintStyle : defaultStyle,
+		html ? htmlStyle : preprint ? preprintStyle : defaultStyle,
 		'#set math.equation(numbering: "(1)")',
-		!preprint && blocks.some(hasCrossReference) ? '#set heading(numbering: "1.")' : '',
+		(html && preprint) || (!preprint && blocks.some(hasCrossReference))
+			? '#set heading(numbering: "1.")'
+			: '',
 		'',
 		body.join('\n\n'),
 		''

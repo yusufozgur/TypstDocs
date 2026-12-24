@@ -386,14 +386,16 @@ test('edits lists, quotes, code, tables and inline math, then saves and exports'
 		await page.keyboard.type('Sample sample');
 		await page.keyboard.press('Control+f');
 		await page.getByLabel('Find text').fill('sample');
+		await expect(body.locator('.match')).toHaveCount(2);
+		await expect(page.getByRole('search')).toContainText('1 of 2');
 		await page.getByLabel('Replacement text').fill('result');
 		await page.getByRole('button', { name: 'Replace all' }).click();
-		await expect(body).toHaveText('Sample result');
+		await expect(body).toHaveText('result result');
 		await page.getByRole('button', { name: 'Close find' }).click();
 		await page.getByRole('button', { name: 'Bulleted list' }).click();
-		await expect(body.locator('ul li')).toHaveText('Sample result');
+		await expect(body.locator('ul li')).toHaveText('result result');
 		await page.getByRole('button', { name: 'Numbered list' }).click();
-		await expect(body.locator('ol li')).toHaveText('Sample result');
+		await expect(body.locator('ol li')).toHaveText('result result');
 		await expect(body).toBeFocused();
 		await page.keyboard.press('End');
 		await page.keyboard.press('Enter');
@@ -486,6 +488,93 @@ test('pastes academic nodes with fresh IDs and retargets the copied cross-refere
 		expect(new Set(headings).size).toBe(2);
 		expect(refs).toEqual(headings);
 		await page.getByLabel('Close ' + path).click();
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('scrolls to search matches and moves figures into the margin', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const image = path.replace('typdoc', 'svg');
+	const figure = (id: string) => ({
+		type: 'figure',
+		attrs: { id, caption: id, panels: [{ src: image, width: 100, breakBefore: false }] }
+	});
+	const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+	await writeFile(
+		image,
+		'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="90"><rect width="100" height="90"/></svg>'
+	);
+	await writeFile(
+		path,
+		JSON.stringify({
+			schemaVersion: 5,
+			metadata: { authors: [], language: 'en' },
+			publication: { template: 'default', options: {} },
+			content: {
+				type: 'doc',
+				content: [
+					paragraph('Before'),
+					figure('one'),
+					figure('two'),
+					...Array.from({ length: 60 }, () => paragraph('Filler text')),
+					paragraph('The hidden Needle')
+				]
+			}
+		})
+	);
+	try {
+		await page.setViewportSize({ width: 1500, height: 800 });
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		const text = body.getByText('Before');
+		await expect(body.locator('figure img')).toHaveCount(2);
+		const toggle = page.getByRole('button', { name: 'Show figures in the margin' });
+		await toggle.click();
+		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+		const box = async (name: string) => (await body.getByText(name).boundingBox())!;
+		await expect.poll(async () => (await box('two')).y - (await box('one')).y).toBeGreaterThan(90);
+		const column = (await text.boundingBox())!;
+		expect((await box('one')).x).toBeGreaterThan(column.x + column.width);
+		await page.reload();
+		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+
+		const needle = body.locator('.current-match');
+		await expect(body.getByText('Needle')).not.toBeInViewport();
+		await page.keyboard.press('Control+f');
+		await page.getByLabel('Find text').fill('needle');
+		await expect(needle).toHaveText('Needle');
+		await expect(needle).toBeInViewport();
+		await expect(page.getByLabel('Find text')).toBeInViewport();
+		await page.getByRole('button', { name: 'Close find' }).click();
+		await expect(needle).toHaveCount(0);
+	} finally {
+		await rm(path, { force: true });
+		await rm(image, { force: true });
+	}
+});
+
+test('keeps editing after an idle lease expires', async ({ page, baseURL }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		const opened = page.waitForResponse(
+			(response) =>
+				response.url().endsWith('/api/document') &&
+				(response.request().postDataJSON() as { action: string }).action === 'edit'
+		);
+		await createManuscript(page, path);
+		const { token } = (await (await opened).json()) as { token: string };
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await page.request.post('/api/document', {
+			headers: { origin: baseURL! },
+			data: { action: 'close', path, token }
+		});
+		await body.fill('Still editable');
+		await expect.poll(() => readFile(path, 'utf8')).toContain('Still editable');
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		await expect(body).toBeEditable();
 	} finally {
 		await rm(path, { force: true });
 	}

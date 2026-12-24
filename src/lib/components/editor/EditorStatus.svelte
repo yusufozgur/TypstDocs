@@ -15,6 +15,7 @@
 		{#if session.canRestore(draft)}
 			<button type="button" onclick={() => void session.restore(draft)}>Restore draft</button>
 		{/if}
+		<button type="button" onclick={() => void session.discard(draft)}>Discard draft</button>
 	</p>
 {/each}
 {#if session.dirty && (session.problem || !session.token)}
