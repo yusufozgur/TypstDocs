@@ -1,0 +1,104 @@
+/* Shared by the HTML export of every template. */
+body {
+	box-sizing: border-box;
+	max-width: 44rem;
+	margin: 0 auto;
+	padding: 2rem 1.25rem 4rem;
+	background: white;
+	color: #111;
+	font-family: Georgia, 'Noto Serif', serif;
+	font-variant-numeric: lining-nums;
+	line-height: 1.5;
+	overflow-wrap: break-word;
+}
+h1,
+h2,
+h3,
+h4 {
+	line-height: 1.25;
+}
+a {
+	color: inherit;
+	text-decoration-color: #aaa;
+}
+figure {
+	margin: 1.5rem 0;
+	overflow-x: auto;
+	text-align: center;
+}
+figcaption {
+	margin: 0.6rem 0;
+}
+.panels {
+	display: flex;
+	justify-content: center;
+	gap: 8px;
+}
+.panels + .panels {
+	margin-top: 8px;
+}
+.panels img {
+	height: auto;
+}
+.panels p {
+	margin: 0.25rem 0 0;
+}
+table {
+	margin: 0 auto;
+	border-collapse: collapse;
+}
+th,
+td {
+	padding: 5px 10px;
+	border: 1px solid;
+	font-weight: inherit;
+	text-align: start;
+}
+td > p {
+	margin: 0;
+}
+/* Typst refers to equations by number but does not show the numbers. */
+body {
+	counter-reset: equation;
+}
+.equation {
+	counter-increment: equation;
+	display: grid;
+	grid-template-columns: 1fr auto 1fr;
+	align-items: center;
+	margin: 1rem 0;
+	overflow: auto hidden;
+}
+.equation::after {
+	content: '(' counter(equation) ')';
+	justify-self: end;
+}
+.equation math {
+	grid-column: 2;
+}
+pre {
+	overflow-x: auto;
+}
+[role='doc-toc'] ol {
+	padding-left: 1.5rem;
+}
+[role='doc-toc'] > ol {
+	padding-left: 0;
+}
+[role='doc-bibliography'] ul,
+[role='doc-endnotes'] ol {
+	padding-left: 0;
+}
+[role='doc-bibliography'] li {
+	padding-left: 2.2em;
+}
+[role='doc-bibliography'] .prefix {
+	display: inline-block;
+	min-width: 2.2em;
+	margin-left: -2.2em;
+}
+[role='doc-endnotes'] {
+	margin-top: 2.5rem;
+	border-top: 1px solid #999;
+	font-size: 0.9em;
+}

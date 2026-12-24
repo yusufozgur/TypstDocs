@@ -1,7 +1,7 @@
 import type { TypDoc, Inline, Panel } from '../document/typdoc.generated.js';
 import { fontSizes } from '../document/typography.js';
 import { panelRows } from '../document/panels.js';
-import { findTemplate, htmlStyle, type TextScale } from './templates/index.js';
+import { findTemplate, type TextScale } from './templates/index.js';
 
 function quote(value: string) {
 	return (
@@ -76,6 +76,24 @@ function figure(panels: Panel[], html: boolean) {
 	let i = 0;
 	return panelRows(panels)
 		.map((row) => {
+			// Typst's HTML export ignores grids and their contents.
+			if (html)
+				return (
+					'#html.div(class: "panels")[' +
+					row
+						.map(
+							(panel) =>
+								'#html.div(style: "width: ' +
+								panel.width +
+								'%")[#image(' +
+								quote(panel.src) +
+								', width: 100%) ' +
+								(panels.length > 1 ? String.fromCharCode(97 + i++) + '.' : '') +
+								']'
+						)
+						.join('') +
+					']'
+				);
 			const columns = row.map((p) => p.width + 'fr').join(', ');
 			const cells = row.map(
 				(panel) =>
@@ -87,8 +105,6 @@ function figure(panels: Panel[], html: boolean) {
 					(panels.length > 1 ? String.fromCharCode(97 + i++) + '.' : '') +
 					']'
 			);
-			// Typst's HTML export ignores grids and their contents.
-			if (html) return cells.map((cell) => '#box' + cell).join(' ');
 			const grid = 'grid(columns: (' + columns + ',), gutter: 8pt, ' + cells.join(', ') + ')';
 			const width = row.reduce((sum, panel) => sum + panel.width, 0);
 			return row.length > 1 && width < 100
@@ -238,9 +254,9 @@ export function serializeTypst(doc: TypDoc, html = false) {
 		html ? '' : sizes(doc.publication.options.fontSize ?? fontSizes.default, template.scale),
 		// Templates can replace these rules.
 		blocks.some((block) => block.type === 'table') ? tableStyle : '',
-		(html ? htmlStyle : template.style).trimEnd(),
+		(html ? template.html.style : template.style).trimEnd(),
 		'#set math.equation(numbering: "(1)")',
-		(html || !template.numbersHeadings) && blocks.some(hasCrossReference)
+		!template.numbersHeadings && blocks.some(hasCrossReference)
 			? '#set heading(numbering: "1.")'
 			: '',
 		'',

@@ -1,0 +1,63 @@
+/* Follows preprint.typ, without its pages. */
+body {
+	font-family:
+		'New Computer Modern', 'Latin Modern Roman', 'CMU Serif', Georgia, 'Noto Serif', serif;
+	line-height: 1.4;
+}
+h1 {
+	margin: 1rem 0 1.6rem;
+	padding: 1rem 0;
+	border-top: 3px solid;
+	border-bottom: 1.5px solid;
+	font-size: 1.7em;
+	text-align: center;
+}
+h2 {
+	margin: 1.6em 0 0.7em;
+	font-size: 1.2em;
+}
+h3,
+h4 {
+	margin: 1.5em 0 0.6em;
+	font-size: 1em;
+}
+p {
+	margin: 0.8em 0;
+}
+.authors {
+	margin: 1.6em 0 2em;
+	font-weight: bold;
+	text-align: center;
+}
+.abstract {
+	margin: 0 0 2em;
+	padding: 0 8%;
+}
+.abstract > strong:first-child {
+	display: block;
+	margin-bottom: 0.6em;
+	font-variant-caps: small-caps;
+	text-align: center;
+}
+figcaption,
+[role='doc-bibliography'] ul {
+	font-size: 0.9em;
+}
+table {
+	border-block: 1.5px solid;
+}
+th,
+td {
+	border: 0;
+}
+thead,
+tbody:first-child > tr:first-child {
+	border-bottom: 1px solid;
+}
+/* Narrow lines leave wide gaps when they are justified. */
+@media (min-width: 600px) {
+	body {
+		text-align: justify;
+		hyphens: auto;
+	}
+}

@@ -249,11 +249,12 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 				await expect(page.getByRole('region', { name: 'Typst source' })).toContainText(
 					'#let manuscript-title = "Light & λ"'
 				);
-			await expect(page.getByLabel('Template')).toHaveCount(format === 'html' ? 0 : 1);
-			if (format === 'html')
-				await expect(
-					page.frameLocator('[title="HTML preview"]').getByRole('heading', { name: 'Introduction' })
-				).toBeVisible();
+			await expect(page.getByLabel('Template')).toHaveValue('preprint');
+			if (format === 'html') {
+				const exported = page.frameLocator('[title="HTML preview"]');
+				await expect(exported.getByRole('heading', { name: 'Introduction' })).toBeVisible();
+				await expect(exported.locator('h1').first()).toHaveCSS('text-align', 'center');
+			}
 			const waiting = page.waitForEvent('download', { timeout: 8000 });
 			await page.getByRole('button', { name: 'Download', exact: true }).click();
 			const file = await waiting;

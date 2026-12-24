@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Page } from '@playwright/test';
 
 async function openExample(page: Page) {
 	const problems: string[] = [];
@@ -133,3 +133,53 @@ test('creates a manuscript and opens it again', async ({ page }) => {
 	await page.locator('aside').getByRole('button', { name: 'paper.typdoc' }).click();
 	await expect(visible).toHaveText('First words');
 });
+
+for (const device of ['Pixel 7', 'iPad']) {
+	test('previews a web page in the Preprint style on a ' + device, async ({ browser, baseURL }) => {
+		const phone = device !== 'iPad';
+		const context = await browser.newContext({
+			...(phone
+				? devices[device]
+				: {
+						hasTouch: true,
+						userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari'
+					}),
+			baseURL
+		});
+		// Playwright reports a single touch point.
+		if (!phone)
+			await context.addInitScript(() =>
+				Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 })
+			);
+		const page = await context.newPage();
+		await openExample(page);
+		await page.getByRole('button', { name: 'Switch to preview' }).click();
+		const preview = page.frameLocator('[title="HTML preview"]');
+		await expect(preview.getByRole('heading', { name: 'Your Paper' })).toHaveCSS(
+			'border-top-style',
+			'solid'
+		);
+		// The page fits the screen.
+		expect(
+			await preview.locator('html').evaluate((html) => html.scrollWidth - html.clientWidth)
+		).toBe(0);
+
+		await page.getByRole('button', { name: 'Switch to editor' }).click();
+		await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+		if (!phone) await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+		await page.locator('button[data-path="."]').hover();
+		await page.getByRole('button', { name: /^New manuscript in / }).click();
+		await page.getByLabel('Manuscript filename').fill('paper');
+		await page.getByLabel('Manuscript filename').press('Enter');
+		await expect(page.getByLabel('Close paper.typdoc')).toBeVisible();
+		if (phone) await page.keyboard.press('Escape');
+		await page
+			.locator('article:not([hidden])')
+			.getByRole('button', { name: 'Switch to preview' })
+			.click();
+		if (phone) await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
+		await expect(page.getByLabel('Export format')).toHaveValue('html');
+		await expect(page.getByLabel('Template')).toHaveValue('preprint');
+		await context.close();
+	});
+}

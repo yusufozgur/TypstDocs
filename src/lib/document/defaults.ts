@@ -4,7 +4,7 @@ export function createDocument(): TypDoc {
 	return {
 		schemaVersion,
 		metadata: { authors: [], language: 'en' },
-		publication: { template: 'default', options: {} },
+		publication: { template: 'preprint', options: {} },
 		content: { type: 'doc', content: [{ type: 'paragraph' }] }
 	};
 }

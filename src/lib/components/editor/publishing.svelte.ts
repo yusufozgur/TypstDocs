@@ -1,4 +1,5 @@
-import { request as send } from '#lib/request.js';
+import { isMobile } from '#lib/browser/device.js';
+import { browserOnly, request as send } from '#lib/request.js';
 import type { TypDoc } from '#lib/document/schema.js';
 import { download } from './download.js';
 
@@ -6,7 +7,7 @@ export type Format = 'pdf' | 'typ' | 'html' | 'zip';
 
 export class Publishing {
 	preview = $state(false);
-	format = $state<Format>('pdf');
+	format = $state<Format>(browserOnly && isMobile() ? 'html' : 'pdf');
 	artifact = $state.raw<Blob>();
 	pdfUrl = $state('');
 	text = $state.raw('');

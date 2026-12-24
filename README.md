@@ -110,7 +110,7 @@ Source to "GitHub Actions".
 **Export**
 
 - Preview and download the paper as PDF, HTML or Typst source.
-- Choose between the Default and Preprint templates for PDF and Typst exports.
+- Choose between the Default and Preprint templates.
 - Export a Typst project as a `.zip` with its images and BibTeX files, ready to
   compile or customize.
 

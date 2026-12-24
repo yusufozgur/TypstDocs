@@ -3,6 +3,7 @@ import { beside, type Bytes } from '../paths.js';
 import { explainMath } from './diagnostics.js';
 import { MissingFile, stageAssets, type Read } from './project.js';
 import { math, serializeReferences, serializeTypst } from './serialize.js';
+import { findTemplate } from './templates/index.js';
 import { zip } from './zip.js';
 
 // Compiles main.typ, which can use the given files. Rejects with Typst's report as `stderr`.
@@ -55,6 +56,13 @@ async function renderEquation(request: Request, compile: Compile) {
 	}
 }
 
+function addStyleSheet(page: Bytes, sheet: string) {
+	const text = new TextDecoder().decode(page);
+	return new TextEncoder().encode(
+		text.replace('</head>', () => '<style>' + sheet + '</style></head>')
+	);
+}
+
 // Answers a request to export a manuscript, or to render an equation as SVG.
 export async function publish(request: Request, { read, compile }: Services) {
 	const query = new URL(request.url).searchParams;
@@ -89,7 +97,10 @@ export async function publish(request: Request, { read, compile }: Services) {
 			parts.set('source', new Blob([source], { type: 'text/plain' }));
 			return new Response(parts, { headers: noStore });
 		}
-		return new Response(bytes, { headers: { ...headers, 'Content-Type': types[target] } });
+		const output = html
+			? addStyleSheet(bytes, findTemplate(doc.publication.template).html.sheet)
+			: bytes;
+		return new Response(output, { headers: { ...headers, 'Content-Type': types[target] } });
 	} catch (error) {
 		return new Response(describeFailure(error), { status: 422 });
 	}

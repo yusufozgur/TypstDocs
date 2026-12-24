@@ -25,25 +25,22 @@
 			<option value="zip">Typst project (.zip)</option>
 		</select>
 	</label>
-	<!-- HTML exports leave the layout to the browser. -->
-	{#if publishing.format !== 'html'}
-		<label>
-			Template
-			<select
-				disabled={!session.token}
-				value={session.template}
-				onchange={(event) => {
-					session.template = event.currentTarget.value;
-					session.changed();
-					void publishing.publish(session.contents());
-				}}
-			>
-				{#each Object.entries(templates) as [name, { label }] (name)}
-					<option value={name}>{label}</option>
-				{/each}
-			</select>
-		</label>
-	{/if}
+	<label>
+		Template
+		<select
+			disabled={!session.token}
+			value={session.template}
+			onchange={(event) => {
+				session.template = event.currentTarget.value;
+				session.changed();
+				void publishing.publish(session.contents());
+			}}
+		>
+			{#each Object.entries(templates) as [name, { label }] (name)}
+				<option value={name}>{label}</option>
+			{/each}
+		</select>
+	</label>
 	{#if publishing.format === 'zip'}
 		<p>Contains main.typ with its images and BibTeX files, ready to compile with Typst.</p>
 	{/if}

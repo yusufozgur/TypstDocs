@@ -160,7 +160,10 @@ test('HTML export avoids layout functions that discard their contents', () => {
 		}
 	];
 	expect(serializeTypst(doc)).toMatch(/align\(|pad\(|grid\(/);
-	expect(serializeTypst(doc, true)).not.toMatch(/align\(|pad\(|grid\(/);
+	const html = serializeTypst(doc, true);
+	expect(html).not.toMatch(/align\(|pad\(|grid\(/);
+	expect(html).toContain('style: "width: 50%"');
+	expect(html).toContain('#set heading(numbering: "1.1")');
 });
 
 test('exports inline math within its paragraph and display math as a block', () => {
