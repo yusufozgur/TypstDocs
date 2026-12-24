@@ -23,6 +23,8 @@
 	let bibVersion = $state(0);
 	let sourceImages = $state<string[]>([]);
 	let moving = '';
+	let splitMenu = $state<{ path: string; x: number; y: number; trigger: HTMLButtonElement }>();
+	let splitAction = $state<HTMLButtonElement>();
 	const elements = Object.entries({
 		h1: 'Heading 1',
 		h2: 'Heading 2',
@@ -54,6 +56,23 @@
 	>;
 	function isImage(path: string) {
 		return /\.(png|jpe?g|webp|gif|svg)$/i.test(path);
+	}
+	function canSplit(path: string) {
+		return !split && (path.endsWith('.typdoc') || (isImage(path) && !sourceImages.includes(path)));
+	}
+	async function openSplitMenu(event: MouseEvent | KeyboardEvent, path: string) {
+		if (!canSplit(path)) return;
+		event.preventDefault();
+		const trigger = event.currentTarget as HTMLButtonElement;
+		const rect = trigger.getBoundingClientRect();
+		splitMenu = {
+			path,
+			x: Math.max(0, Math.min(rect.left, innerWidth - 144)),
+			y: rect.bottom,
+			trigger
+		};
+		await tick();
+		splitAction?.focus();
 	}
 	function openFile(path: string, asSource = false) {
 		if (moving && (path === moving || path.startsWith(moving + '/'))) return;
@@ -191,10 +210,20 @@
 		{/if}
 	{/snippet}
 	{#if paths.length || split}
-		<nav aria-label="Open files">
+		<nav aria-label="Open files" onscroll={() => (splitMenu = undefined)}>
 			{#each paths as path (path)}
 				<div class={active === path ? 'current' : ''}>
-					<button type="button" title={path} onclick={() => openFile(path)}>
+					<button
+						type="button"
+						title={path}
+						aria-expanded={canSplit(path) ? splitMenu?.path === path : undefined}
+						onclick={() => openFile(path)}
+						oncontextmenu={(event) => void openSplitMenu(event, path)}
+						onkeydown={(event) => {
+							if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
+								void openSplitMenu(event, path);
+						}}
+					>
 						{path.split('/').at(-1)}
 					</button>
 					<button type="button" aria-label={'Close ' + path} onclick={() => void close(path)}>
@@ -202,15 +231,33 @@
 					</button>
 				</div>
 			{/each}
-			{#if split}<button type="button" onclick={() => void unsplit()}>
-					Close split
-				</button>{:else if active.endsWith('.typdoc') || (isImage(active) && !sourceImages.includes(active))}<button
-					type="button"
-					onclick={() => (split = active)}
-				>
-					Split right
-				</button>{/if}
+			{#if split}<button type="button" onclick={() => void unsplit()}> Close split </button>{/if}
 		</nav>
+	{/if}
+	{#if splitMenu}
+		<button
+			type="button"
+			class="split-action"
+			bind:this={splitAction}
+			style:left={splitMenu.x + 'px'}
+			style:top={splitMenu.y + 'px'}
+			onclick={() => {
+				if (splitMenu && paths.includes(splitMenu.path)) {
+					split = splitMenu.path;
+					splitMenu.trigger.focus();
+				}
+				splitMenu = undefined;
+			}}
+			onkeydown={(event) => {
+				if (event.key !== 'Escape') return;
+				event.stopPropagation();
+				splitMenu?.trigger.focus();
+				splitMenu = undefined;
+			}}
+			onblur={() => (splitMenu = undefined)}
+		>
+			Split right
+		</button>
 	{/if}
 	<div class={['panes', { split: !!split, empty: !active }]}>
 		{#each paths as path (path)}
@@ -284,6 +331,8 @@
 		</section>
 	{/if}
 </AppShell>
+
+<svelte:window onclick={() => (splitMenu = undefined)} onresize={() => (splitMenu = undefined)} />
 
 <style>
 	.panes {
@@ -393,6 +442,21 @@
 		overflow: hidden;
 	}
 	nav button:hover {
+		background: var(--hover);
+	}
+	.split-action {
+		position: fixed;
+		z-index: 3;
+		width: 136px;
+		padding: 6px 10px;
+		text-align: left;
+		font-size: 13px;
+		background: var(--panel);
+		border: 1px solid var(--line);
+		border-radius: 5px;
+		box-shadow: 0 2px 8px #0002;
+	}
+	.split-action:hover {
 		background: var(--hover);
 	}
 	article {

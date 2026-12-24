@@ -128,6 +128,7 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await page.getByLabel('Close ' + image).click();
 		await createManuscript(page, path);
 		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
 		await file.dragTo(body);
 		const figure = body.locator('figure');
 		await expect(figure).toBeVisible();
@@ -161,7 +162,19 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await page.getByText('Preview', { exact: true }).click();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
-		await page.getByText('Split right').click();
+		await file.click();
+		const imagePreview = page
+			.locator('article:not([aria-label="Right pane"])')
+			.getByRole('img', { name: image, exact: true });
+		await expect(imagePreview).toBeVisible();
+		const splitRight = page.getByRole('button', { name: 'Split right' });
+		await expect(splitRight).toHaveCount(0);
+		await page
+			.getByRole('navigation', { name: 'Open files' })
+			.getByRole('button', { name: path, exact: true })
+			.click({ button: 'right' });
+		await splitRight.click();
+		await expect(imagePreview).toBeVisible();
 		await expect(page.getByLabel('Right pane').getByText('Read-only')).toBeVisible();
 		await page.getByText('Close split').click();
 		await page.getByLabel('Close ' + path).click();
