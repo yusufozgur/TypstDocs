@@ -29,7 +29,7 @@
 		onchange={(event) => resize(event.currentTarget)}
 	/>
 </label>
-<p>Applies to the editor and the preview. Headings scale with it.</p>
+<p>Applies to the editor, PDF and Typst source. Headings scale with it.</p>
 {#if !publishing.preview}
 	<label class="toggle">
 		<input type="checkbox" checked={figureView.aside} onchange={() => figureView.toggle()} />

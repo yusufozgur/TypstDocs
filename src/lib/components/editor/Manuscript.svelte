@@ -505,8 +505,14 @@
 	.sheet :global(.tiptap span[data-kind='inlineEquation']:hover) {
 		outline: 1px solid var(--line);
 	}
-	.sheet :global(.tiptap [data-kind][data-invalid]) {
-		outline: 1px dashed #b36b00;
+	.sheet :global(.tiptap .problem) {
+		color: #b3261e;
+		font: 12px system-ui;
+	}
+	/* The equation's card shows the problem during editing. */
+	.sheet :global(.tiptap .ProseMirror-selectednode > img + .problem),
+	.sheet :global(.tiptap :not(.ProseMirror-selectednode) > img:has(+ .problem)) {
+		display: none;
 	}
 	.sheet :global(figcaption) {
 		font-size: var(--small);

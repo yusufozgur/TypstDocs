@@ -260,9 +260,7 @@ export function serializeTypst(doc: TypDoc, html = false) {
 			: '#let font-size = ' + (doc.publication.options.fontSize ?? fontSizes.default) + 'pt',
 		html ? htmlStyle : preprint ? preprintStyle : defaultStyle,
 		'#set math.equation(numbering: "(1)")',
-		(html && preprint) || (!preprint && blocks.some(hasCrossReference))
-			? '#set heading(numbering: "1.")'
-			: '',
+		(html || !preprint) && blocks.some(hasCrossReference) ? '#set heading(numbering: "1.")' : '',
 		'',
 		body.join('\n\n'),
 		''

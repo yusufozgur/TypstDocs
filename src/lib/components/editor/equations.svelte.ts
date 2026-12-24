@@ -1,11 +1,13 @@
 import type { NodeViewConstructor } from '@tiptap/pm/view';
 import { SvelteMap } from 'svelte/reactivity';
 
-// Rendered equations by layout and source. An empty string marks invalid math.
-const cache = new SvelteMap<string, string>();
+type Rendering = { url: string; problem: string };
+
+// Rendered equations by layout and source.
+const cache = new SvelteMap<string, Rendering>();
 // Nothing displays pending requests, so they need no reactivity.
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
-const pending = new Map<string, Promise<string>>();
+const pending = new Map<string, Promise<Rendering>>();
 const limit = 500;
 // Typst's default text size in points, which the equation service uses.
 const renderedSize = 11;
@@ -19,11 +21,12 @@ function keyOf(source: string, block: boolean) {
 	return (block ? 'block:' : 'inline:') + source;
 }
 
-export function isInvalid(source: string, block: boolean) {
-	return !source.trim() || cache.get(keyOf(source, block)) === '';
+export function problemOf(source: string, block: boolean) {
+	if (!source.trim()) return 'Enter an equation';
+	return cache.get(keyOf(source, block))?.problem ?? '';
 }
 
-async function request(source: string, block: boolean) {
+async function request(source: string, block: boolean): Promise<Rendering> {
 	if (running < 2) running++;
 	else await new Promise<void>((resolve) => waiting.push(resolve));
 	try {
@@ -34,7 +37,10 @@ async function request(source: string, block: boolean) {
 		});
 		if (!response.ok && response.status !== 400 && response.status !== 422)
 			throw new Error('Equation service unavailable');
-		return response.ok ? 'data:image/svg+xml,' + encodeURIComponent(await response.text()) : '';
+		const text = await response.text();
+		return response.ok
+			? { url: 'data:image/svg+xml,' + encodeURIComponent(text), problem: '' }
+			: { url: '', problem: text || 'Invalid equation' };
 	} finally {
 		const next = waiting.pop();
 		if (next) next();
@@ -51,10 +57,10 @@ async function render(source: string, block: boolean) {
 		result = request(source, block).finally(() => pending.delete(key));
 		pending.set(key, result);
 	}
-	const url = await result;
+	const rendering = await result;
 	if (cache.size >= limit) cache.delete(cache.keys().next().value!);
-	cache.set(key, url);
-	return url;
+	cache.set(key, rendering);
+	return rendering;
 }
 
 async function createImage(url: string, source: string) {
@@ -68,7 +74,8 @@ async function createImage(url: string, source: string) {
 	return image;
 }
 
-// Keeps the last valid rendering visible until the next one is ready.
+// Keeps the last valid rendering visible until the next one is ready. Invalid math also
+// shows its problem, which CSS displays instead of the rendering once the author moves on.
 export const equationView: NodeViewConstructor = (initial) => {
 	const block = initial.type.name === 'equation';
 	const dom = document.createElement(block ? 'div' : 'span');
@@ -83,12 +90,15 @@ export const equationView: NodeViewConstructor = (initial) => {
 			dom.textContent = block ? 'Enter an equation' : 'Enter math';
 			return;
 		}
-		const url = await render(current, block);
-		const image = url && (await createImage(url, current));
+		const { url, problem } = await render(current, block);
+		const image = problem ? dom.querySelector('img') : await createImage(url, current);
 		if (destroyed) return;
-		dom.toggleAttribute('data-invalid', !image);
-		if (image) dom.replaceChildren(image);
-		else if (!dom.querySelector('img')) dom.textContent = 'Check equation syntax';
+		dom.replaceChildren(...(image ? [image] : []));
+		if (!problem) return;
+		const message = document.createElement('span');
+		message.className = 'problem';
+		message.textContent = problem.split('\n')[0];
+		dom.append(message);
 	}
 
 	async function draw() {

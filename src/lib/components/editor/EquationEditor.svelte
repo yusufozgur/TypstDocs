@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Editor } from '@tiptap/core';
 	import type { Node } from '@tiptap/pm/model';
-	import { isInvalid } from './equations.svelte.js';
+	import { problemOf } from './equations.svelte.js';
 	import { switchLayout } from './equation-layout.js';
 
 	let {
@@ -22,6 +22,7 @@
 		update: (attrs: Record<string, unknown>) => void;
 	} = $props();
 	const gap = 16;
+	const problem = $derived(problemOf(source, block));
 	let card: HTMLDivElement;
 	let place = $state({ left: 0, top: 0, width: 0 });
 	// The document and position identify the selection this answer belongs to.
@@ -70,7 +71,7 @@
 >
 	<textarea
 		aria-label="Typst math"
-		aria-invalid={isInvalid(source, block)}
+		aria-invalid={!!problem}
 		rows="3"
 		spellcheck="false"
 		readonly={!writable}
@@ -82,9 +83,7 @@
 			event.preventDefault();
 			editor.commands.focus();
 		}}></textarea>
-	{#if isInvalid(source, block)}<p role="status">
-			{source.trim() ? 'Check the syntax' : 'Enter an equation'}
-		</p>{/if}
+	{#if problem}<p class="problem" role="status">{problem}</p>{/if}
 	<div class="layout" role="group" aria-label="Equation layout">
 		<button
 			type="button"
@@ -131,10 +130,15 @@
 		resize: vertical;
 	}
 	textarea[aria-invalid='true'] {
-		border-color: #b36b00;
+		border-color: #b3261e;
 	}
 	p {
 		color: var(--muted);
+	}
+	.problem {
+		color: #b3261e;
+		white-space: pre-line;
+		overflow-wrap: anywhere;
 	}
 	.layout {
 		display: flex;

@@ -209,7 +209,9 @@ The right pane contains draggable elements, references, document settings and an
 outline for navigating to headings and referenceable elements. A formula appears rendered in the manuscript while its Typst math
 source can be edited in the margin. Selecting an equation opens its source beside
 it, or below it in narrow panes. Edits render without a debounce, and the last valid
-rendering stays visible until the next one is ready. The same card switches between
+rendering stays visible until the next one is ready. The card shows Typst's error
+message, its position and hints. Outside editing, an invalid equation shows its error
+in place of the rendering. The same card switches between
 inline and block layout. Switching to a block splits a top-level paragraph.
 Switching to inline joins the preceding paragraph, and the following one when it
 continues the sentence. A cross-referenced equation stays a block.
@@ -262,8 +264,8 @@ and identify any displayed output as the previous successful build.
 ### Outputs
 
 - The export format chooses what the preview shows: the PDF, the HTML page in a
-  sandboxed frame or the read-only Typst source. Downloads use the exact artifact
-  displayed.
+  sandboxed frame or the read-only, syntax-colored Typst source. Downloads use the exact artifact
+  displayed. Templates apply to PDF and Typst source only.
 - Editable Typst export uses readable native constructs, named variables for
   metadata and reusable template functions. Include dependencies with relative
   paths so the exported project compiles independently of TypstDocs.

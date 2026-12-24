@@ -63,6 +63,7 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 				await expect(page.getByRole('region', { name: 'Typst source' })).toContainText(
 					'#let manuscript-title = "Light & λ"'
 				);
+			await expect(page.getByLabel('Template')).toHaveCount(format === 'html' ? 0 : 1);
 			if (format === 'html')
 				await expect(
 					page.frameLocator('[title="HTML preview"]').getByRole('heading', { name: 'Introduction' })
@@ -196,8 +197,16 @@ test('inserts a rendered equation, reopens it and typesets the result', async ({
 		const card = page.getByRole('group', { name: 'Equation', exact: true });
 		const math = page.getByLabel('Typst math');
 		await math.fill('x^2 + y^2 +* ^');
-		await expect(card.getByRole('status')).toHaveText('Check the syntax');
+		await expect(card.getByRole('status')).toContainText(/ \(character \d+\)/);
 		await expect(page.getByAltText('x^2 + y^2')).toBeVisible();
+		await math.fill('x + foo');
+		await expect(card.getByRole('status')).toContainText('Unknown variable: foo (character 5)');
+		await expect(card.getByRole('status')).toContainText('Hint: ');
+		await page.getByRole('button', { name: 'Paragraph', exact: true }).click();
+		await expect(card).toHaveCount(0);
+		await expect(equation).toHaveText('Unknown variable: foo (character 5)');
+		await expect(equation.locator('img')).toBeHidden();
+		await equation.click();
 		await math.fill('x^2 + y^2');
 		await expect(card.getByRole('status')).toHaveCount(0);
 		await page.setViewportSize({ width: 1700, height: 800 });

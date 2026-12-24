@@ -13,50 +13,44 @@
 <div class="controls">
 	<button type="button" onclick={exit}><span aria-hidden="true">←</span> Back to editor</button>
 	<label>
-		Template
+		Export format
 		<select
-			disabled={!session.token}
-			value={session.template}
-			onchange={(event) => {
-				session.template = event.currentTarget.value;
-				session.changed();
-				void publishing.publish(session.contents());
-			}}
+			value={publishing.format}
+			onchange={(event) => publishing.show(event.currentTarget.value as Format, session.contents())}
 		>
-			<option value="default">Default</option>
-			<option value="preprint">Preprint</option>
+			<option value="pdf">PDF</option>
+			<option value="html">HTML</option>
+			<option value="typ">Typst source (.typ)</option>
 		</select>
 	</label>
-	<div class="export">
+	<!-- HTML exports leave the layout to the browser. -->
+	{#if publishing.format !== 'html'}
 		<label>
-			Export format
+			Template
 			<select
-				value={publishing.format}
-				onchange={(event) =>
-					publishing.show(event.currentTarget.value as Format, session.contents())}
+				disabled={!session.token}
+				value={session.template}
+				onchange={(event) => {
+					session.template = event.currentTarget.value;
+					session.changed();
+					void publishing.publish(session.contents());
+				}}
 			>
-				<option value="pdf">PDF</option>
-				<option value="html">HTML</option>
-				<option value="typ">Typst source (.typ)</option>
+				<option value="default">Default</option>
+				<option value="preprint">Preprint</option>
 			</select>
 		</label>
-		<button type="button" disabled={unavailable} onclick={() => publishing.download()}>
-			Download
-		</button>
-	</div>
+	{/if}
+	<button type="button" disabled={unavailable} onclick={() => publishing.download()}>
+		Download
+	</button>
 </div>
 
 <style>
-	.controls,
-	.export {
+	.controls {
 		display: grid;
 		gap: 20px;
 		font-size: 13px;
-	}
-	.export {
-		gap: 8px;
-		padding-top: 20px;
-		border-top: 1px solid var(--line);
 	}
 	label {
 		display: grid;

@@ -1,4 +1,5 @@
 import { stageAssets } from '#lib/server/assets.js';
+import { explainMath } from '#lib/typst/diagnostics.js';
 import { math } from '#lib/typst/serialize.js';
 import type { TypDoc } from '#lib/document/schema.js';
 import { execFile } from 'node:child_process';
@@ -44,6 +45,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	let source: string;
 	let doc: TypDoc | undefined;
 	let systemFonts = true;
+	let explain: (report: string) => string | undefined = () => undefined;
 	try {
 		if (format === 'svg') {
 			const body = (await request.json()) as { source: string; block?: boolean };
@@ -53,13 +55,15 @@ export const POST: RequestHandler = async ({ request, url }) => {
 			source =
 				'#set page(width: auto, height: auto, margin: ' + margin + ')\n' + math(body.source, block);
 			// Typst embeds its math font. Scanning system fonts takes most of the compile time.
+			explain = (report) => explainMath(report, body.source, block);
 			systemFonts = /\P{ASCII}/u.test(body.source);
 		} else {
 			doc = validateDocument(await request.json());
 			source = serializeTypst(doc, format === 'html');
 		}
-	} catch {
-		return new Response('Invalid manuscript.', { status: 400 });
+	} catch (error) {
+		const message = format === 'svg' && error instanceof Error ? error.message : '';
+		return new Response(message || 'Invalid manuscript.', { status: 400 });
 	}
 	const headers = {
 		'Cache-Control': 'no-store',
@@ -104,7 +108,8 @@ export const POST: RequestHandler = async ({ request, url }) => {
 			}
 		});
 	} catch (error) {
-		return new Response(describeFailure(error), { status: 422 });
+		const report = (error as { stderr?: string }).stderr ?? '';
+		return new Response(explain(report) ?? describeFailure(error), { status: 422 });
 	} finally {
 		releaseCompiler();
 		if (cwd) await rm(cwd, { recursive: true, force: true });
