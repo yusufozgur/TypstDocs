@@ -1,7 +1,7 @@
 import { inflateRawSync } from 'node:zlib';
 import { expect, test } from 'vitest';
-import { projectPaths } from '../../src/lib/server/assets.js';
-import { zip } from '../../src/lib/server/zip.js';
+import { projectPaths } from '../../src/lib/typst/project.js';
+import { zip } from '../../src/lib/typst/zip.js';
 
 test('keeps relative paths and moves files from parent folders into the project', () => {
 	const place = projectPaths();
@@ -13,13 +13,13 @@ test('keeps relative paths and moves files from parent folders into the project'
 	expect(place('../figures/a.png')).toBe('figures/a-2.png');
 });
 
-test('packs files that the central directory points to', () => {
+test('packs files that the central directory points to', async () => {
 	const files = new Map([
 		['main.typ', Buffer.from('= λ\n'.repeat(50))],
 		['figures/größe.svg', Buffer.from('<svg/>')],
 		['empty.bib', Buffer.alloc(0)]
 	]);
-	const archive = zip(files);
+	const archive = Buffer.from(await (await zip(files)).arrayBuffer());
 	const end = archive.length - 22;
 	expect(archive.readUInt32LE(end)).toBe(0x06054b50);
 	expect(archive.readUInt16LE(end + 10)).toBe(3);

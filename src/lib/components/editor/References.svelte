@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { request } from '#lib/request.js';
 	import UsedIn from './UsedIn.svelte';
 	import type { Use } from './extensions.js';
 
@@ -33,7 +34,7 @@
 		if (!files) return;
 		const load = async () => {
 			try {
-				const response = await fetch(
+				const response = await request(
 					'/api/references?' +
 						'path=' +
 						encodeURIComponent(manuscript) +

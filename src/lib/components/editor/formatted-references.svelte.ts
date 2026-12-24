@@ -1,3 +1,4 @@
+import { request as send } from '#lib/request.js';
 export type Run = { text: string; italic: boolean };
 type List = Run[][];
 
@@ -45,7 +46,7 @@ export class FormattedReferences {
 
 	private async request(blocks: string[][], cited: string[], signal: AbortSignal) {
 		try {
-			const response = await fetch('/api/references', {
+			const response = await send('/api/references', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({

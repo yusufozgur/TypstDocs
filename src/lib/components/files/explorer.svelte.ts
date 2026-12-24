@@ -1,3 +1,4 @@
+import { request } from '#lib/request.js';
 import { SvelteMap } from 'svelte/reactivity';
 import type { WorkspaceEntry } from '#lib/server/workspace.js';
 
@@ -12,7 +13,7 @@ export class Explorer {
 		const pending: Folder = { state: 'loading' };
 		this.folders.set(path, pending);
 		try {
-			const response = await fetch('/api/files?path=' + encodeURIComponent(path));
+			const response = await request('/api/files?path=' + encodeURIComponent(path));
 			if (!response.ok) throw new Error('Folder unavailable');
 			const entries = (await response.json()) as WorkspaceEntry[];
 			if (this.folders.get(path) === pending) this.folders.set(path, { state: 'ready', entries });

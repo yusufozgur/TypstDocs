@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Builds the browser version into dist/web. TYPST_WEB can name an existing build of Typst.
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+typst=${TYPST_WEB:-$(nix build .#typst-web --no-link --print-out-paths)}
+
+VITE_BROWSER_ONLY=true pnpm exec vite build
+mkdir dist/web/typst
+cp -R --no-preserve=mode "$typst"/. dist/web/typst/
+cp src/lib/assets/fonts/OFL.txt dist/web/typst/licenses/Source-Serif-4.txt
+(cd dist/web/typst && node -p 'JSON.stringify(fs.readdirSync(".").filter((name) => /[.][ot]tf$/.test(name)))' > fonts.json)
+echo dist/web

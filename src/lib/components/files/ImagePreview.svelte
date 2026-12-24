@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { showImage } from '#lib/request.js';
+
 	let { path }: { path: string } = $props();
 	let failed = $state(false);
 	let actual = $state(false);
@@ -13,7 +15,7 @@
 		<img
 			class={actual ? 'actual' : ''}
 			alt={path}
-			src={'/api/image?path=' + encodeURIComponent(path)}
+			{@attach showImage(path)}
 			onerror={() => (failed = true)}
 		/>
 	</div>

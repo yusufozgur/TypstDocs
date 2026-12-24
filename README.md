@@ -66,6 +66,21 @@ If you want a hot-reloaded server during development:
 TYPSTDOCS_WORKSPACE=TARGET_PATH nix develop -c pnpm dev
 ```
 
+### Browser version
+
+TypstDocs can also run as a website without a server. Typst then runs in the
+browser, and files are stored only in that browser, so download a copy of your
+work.
+
+```sh
+nix develop -c pnpm build:web
+```
+
+This writes the site to `dist/web`. The first build compiles Typst, which takes
+several minutes. The workflow in `.github/workflows/pages.yml` publishes the
+site to GitHub Pages on every push to `main`, after you set Settings > Pages >
+Source to "GitHub Actions".
+
 ## Features
 
 **Writing**

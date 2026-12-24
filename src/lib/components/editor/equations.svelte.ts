@@ -1,3 +1,4 @@
+import { request as send } from '#lib/request.js';
 import type { NodeViewConstructor } from '@tiptap/pm/view';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -30,7 +31,7 @@ async function request(source: string, block: boolean): Promise<Rendering> {
 	if (running < 2) running++;
 	else await new Promise<void>((resolve) => waiting.push(resolve));
 	try {
-		const response = await fetch('/api/publish?format=svg', {
+		const response = await send('/api/publish?format=svg', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ source, block })

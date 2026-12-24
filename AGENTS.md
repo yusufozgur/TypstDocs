@@ -15,6 +15,7 @@ Node, pnpm and Typst come from the Nix shell. Run everything as `nix develop -c 
 | `pnpm test:unit --run`, `pnpm test:e2e` | Run Vitest, or Playwright against a build |
 | `pnpm schema:generate`                  | Regenerate types after a schema change    |
 | `pnpm build:standalone`                 | Build the single-file Linux executable    |
+| `pnpm build:web`, `pnpm test:web`       | Build the browser version, then test it   |
 
 ## Where things are
 
@@ -23,7 +24,10 @@ Node, pnpm and Typst come from the Nix shell. Run everything as `nix develop -c 
 - `src/lib/typst/`: conversion to Typst, and the export templates as `.typ` files.
 - `src/lib/components/editor/`: the editor.
 - `src/lib/server/`: workspace files, locks, saving and Typst compilation.
-- `tests/unit`, `tests/integration`, `tests/e2e`.
+- `src/lib/browser/`: the worker that replaces the server in the browser version. It answers the
+  same requests, so a change to `src/routes/api` usually needs one here too.
+- `typst-web/`: Typst as WebAssembly for the browser version, built by `flake.nix`.
+- `tests/unit`, `tests/integration`, `tests/e2e`, and `tests/web` for the browser version.
 
 ## Rules
 

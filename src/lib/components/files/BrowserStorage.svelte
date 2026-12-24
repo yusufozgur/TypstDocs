@@ -1,0 +1,97 @@
+<script lang="ts">
+	import { download } from '#lib/components/editor/download.js';
+	import { request } from '#lib/request.js';
+
+	let { onupload }: { onupload: () => void } = $props();
+	let files = $state<HTMLInputElement>();
+	let folder = $state<HTMLInputElement>();
+	let busy = $state(false);
+	let problems = $state.raw<string[]>([]);
+
+	async function upload(input: HTMLInputElement) {
+		busy = true;
+		problems = [];
+		for (const file of [...(input.files ?? [])]) {
+			const path = file.webkitRelativePath || file.name;
+			const response = await request('/api/upload?path=' + encodeURIComponent(path), {
+				method: 'POST',
+				body: file
+			}).catch((error: unknown) => new Response(String(error), { status: 500 }));
+			if (!response.ok) problems = [...problems, path + ': ' + (await response.text())];
+		}
+		// Lets the author choose the same files again.
+		input.value = '';
+		busy = false;
+		onupload();
+	}
+
+	async function backUp() {
+		busy = true;
+		problems = [];
+		const response = await request('/api/backup');
+		if (response.ok) download('typstdocs-files.zip', await response.blob());
+		else problems = [await response.text()];
+		busy = false;
+	}
+</script>
+
+<section aria-label="Browser storage">
+	<p>
+		<strong>Your files are stored only in this browser.</strong> Clearing its site data deletes them,
+		so download a copy of your work.
+	</p>
+	<button type="button" disabled={busy} onclick={() => void backUp()}>Download everything</button>
+	<button type="button" disabled={busy} onclick={() => files?.click()}>Upload files</button>
+	<button type="button" disabled={busy} onclick={() => folder?.click()}>Upload a folder</button>
+	<input
+		type="file"
+		multiple
+		hidden
+		aria-label="Files to upload"
+		bind:this={files}
+		onchange={(event) => void upload(event.currentTarget)}
+	/>
+	<input
+		type="file"
+		webkitdirectory
+		hidden
+		aria-label="Folder to upload"
+		bind:this={folder}
+		onchange={(event) => void upload(event.currentTarget)}
+	/>
+	{#each problems as problem (problem)}<p role="alert">{problem}</p>{/each}
+</section>
+
+<style>
+	section {
+		display: grid;
+		gap: 6px;
+		margin-top: 28px;
+		padding-top: 14px;
+		border-top: 1px solid var(--line);
+		font-size: 12px;
+	}
+	p {
+		margin-bottom: 4px;
+		line-height: 1.5;
+		color: var(--muted);
+		overflow-wrap: anywhere;
+	}
+	strong {
+		font-weight: 600;
+		color: var(--accent);
+	}
+	button {
+		padding: 6px 9px;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+		background: var(--panel);
+		color: var(--accent);
+	}
+	button:hover:not(:disabled) {
+		background: var(--selected);
+	}
+	button:disabled {
+		opacity: 0.55;
+	}
+</style>

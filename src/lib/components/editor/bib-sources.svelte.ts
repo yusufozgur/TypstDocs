@@ -1,3 +1,4 @@
+import { request as send } from '#lib/request.js';
 import { SvelteMap } from 'svelte/reactivity';
 
 class Source {
@@ -33,7 +34,7 @@ export class BibSources {
 	}
 
 	private async request<T>(action: string, bib: string, fields = {}) {
-		const response = await fetch('/api/bibliography', {
+		const response = await send('/api/bibliography', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ action, path: this.path, bib, ...fields })

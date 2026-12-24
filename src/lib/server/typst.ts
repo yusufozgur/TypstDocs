@@ -1,8 +1,10 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
+import type { Compile } from '../typst/publish.js';
+import { openWorkspace } from './workspace.js';
 
 let running = 0;
 const waiting: (() => void)[] = [];
@@ -18,26 +20,23 @@ function releaseCompiler() {
 	else running--;
 }
 
-export function describeFailure(error: unknown) {
-	const { code, killed, stderr } = error as { code?: unknown; killed?: boolean; stderr?: string };
-	if (code === 'ENOENT') return 'Typst is not installed or a file is missing.';
-	if (killed) return 'Typesetting took too long.';
-	const reasons = stderr?.match(/^error: .*/gmu);
-	return reasons ? 'Typesetting failed. ' + reasons.join('\n') : 'Typesetting failed.';
-}
-
-// Compiles in a temporary folder. The callback stages files there and returns the source.
-export async function compileTypst(
-	format: 'pdf' | 'html' | 'svg',
-	prepare: (folder: string) => string | Promise<string>,
-	{ signal, systemFonts = true }: { signal: AbortSignal; systemFonts?: boolean }
-) {
+// Compiles in a temporary folder with the Typst program.
+export const compileTypst: Compile = async (
+	format,
+	source,
+	files,
+	{ signal, systemFonts = true }
+) => {
 	await acquireCompiler();
 	let cwd: string | undefined;
 	try {
 		signal.throwIfAborted();
 		cwd = await mkdtemp(join(tmpdir(), 'typstdocs-build-'));
-		await writeFile(join(cwd, 'main.typ'), await prepare(cwd));
+		for (const [path, bytes] of files) {
+			await mkdir(join(cwd, dirname(path)), { recursive: true });
+			await writeFile(join(cwd, path), bytes);
+		}
+		await writeFile(join(cwd, 'main.typ'), source);
 		const name = 'main.' + format;
 		await promisify(execFile)(
 			'typst',
@@ -52,9 +51,13 @@ export async function compileTypst(
 			],
 			{ cwd, timeout: 15000, maxBuffer: 65536, signal }
 		);
-		return await readFile(join(cwd, name));
+		return new Uint8Array(await readFile(join(cwd, name)));
 	} finally {
 		releaseCompiler();
 		if (cwd) await rm(cwd, { recursive: true, force: true });
 	}
+};
+
+export async function readAsset(path: string) {
+	return new Uint8Array(await (await openWorkspace()).read(path));
 }

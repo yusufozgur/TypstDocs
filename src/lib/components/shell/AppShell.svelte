@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { browserOnly } from '#lib/request.js';
 	import { onMount, type Snippet } from 'svelte';
 	import logo from '#lib/assets/favicon.svg';
 	import Sidebar from './Sidebar.svelte';
@@ -166,7 +167,7 @@
 		{/if}
 	</div>
 	<footer>
-		<span><i></i>Local workspace</span>
+		<span><i></i>{browserOnly ? 'Stored in this browser' : 'Local workspace'}</span>
 		{@render metrics?.()}
 		<span class="hints">
 			Left sidebar <kbd>Alt 1</kbd> Right sidebar <kbd>Alt 2</kbd>

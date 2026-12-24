@@ -1,0 +1,135 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test, type Page } from '@playwright/test';
+
+async function openExample(page: Page) {
+	const problems: string[] = [];
+	page.on('pageerror', (error) => problems.push(error.message));
+	await page.goto('./');
+	const body = page.getByLabel('Manuscript body');
+	await expect(body).toBeEditable();
+	return { body, problems };
+}
+
+test('shows the example with its images, equations and references', async ({ page }) => {
+	const outside: string[] = [];
+	page.on('request', (request) => {
+		if (!/^(http:\/\/127\.0\.0\.1:4174\/TypstDocs\/|data:|blob:)/.test(request.url()))
+			outside.push(request.url());
+	});
+	const { body, problems } = await openExample(page);
+	await expect(page).toHaveURL(/\/TypstDocs\/\?open=example\.typdoc$/);
+	const image = body.locator('figure img').first();
+	await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).not.toBe(0);
+	await expect(body.locator('[data-kind="equation"] img').first()).toBeVisible();
+	await expect(body.locator('[data-kind="bibliography"]').getByRole('listitem')).toContainText(
+		'Typst'
+	);
+	expect(outside).toEqual([]);
+	expect(problems).toEqual([]);
+});
+
+test('exports every format', async ({ page }) => {
+	await openExample(page);
+	await page.getByRole('button', { name: 'Switch to preview' }).click();
+	await expect(page.getByTitle('PDF preview')).toBeVisible();
+	const format = page.getByLabel('Export format');
+	for (const [value, start] of [
+		['pdf', '%PDF-'],
+		['html', '<!DOCTYPE html>'],
+		['typ', '#'],
+		['zip', 'PK']
+	]) {
+		await format.selectOption(value);
+		const button = page.getByRole('button', { name: 'Download', exact: true });
+		await expect(button).toBeEnabled();
+		const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+		expect(download.suggestedFilename()).toBe('example.' + value);
+		expect((await readFile(await download.path(), 'latin1')).startsWith(start)).toBe(true);
+	}
+});
+
+test('explains equation errors', async ({ page }) => {
+	const { body } = await openExample(page);
+	await body.locator('[data-kind="equation"]').first().click();
+	await page.getByLabel('Typst math').fill('x + foo');
+	await expect(
+		page.getByRole('group', { name: 'Equation', exact: true }).getByRole('status')
+	).toContainText('Unknown variable: foo (character 5)');
+});
+
+test('keeps edits after a reload and lets one tab edit at a time', async ({ page, context }) => {
+	const { body } = await openExample(page);
+	await body.locator('p').last().click();
+	await page.keyboard.press('End');
+	await page.keyboard.type(' Kept text');
+	await expect(page.getByRole('status')).toHaveText('Saved');
+	await page.reload();
+	await expect(body).toContainText('Kept text');
+	await expect(body).toBeEditable();
+
+	const second = await context.newPage();
+	await second.goto('./');
+	const other = second.getByLabel('Manuscript body');
+	await expect(other).toContainText('Kept text');
+	await expect(other).toHaveAttribute('contenteditable', 'false');
+	await second.getByRole('button', { name: 'Take control' }).click();
+	await expect(other).toBeEditable();
+	await body.locator('p').last().click();
+	await page.keyboard.type('!');
+	await expect(body).toHaveAttribute('contenteditable', 'false', { timeout: 15000 });
+	await expect(page.getByText('Download unsaved copy')).toBeVisible();
+});
+
+test('uploads, renames, deletes and backs up files', async ({ page }) => {
+	await openExample(page);
+	const files = page.getByRole('complementary', { name: 'Left sidebar' });
+	const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>';
+	const upload = { name: 'dot.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) };
+	await page.getByLabel('Files to upload').setInputFiles(upload);
+	const dot = files.getByRole('button', { name: 'dot.svg', exact: true });
+	await dot.click();
+	await expect(page.getByAltText('dot.svg')).toBeVisible();
+	await page.getByLabel('Files to upload').setInputFiles(upload);
+	await expect(files.getByRole('alert')).toHaveText('dot.svg: That name already exists.');
+
+	await dot.click({ button: 'right' });
+	await files.getByRole('button', { name: 'Rename', exact: true }).click();
+	await files.getByLabel('New name').fill('point.svg');
+	await files.getByLabel('New name').press('Enter');
+	const point = files.getByRole('button', { name: 'point.svg', exact: true });
+	await expect(point).toBeVisible();
+	page.on('dialog', (dialog) => void dialog.accept());
+	await point.click({ button: 'right' });
+	await files.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(point).toHaveCount(0);
+
+	const [backup] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'Download everything' }).click()
+	]);
+	const archive = await readFile(await backup.path(), 'latin1');
+	for (const name of ['example.typdoc', 'frog.svg', 'sample.bib', 'point.svg'])
+		expect(archive).toContain(name);
+});
+
+test('creates a manuscript and opens it again', async ({ page }) => {
+	const { body } = await openExample(page);
+	const root = page.locator('button[data-path="."]');
+	await root.hover();
+	await root
+		.locator('..')
+		.getByRole('button', { name: /^New manuscript in / })
+		.click();
+	await page.getByLabel('Manuscript filename').fill('paper');
+	await page.getByLabel('Manuscript filename').press('Enter');
+	await expect(page.getByLabel('Close paper.typdoc')).toBeVisible();
+	const visible = page.locator('article:not([hidden])').getByLabel('Manuscript body');
+	await visible.click();
+	await page.keyboard.type('First words');
+	await expect(page.locator('article:not([hidden])').getByRole('status')).toHaveText('Saved');
+	await page.getByLabel('Close paper.typdoc').click();
+	await expect(page.getByLabel('Close paper.typdoc')).toHaveCount(0);
+	await expect(body).toHaveCount(1);
+	await page.locator('aside').getByRole('button', { name: 'paper.typdoc' }).click();
+	await expect(visible).toHaveText('First words');
+});

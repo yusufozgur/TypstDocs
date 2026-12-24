@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { showImage } from '#lib/request.js';
 	import type { Panel } from '#lib/document/typdoc.generated.js';
 	import FileExplorer from '#lib/components/files/FileExplorer.svelte';
 	import { Explorer } from '#lib/components/files/explorer.svelte.js';
@@ -99,10 +100,10 @@
 				<div class={['image', { active: drag?.index === i }]}>
 					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 					<img
-						src={resolve(panel.src)}
+						{@attach showImage(resolve(panel.src))}
 						alt={panel.src}
 						title="Click to enlarge"
-						onclick={() => viewImage(resolve(panel.src), panel.src)}
+						onclick={(event) => viewImage(event.currentTarget.src, panel.src)}
 					/>
 					{#if writable}
 						<div class="controls">

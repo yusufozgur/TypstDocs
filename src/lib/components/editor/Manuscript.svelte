@@ -156,7 +156,7 @@
 				parts.pop();
 			} else if (p !== '.') parts.push(p);
 		}
-		return '/api/image?path=' + encodeURIComponent(parts.join('/'));
+		return parts.join('/');
 	}
 	function selectBlock(e: Editor) {
 		const selected = e.state.selection;

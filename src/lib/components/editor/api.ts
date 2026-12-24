@@ -1,3 +1,4 @@
+import { request } from '#lib/request.js';
 import type { TypDoc } from '#lib/document/schema.js';
 export interface Snapshot {
 	document: TypDoc;
@@ -9,7 +10,7 @@ export async function requestDocument<T = Snapshot>(
 	path: string,
 	fields: Record<string, unknown> = {}
 ): Promise<T> {
-	const response = await fetch('/api/document', {
+	const response = await request('/api/document', {
 		method: 'POST',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ action, path, ...fields }),

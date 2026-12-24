@@ -27,6 +27,9 @@
 	import Manuscript from '#lib/components/editor/Manuscript.svelte';
 	import ImagePreview from '#lib/components/files/ImagePreview.svelte';
 	import SourceEditor from '#lib/components/files/SourceEditor.svelte';
+	import BrowserStorage from '#lib/components/files/BrowserStorage.svelte';
+	import { browserOnly, request } from '#lib/request.js';
+	import type { WorkspaceEntry } from '#lib/server/workspace.js';
 	import { requestFile } from '#lib/components/files/api.js';
 	import { requestDocument } from '#lib/components/editor/api.js';
 	let paths = $state<string[]>([]);
@@ -173,13 +176,22 @@
 			if (moved) sourceImages = sourceImages.filter((file) => !contains(file));
 		}
 	}
+	async function openFirst(path: string) {
+		// The author may have deleted the example of the browser version.
+		if (browserOnly) {
+			const response = await request('/api/files?path=.');
+			const entries = response.ok ? ((await response.json()) as WorkspaceEntry[]) : [];
+			if (!entries.some((entry) => entry.path === path) || paths.length) return;
+		}
+		openFile(path);
+	}
 	onMount(() => {
 		const query = new URLSearchParams(location.search);
 		const files = query.getAll('open');
 		for (const file of files) openFile(file);
 		const current = query.get('active');
 		if (current && files.includes(current)) openFile(current);
-		if (!files.length && data.document) openFile(data.document);
+		if (!files.length && data.document) void openFirst(data.document);
 	});
 	// Keep open files in the address so a reload restores them.
 	$effect(() => {
@@ -224,6 +236,14 @@
 			oncreate={create}
 			onmutate={mutate}
 		/>
+		{#if browserOnly}
+			<BrowserStorage
+				onupload={() => {
+					explorer.refresh();
+					bibVersion += 1;
+				}}
+			/>
+		{/if}
 	{/snippet}
 	{#snippet right(tab)}
 		{#if tab === 3}

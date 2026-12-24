@@ -14,6 +14,7 @@
 		"schema:generate": "json2ts -i schemas/typdoc-v6.schema.json -o src/lib/document/typdoc.generated.d.ts --ignoreMinAndMaxItems && prettier --write src/lib/document/typdoc.generated.d.ts",
 		"dev": "vite dev",
 		"build": "vite build && tsc -p src/cli/tsconfig.json",
+		"build:web": "bash scripts/build-web.sh",
 		"build:standalone": "bash scripts/build-standalone.sh",
 		"start": "node build/cli/index.js",
 		"preview": "vite preview",
@@ -24,7 +25,8 @@
 		"format": "prettier --write .",
 		"test:unit": "vitest",
 		"test": "pnpm run test:unit --run && pnpm run test:e2e",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"test:web": "playwright test --config playwright.web.config.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

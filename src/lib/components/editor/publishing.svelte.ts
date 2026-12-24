@@ -1,3 +1,4 @@
+import { request as send } from '#lib/request.js';
 import type { TypDoc } from '#lib/document/schema.js';
 import { download } from './download.js';
 
@@ -50,7 +51,7 @@ export class Publishing {
 		this.busy = true;
 		this.error = '';
 		try {
-			const response = await fetch(
+			const response = await send(
 				'/api/publish?format=' + format + '&path=' + encodeURIComponent(this.path),
 				{
 					method: 'POST',
