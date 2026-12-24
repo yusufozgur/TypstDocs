@@ -41,6 +41,11 @@
 </script>
 
 <div class="tools">
+	{#if publishing.preview}
+		<button class="back" type="button" onclick={togglePreview}>
+			<span aria-hidden="true">←</span> Back to editor
+		</button>
+	{/if}
 	{#if editor && !publishing.preview}
 		<fieldset disabled={!session.token}>
 			<select
@@ -178,11 +183,8 @@
 		</button>
 		<button type="button" onclick={toggleFind}>Find</button>
 	{/if}
-	<span role="status">{session.status}</span>
+	<span class="status" role="status">{session.status}</span>
 	{#if editor}
-		<button type="button" onclick={togglePreview}>
-			{publishing.preview ? 'Write' : 'Preview'}
-		</button>
 		{#if publishing.preview}
 			<select
 				aria-label="Template"
@@ -217,6 +219,8 @@
 			>
 				HTML
 			</button>
+		{:else}
+			<button type="button" onclick={togglePreview}>Preview</button>
 		{/if}
 	{/if}
 	{#if session.token}<button type="button" onclick={() => void session.save()}>Save</button>
@@ -248,6 +252,10 @@
 		padding: 5px 9px;
 		border-radius: 4px;
 	}
+	.back {
+		border: 1px solid var(--line);
+		font-weight: 600;
+	}
 	button:hover,
 	button[aria-pressed='true'] {
 		background: var(--selected);
@@ -259,7 +267,7 @@
 	button[aria-label='italic'] {
 		font-style: italic;
 	}
-	span {
+	.status {
 		color: var(--muted);
 		font-size: 12px;
 		margin-left: auto;

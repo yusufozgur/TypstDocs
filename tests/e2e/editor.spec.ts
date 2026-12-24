@@ -46,6 +46,8 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await expect(body.getByRole('heading', { name: 'Introduction' })).toBeVisible();
 		await expect(titles).toHaveText(['Light & λ', 'Second title']);
 		await page.getByRole('button', { name: 'Preview', exact: true }).click();
+		const back = page.getByRole('button', { name: 'Back to editor', exact: true });
+		await expect(back).toBeInViewport();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
 		await page.getByLabel('Template').selectOption('preprint');
 		for (const label of ['Download PDF', 'Typst', 'HTML']) {
@@ -60,7 +62,8 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 				expect(bytes.toString()).toContain('Second title');
 			}
 		}
-		await page.getByRole('button', { name: 'Write', exact: true }).click();
+		await back.click();
+		await expect(page.getByTitle('PDF preview')).toHaveCount(0);
 		await expect(titles).toHaveText(['Light & λ', 'Second title']);
 		await page.getByLabel('Close ' + path).click();
 		await expect(body).toHaveCount(0);
