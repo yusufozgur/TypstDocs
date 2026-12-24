@@ -1,7 +1,8 @@
 # TypstDocs
 
 A browser-based academic writing workspace powered by SvelteKit and Typst.
-This initial scaffold serves a placeholder page.
+Open a workspace directory to create and edit JSON `.typdoc` manuscripts.
+Keep images and BibTeX files alongside the manuscript using relative paths.
 
 ## Development
 
@@ -52,7 +53,14 @@ Prefer existing dependencies or built-ins when they meet the need.
 
 ## Architecture decisions
 
-These records describe the planned application. The current scaffold implements only the development environment and placeholder page.
+The decisions below include planned behavior. The editor supports split views,
+autosave, draft recovery, academic elements and on-demand Typst preview.
+The current Typst download contains source only. Keep its dependencies in place.
+
+The authoritative format is `schemas/typdoc-v2.schema.json`. Run
+`pnpm schema:generate` after schema changes. Keep previous schema versions
+for validating inputs before migration. Opening a v1 document migrates it in
+memory. Its first save preserves a backup of the original bytes.
 
 ## 1. Workspace and application boundaries
 
@@ -119,9 +127,8 @@ an unreadable file with a blank document. Back up originals before migration.
 
 ### Open questions
 
-Run `pnpm schema:generate` after editing `schemas/typdoc-v2.schema.json` to refresh
-the TypeScript types. Define how copied nodes receive fresh identifiers and how references
-within copied sections behave.
+Define how copied nodes receive fresh identifiers and how references within
+copied sections behave.
 
 ## 3. Editing rights, autosave and recovery
 

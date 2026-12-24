@@ -1,4 +1,5 @@
 <script lang="ts">
+	import References from '#lib/components/editor/References.svelte';
 	import { blocks } from '#lib/document/academic.js';
 	import FileExplorer from '#lib/components/files/FileExplorer.svelte';
 	import { Explorer } from '#lib/components/files/explorer.svelte.js';
@@ -14,8 +15,17 @@
 	import { requestDocument } from '#lib/components/editor/api.js';
 	let paths = $state<string[]>([]);
 	let active = $state('');
+	let split = $state('');
+	let secondary = $state(false);
+	let bibs = $state('');
+	let second = $state.raw<EditorHandle>();
+	async function unsplit() {
+		if (second && !(await second.close())) return;
+		split = '';
+		secondary = false;
+	}
 	type EditorHandle = {
-		insert: (name: string) => void;
+		insert: (name: string, value?: string) => void;
 		close: () => Promise<boolean>;
 		jump: (position: number) => void;
 	};
@@ -30,6 +40,7 @@
 		if (!/\.(typdoc|png|jpe?g|webp|gif|svg)$/i.test(path)) return;
 		if (!paths.includes(path)) paths.push(path);
 		active = path;
+		secondary = false;
 		explorer.selected = path;
 	}
 	async function close(path: string) {
@@ -78,7 +89,7 @@
 						class="text-left hover:text-blue-700"
 						draggable="true"
 						ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-kind', kind)}
-						onclick={() => editors[active]?.insert(kind)}
+						onclick={() => (secondary ? second : editors[active])?.insert(kind)}
 					>
 						{#if kind === 'h1'}<strong>{label}</strong>{:else if kind === 'h2'}<b>
 								{label}
@@ -89,14 +100,19 @@
 		{/if}
 	{/snippet}
 	{#snippet right(tab)}
-		{#if tab === 0 && active.endsWith('.typdoc') && sections.length}
+		{#if tab === 1 && (secondary ? split : active).endsWith('.typdoc')}<References
+				path={secondary ? split : active}
+				{bibs}
+				insert={(key: string) => (secondary ? second : editors[active])?.insert('citation', key)}
+			/>
+		{:else if tab === 0 && (secondary ? split : active).endsWith('.typdoc') && sections.length}
 			{#each sections as section (section.id)}<button
 					type="button"
 					class="block py-2 text-left hover:underline"
 					style:padding-left={(section.level - 1) * 10 + 'px'}
 					draggable="true"
 					ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-ref', section.id)}
-					onclick={() => editors[active]?.jump(section.position)}
+					onclick={() => (secondary ? second : editors[active])?.jump(section.position)}
 				>
 					{section.title}
 				</button>{/each}
@@ -138,20 +154,47 @@
 		<button type="button" aria-label="New manuscript" title="New manuscript" onclick={newDocument}>
 			＋
 		</button>
+		{#if split}<button type="button" onclick={() => void unsplit()}>
+				Close split
+			</button>{:else if active}<button type="button" onclick={() => (split = active)}>
+				Split right
+			</button>{/if}
 	</nav>
-	{#each paths as path (path)}
-		<article hidden={active !== path}>
-			{#if path.endsWith('.typdoc')}<Manuscript
-					workspaceId={data.workspaceId}
-					active={active === path}
-					onoutline={(items: Section[]) => (sections = items)}
-					{path}
-					bind:this={editors[path]}
-				/>
-			{:else}<ImagePreview {path} />{/if}
-		</article>
-	{/each}
-	{#if !active}
+	<div class={['panes', { split: !!split, empty: !active }]}>
+		{#each paths as path (path)}
+			<article
+				hidden={active !== path}
+				onfocusin={() => (secondary = false)}
+				onpointerdown={() => (secondary = false)}
+			>
+				{#if path.endsWith('.typdoc')}<Manuscript
+						workspaceId={data.workspaceId}
+						active={active === path && !secondary}
+						onrefs={(value: string) => (bibs = value)}
+						onoutline={(items: Section[]) => (sections = items)}
+						{path}
+						bind:this={editors[path]}
+					/>
+				{:else}<ImagePreview {path} />{/if}
+			</article>
+		{/each}
+		{#if split}<article
+				aria-label="Right pane"
+				onfocusin={() => (secondary = true)}
+				onpointerdown={() => (secondary = true)}
+			>
+				<div class="truncate py-1 text-xs">{split}</div>
+				{#if split.endsWith('.typdoc')}<Manuscript
+						workspaceId={data.workspaceId}
+						path={split}
+						active={secondary}
+						onoutline={(items: Section[]) => (sections = items)}
+						onrefs={(value: string) => (bibs = value)}
+						bind:this={second}
+					/>{:else}<ImagePreview path={split} />{/if}
+			</article>{/if}
+	</div>
+	{#if !active && !split}
 		<section>
 			<svg width="184" height="126" viewBox="0 0 184 126" fill="none" aria-hidden="true">
 				<ellipse cx="92" cy="109" rx="79" ry="6" fill="#e2efff" />
@@ -182,6 +225,26 @@
 </AppShell>
 
 <style>
+	.panes {
+		display: flex;
+		flex: 1;
+		width: 100%;
+		min-height: 0;
+	}
+	.panes.empty:not(.split) {
+		display: none;
+	}
+	.panes article {
+		min-width: 0;
+	}
+	.split article:last-child {
+		border-left: 1px solid var(--line);
+	}
+	@media (max-width: 980px) {
+		.panes {
+			flex-direction: column;
+		}
+	}
 	section {
 		width: min(100%, 740px);
 		flex: 1;

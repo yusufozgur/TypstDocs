@@ -12,11 +12,13 @@
 		workspaceId,
 		path,
 		active,
-		onoutline
+		onoutline,
+		onrefs
 	}: {
 		workspaceId: string;
 		path: string;
 		active: boolean;
+		onrefs: (bibs: string) => void;
 		onoutline: (sections: Section[]) => void;
 	} = $props();
 	let host: HTMLDivElement;
@@ -212,6 +214,15 @@
 		if (!editor || !token || preview) return;
 		const e = editor;
 		if (singletons.includes(name) && e.getJSON().content?.some((n) => n.type === name)) return;
+		const selected = e.state.selection;
+		if (selected instanceof NodeSelection) {
+			const after = selected.to;
+			if (selected.node.isBlock) {
+				const tr = e.state.tr.insert(after, e.schema.nodes.paragraph.create());
+				e.view.dispatch(tr);
+				e.commands.setTextSelection(after + 1);
+			} else e.commands.setTextSelection(after);
+		}
 		if (name === 'paragraph') {
 			e.chain().focus().setParagraph().run();
 			return;
@@ -254,8 +265,9 @@
 	function drop(event: DragEvent) {
 		const asset = event.dataTransfer?.getData('application/x-typstdocs-file');
 		const kind = event.dataTransfer?.getData('application/x-typstdocs-kind');
+		const cite = event.dataTransfer?.getData('application/x-typstdocs-cite');
 		const target = event.dataTransfer?.getData('application/x-typstdocs-ref');
-		if (!editor || !token || (!asset && !kind && !target)) return false;
+		if (!editor || !token || (!asset && !kind && !target && !cite)) return false;
 		event.preventDefault();
 		if (asset?.endsWith('.bib')) {
 			bibs = [...new Set([...bibs.split('\n').filter(Boolean), relative(asset)])].join('\n');
@@ -276,6 +288,7 @@
 		const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
 		if (hit) editor.commands.setTextSelection(hit.pos);
 		if (asset) insert('figure', relative(asset));
+		else if (cite) insert('citation', cite);
 		else if (target) insert('crossReference', target);
 		else if (kind) insert(kind);
 		return true;
@@ -346,6 +359,7 @@
 	}
 	$effect(() => {
 		if (active) onoutline(sections);
+		if (active) onrefs(bibs);
 	});
 	export function jump(pos: number) {
 		if (editor?.state.doc.nodeAt(pos)?.isAtom && editor?.state.doc.nodeAt(pos)?.isBlock) {

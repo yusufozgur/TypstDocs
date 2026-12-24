@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 
 test('writes, saves and reopens a manuscript', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
@@ -94,5 +94,58 @@ test('inserts a rendered equation, reopens it and typesets the result', async ({
 		await expect(page.getByTitle('PDF preview')).toHaveCount(0);
 	} finally {
 		await rm(path, { force: true });
+	}
+});
+
+test('previews images, builds a figure, inserts a citation and opens a read-only split', async ({
+	page
+}) => {
+	const base = 'test-' + randomUUID();
+	const path = base + '.typdoc';
+	const image = base + '.svg';
+	const bib = base + '.bib';
+	await writeFile(
+		image,
+		'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><circle cx="30" cy="30" r="10"/></svg>',
+		{ flag: 'wx' }
+	);
+	await writeFile(
+		bib,
+		'@book{testkey, title={A Book}, author={Test, Alice}, year={2020}, publisher={Press}}',
+		{ flag: 'wx' }
+	);
+	try {
+		await page.goto('/');
+		const file = page.locator('aside').getByRole('button', { name: image });
+		await file.click();
+		await expect(page.getByAltText(image)).toBeVisible();
+		await page.getByLabel('Close ' + image).click();
+		await page.locator('nav').getByLabel('New manuscript').click();
+		await page.getByLabel('Filename').fill(path);
+		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		const body = page.getByLabel('Manuscript body');
+		await file.dragTo(body);
+		const figure = body.locator('figure');
+		await expect(figure).toBeVisible();
+		await file.dragTo(figure);
+		await expect(figure.locator('img')).toHaveCount(2);
+		await page.getByText('↵ New row').click();
+		await expect(figure.locator('.panels')).toHaveCount(2);
+		await page.getByLabel('Figure caption').fill('Optics');
+		await page.locator('aside').getByRole('button', { name: bib }).dragTo(body);
+		await page.getByRole('tab', { name: 'References' }).click();
+		await page.getByRole('button', { name: 'testkey' }).click();
+		await expect(body.getByText('[testkey]')).toBeVisible();
+		await expect(figure).toBeVisible();
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		await page.getByText('Preview', { exact: true }).click();
+		await expect(page.getByTitle('PDF preview')).toBeVisible();
+		await page.getByText('Split right').click();
+		await expect(page.getByLabel('Right pane').getByText('Read-only')).toBeVisible();
+		await page.getByText('Close split').click();
+		await page.getByLabel('Close ' + path).click();
+		await expect(body).toHaveCount(0);
+	} finally {
+		for (const f of [path, image, bib]) await rm(f, { force: true });
 	}
 });
