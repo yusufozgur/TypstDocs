@@ -22,7 +22,7 @@
 	import Preview from './Preview.svelte';
 	import type PreviewControls from './PreviewControls.svelte';
 	import type DocumentSettings from './DocumentSettings.svelte';
-	import { textScale } from '#lib/document/typography.js';
+	import { findTemplate } from '#lib/typst/templates/index.js';
 	import FindReplace from './FindReplace.svelte';
 
 	let {
@@ -97,7 +97,7 @@
 		makeReadOnly: () => editor?.setEditable(false, false)
 	});
 	const publishing = new Publishing(path);
-	const scale = $derived(textScale(session.template));
+	const scale = $derived(findTemplate(session.template).scale);
 	const bibSources = new BibSources(path, () => onbibchange());
 
 	function togglePreview() {

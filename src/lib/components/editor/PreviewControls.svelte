@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { templates } from '#lib/typst/templates/index.js';
 	import type { ManuscriptSession } from './session.svelte.js';
 	import type { Format, Publishing } from './publishing.svelte.js';
 
@@ -36,8 +37,9 @@
 					void publishing.publish(session.contents());
 				}}
 			>
-				<option value="default">Default</option>
-				<option value="preprint">Preprint</option>
+				{#each Object.entries(templates) as [name, { label }] (name)}
+					<option value={name}>{label}</option>
+				{/each}
 			</select>
 		</label>
 	{/if}

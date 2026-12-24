@@ -1,5 +1,6 @@
 import type { TypDoc, Inline, Panel } from '../document/typdoc.generated.js';
-import { fontSizes, textScale } from '../document/typography.js';
+import { fontSizes } from '../document/typography.js';
+import { findTemplate, htmlStyle, type TextScale } from './templates/index.js';
 
 function quote(value: string) {
 	return (
@@ -135,68 +136,20 @@ function hasCrossReference(node: ContentNode): boolean {
 	return node.type === 'crossReference' || !!node.content?.some(hasCrossReference);
 }
 
-function sized(scale: number) {
-	return scale === 1 ? 'font-size' : scale + ' * font-size';
+// The variables every template can use.
+function sizes(fontSize: number, scale: TextScale) {
+	const relative = (ratio: number) => (ratio === 1 ? 'font-size' : ratio + ' * font-size');
+	return [
+		'#let font-size = ' + fontSize + 'pt',
+		'#let title-size = ' + relative(scale.title),
+		'#let heading-size = ' + relative(scale.h1),
+		'#let subheading-size = ' + relative(scale.h2),
+		'#let small-size = ' + relative(scale.small)
+	].join('\n');
 }
-
-const preprintScale = textScale('preprint');
-const defaultScale = textScale('default');
-
-// A single-column layout in the style of common arXiv preprints.
-const preprintStyle = `#set page(
-  paper: "us-letter",
-  margin: 1in,
-  numbering: "1",
-  header: context if counter(page).get().first() > 1 {
-    set text(size: ${sized(preprintScale.small)})
-    manuscript-title
-    v(-0.6em)
-    line(length: 100%, stroke: 0.4pt)
-  },
-)
-#set text(font: ("New Computer Modern", "Libertinus Serif"), size: font-size)
-#set par(justify: true, leading: 0.55em, spacing: 1em)
-#set heading(numbering: "1.1")
-#show heading: set block(above: 1.6em, below: 0.9em)
-#show heading: set text(size: ${sized(preprintScale.h2)})
-#show heading.where(level: 1): set text(size: ${sized(preprintScale.h1)})
-#show title: set text(size: ${sized(preprintScale.title)}, weight: "bold")
-#show title: set align(center)
-#show title: it => {
-  block(width: 100%, stroke: (top: 2pt, bottom: 1pt), inset: (y: 16pt), it)
-}
-#show figure.caption: set text(size: ${sized(preprintScale.small)})
-#set table(stroke: (x, y) => (top: if y == 1 { 0.5pt }))
-#set table(align: left)
-#show table: it => align(center, block(stroke: (y: 0.9pt), it))
-#set bibliography(title: "References")
-#show bibliography: set text(size: ${sized(preprintScale.small)})
-#let author-list = block(
-  width: 100%,
-  above: 1.6em,
-  below: 2em,
-  align(center, authors.map(strong).join([ #h(2em) ])),
-)
-#let abstract(body) = {
-  align(center, smallcaps(strong[Abstract]))
-  pad(x: 0.5in, body)
-}`;
-
-const defaultStyle = `#set page(paper: "a4", numbering: "1")
-#set text(font: "Libertinus Serif", size: font-size)
-#show heading: set text(size: font-size)
-#show heading.where(level: 1): set text(size: ${sized(defaultScale.h1)})
-#show heading.where(level: 2): set text(size: ${sized(defaultScale.h2)})
-#show title: set text(size: ${sized(defaultScale.title)}, weight: "bold")
-#let author-list = align(center, authors.join(", "))
-#let abstract(body) = block(inset: 12pt)[*Abstract* #body]`;
-
-// HTML export discards page layout, including the contents of align and pad.
-const htmlStyle = `#let author-list = par(authors.join(", "))
-#let abstract(body) = block[*Abstract* #body]`;
 
 export function serializeTypst(doc: TypDoc, html = false) {
-	const preprint = doc.publication.template === 'preprint';
+	const template = findTemplate(doc.publication.template);
 	const blocks = doc.content.content;
 	const metadataTitle = blocks.find((block) => block.type === 'title' && titleText(block).trim());
 	const title = metadataTitle?.type === 'title' ? titleText(metadataTitle) : '';
@@ -250,12 +203,12 @@ export function serializeTypst(doc: TypDoc, html = false) {
 		'#let authors = (' + authors.map((author) => quote(author) + ',').join(' ') + ')',
 		'#set document(title: manuscript-title, author: authors)',
 		// Browsers choose the text size of an HTML export.
-		html
-			? ''
-			: '#let font-size = ' + (doc.publication.options.fontSize ?? fontSizes.default) + 'pt',
-		html ? htmlStyle : preprint ? preprintStyle : defaultStyle,
+		html ? '' : sizes(doc.publication.options.fontSize ?? fontSizes.default, template.scale),
+		(html ? htmlStyle : template.style).trimEnd(),
 		'#set math.equation(numbering: "(1)")',
-		(html || !preprint) && blocks.some(hasCrossReference) ? '#set heading(numbering: "1.")' : '',
+		(html || !template.numbersHeadings) && blocks.some(hasCrossReference)
+			? '#set heading(numbering: "1.")'
+			: '',
 		'',
 		body.join('\n\n'),
 		''

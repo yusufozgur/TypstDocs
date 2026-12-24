@@ -229,8 +229,12 @@ The Document tab in the right pane sets the body font size in points. It stays
 available during preview. The manuscript stores the size in
 `publication.options.fontSize`, with 12 pt as the default. The editor and PDF
 use the same size and the same relative heading sizes from
-`src/lib/document/typography.ts`. Current templates scale from this size and must
+`src/lib/typst/templates/index.ts`. Current templates scale from this size and must
 not replace it. HTML exports leave text size to the browser.
+
+Each template is a `.typ` file in `src/lib/typst/templates`, listed in `index.ts`
+with its label and relative sizes. The build embeds these files, and the serializer
+defines the variables they use. Exported sources include the template's code.
 
 ### Bibliography and cross-references
 

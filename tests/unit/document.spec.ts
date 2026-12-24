@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { createDocument } from '../../src/lib/document/defaults.js';
 import { serializeTypst } from '../../src/lib/typst/serialize.js';
+import { templates } from '../../src/lib/typst/templates/index.js';
 import {
 	parseDocument,
 	serializeDocument,
@@ -134,7 +135,7 @@ test('exports each references block and only displayed authors', () => {
 	expect(serializeTypst(doc)).toContain('Ada');
 });
 
-test.each(['default', 'preprint'])('the %s template uses the document font size', (template) => {
+test.each(Object.keys(templates))('the %s template uses the document font size', (template) => {
 	const doc = createDocument();
 	doc.publication.template = template;
 	expect(serializeTypst(doc)).toContain('#let font-size = 12pt');
