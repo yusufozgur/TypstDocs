@@ -11,7 +11,16 @@ export const blocks = {
 	bibliography: 'References'
 };
 export const singletons = ['authors', 'contents', 'abstract'];
-export const referenceable = ['heading', 'equation', 'figure'];
+export const referenceable = ['heading', 'equation', 'figure', 'table'];
+
+export type Citation = { key: string; form: 'parenthetical' | 'prose'; supplement: string };
+
+// How the editor shows a citation: [key, p. 12], or key [p. 12] in prose.
+export function citationText({ key, form, supplement }: Citation) {
+	const place = supplement.trim();
+	if (form === 'prose') return key + (place && ' [' + place + ']');
+	return '[' + key + (place && ', ' + place) + ']';
+}
 
 function parsePanels(element: HTMLElement): Panel[] {
 	try {
@@ -184,33 +193,66 @@ export const academic = [
 			];
 		}
 	}),
-	...Object.entries({ citation: 'key', crossReference: 'target', footnote: 'note' }).map(
-		([name, key]) =>
-			Node.create({
-				name,
-				inline: true,
-				group: 'inline',
-				atom: true,
-				addAttributes() {
-					return { [key]: { default: '', parseHTML: (el) => el.dataset.value } };
+	Node.create({
+		name: 'citation',
+		inline: true,
+		group: 'inline',
+		atom: true,
+		addAttributes() {
+			return {
+				key: { default: '', parseHTML: (el) => el.dataset.value },
+				form: {
+					default: 'parenthetical',
+					parseHTML: (el) => (el.dataset.form === 'prose' ? 'prose' : 'parenthetical')
 				},
-				parseHTML() {
-					return [
-						{
-							tag: 'span[data-kind="' + name + '"][data-value]',
-							getAttrs: (el) =>
-								key === 'note' || /\S/u.test(el.dataset.value ?? '') ? null : false
-						}
-					];
+				supplement: { default: '', parseHTML: (el) => el.dataset.supplement ?? '' }
+			};
+		},
+		parseHTML: () => [
+			{
+				tag: 'span[data-kind="citation"][data-value]',
+				getAttrs: (el) => (/\S/u.test(el.dataset.value ?? '') ? null : false)
+			}
+		],
+		renderHTML({ node }) {
+			const citation = node.attrs as Citation;
+			return [
+				'span',
+				{
+					'data-kind': 'citation',
+					'data-value': citation.key,
+					'data-form': citation.form,
+					'data-supplement': citation.supplement
 				},
-				renderHTML({ node }) {
-					const value = String(node.attrs[key]);
-					return [
-						'span',
-						{ 'data-kind': name, 'data-value': value },
-						name === 'crossReference' ? ['span', '[' + value + ']'] : '[' + value + ']'
-					];
-				}
-			})
+				citationText(citation)
+			];
+		}
+	}),
+	...Object.entries({ crossReference: 'target', footnote: 'note' }).map(([name, key]) =>
+		Node.create({
+			name,
+			inline: true,
+			group: 'inline',
+			atom: true,
+			addAttributes() {
+				return { [key]: { default: '', parseHTML: (el) => el.dataset.value } };
+			},
+			parseHTML() {
+				return [
+					{
+						tag: 'span[data-kind="' + name + '"][data-value]',
+						getAttrs: (el) => (key === 'note' || /\S/u.test(el.dataset.value ?? '') ? null : false)
+					}
+				];
+			},
+			renderHTML({ node }) {
+				const value = String(node.attrs[key]);
+				return [
+					'span',
+					{ 'data-kind': name, 'data-value': value },
+					name === 'crossReference' ? ['span', '[' + value + ']'] : '[' + value + ']'
+				];
+			}
+		})
 	)
 ];

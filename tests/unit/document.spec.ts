@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createDocument } from '../../src/lib/document/defaults.js';
-import { serializeTypst } from '../../src/lib/typst/serialize.js';
+import { math, serializeTypst } from '../../src/lib/typst/serialize.js';
 import { templates } from '../../src/lib/typst/templates/index.js';
 import {
 	parseDocument,
@@ -42,7 +42,7 @@ test('round trips Unicode metadata, relative paths, overrides and formatted text
 	expect(parseDocument(serializeDocument(doc))).toEqual(doc);
 });
 
-test.each([0, 6])(
+test.each([0, 7])(
 	'rejects version %i before validating the rest of the document',
 	(schemaVersion) => {
 		expect(() => validateDocument({ schemaVersion })).toThrow(
@@ -172,4 +172,71 @@ test('exports inline math within its paragraph and display math as a block', () 
 	const source = serializeTypst(doc);
 	expect(source).toContain('#($x^2$)');
 	expect(source).toContain('$ y^2 $');
+});
+
+const cell = <T extends 'tableCell' | 'tableHeader'>(type: T) => ({
+	type,
+	attrs: { colspan: 1 as const, rowspan: 1 as const, colwidth: null },
+	content: [{ type: 'paragraph' as const, content: [text] }]
+});
+const rows = [
+	{ type: 'tableRow' as const, content: [cell('tableHeader')] },
+	{ type: 'tableRow' as const, content: [cell('tableCell')] }
+];
+
+test('gives version 5 tables an identifier and citations the parenthetical form', () => {
+	const citation = { type: 'citation', attrs: { key: 'ada' }, marks: [{ type: 'bold' }] };
+	const quoted = { type: 'blockquote', content: [{ ...paragraph, content: [citation] }] };
+	const table = { type: 'table', content: rows };
+	const { content } = parseDocument(
+		JSON.stringify({
+			...createDocument(),
+			schemaVersion: 5,
+			content: { type: 'doc', content: [table, quoted, table] }
+		})
+	).content;
+	expect(content[1]).toMatchObject({
+		content: [
+			{
+				content: [{ ...citation, attrs: { key: 'ada', form: 'parenthetical', supplement: '' } }]
+			}
+		]
+	});
+	const ids = content.flatMap((block) => (block.type === 'table' ? [block.attrs.id] : []));
+	expect(new Set(ids).size).toBe(2);
+	expect(content[0]).toMatchObject({ attrs: { caption: '' }, content: rows });
+});
+
+test('exports tables as numbered figures that references can target', () => {
+	const doc = createDocument();
+	expect(serializeTypst(doc)).not.toContain('kind: table');
+	doc.content.content = [
+		{ type: 'table', attrs: { id: 't', caption: 'Say "hi"' }, content: rows },
+		{ type: 'paragraph', content: [{ type: 'crossReference', attrs: { target: 't' } }] }
+	];
+	const source = serializeTypst(validateDocument(doc));
+	expect(source).toContain('#figure(table(columns: 1, table.header([#text("λ")]), [#text("λ")])');
+	expect(source).toContain('caption: [#text("Say \\"hi\\"")])#label("t")');
+	expect(source).toContain('#ref(label("t"))');
+});
+
+test('exports parenthetical and prose citations with the cited place', () => {
+	const doc = createDocument();
+	const cite = (form: 'parenthetical' | 'prose', supplement: string) => ({
+		type: 'citation' as const,
+		attrs: { key: 'ada', form, supplement }
+	});
+	doc.content.content = [
+		{ type: 'paragraph', content: [cite('parenthetical', ' '), cite('prose', 'p. 12 ')] }
+	];
+	expect(serializeTypst(validateDocument(doc))).toContain(
+		'#cite(label("ada"))#cite(label("ada"), form: "prose", supplement: "p. 12")'
+	);
+});
+
+test('allows line breaks in math but no code', () => {
+	expect(math('a &= b \\\n &= c')).toBe('$ a &= b \\\n &= c $');
+	expect(math('a \\', false)).toBe('$a \\ $');
+	for (const source of ['#a', 'a $', 'a \\$', '/* a', 'a \t b'])
+		expect(() => math(source)).toThrow();
 });

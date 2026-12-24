@@ -72,8 +72,18 @@ export const structure = [
 		group: 'block',
 		content: 'tableRow+',
 		isolating: true,
+		addAttributes() {
+			return {
+				id: { default: null, parseHTML: (el) => el.dataset.id },
+				caption: { default: '', parseHTML: (el) => el.dataset.caption ?? '' }
+			};
+		},
 		parseHTML: () => [{ tag: 'table' }],
-		renderHTML: () => ['table', ['tbody', 0]]
+		renderHTML: ({ node }) => [
+			'table',
+			{ 'data-id': String(node.attrs.id), 'data-caption': String(node.attrs.caption) },
+			['tbody', 0]
+		]
 	}),
 	Node.create({
 		name: 'tableRow',

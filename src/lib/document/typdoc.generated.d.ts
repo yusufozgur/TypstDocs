@@ -34,7 +34,7 @@ export type Inline = (
 )[];
 
 export interface TypDoc {
-	schemaVersion: 5;
+	schemaVersion: 6;
 	metadata: {
 		/**
 		 * @minItems 0
@@ -107,6 +107,14 @@ export interface Citation {
 	type: 'citation';
 	attrs: {
 		key: string;
+		/**
+		 * Prose citations name the authors as part of the sentence.
+		 */
+		form: 'parenthetical' | 'prose';
+		/**
+		 * The cited place, such as "p. 12".
+		 */
+		supplement: string;
 	};
 	marks?: Marks;
 }
@@ -218,6 +226,10 @@ export interface CodeBlock {
 }
 export interface Table {
 	type: 'table';
+	attrs: {
+		id: string;
+		caption: string;
+	};
 	/**
 	 * @minItems 1
 	 */

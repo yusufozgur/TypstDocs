@@ -21,12 +21,15 @@ export function math(source: string, block = true) {
 	// Accept math notation only. Never evaluate arbitrary Typst code.
 	if (
 		!source.trim() ||
-		Array.from(source).some((c) => c.charCodeAt(0) < 32) ||
-		/[#$\\]|\/\/|\/\*|\*\//u.test(source)
+		Array.from(source).some((c) => c.charCodeAt(0) < 32 && c !== '\n') ||
+		/[#$]|\/\/|\/\*|\*\//u.test(source)
 	)
 		throw new Error('Use math notation without code, comments or dollar signs.');
 	// Typst treats spaces inside the dollar signs as a request for a display equation.
-	return block ? '$ ' + source + ' $' : '$' + source.trim() + '$';
+	if (block) return '$ ' + source + ' $';
+	const text = source.trim();
+	// A line break at the end must not escape the closing dollar sign.
+	return '$' + text + (text.endsWith('\\') ? ' $' : '$');
 }
 
 function inline(nodes: Inline = []) {
@@ -43,9 +46,17 @@ function inline(nodes: Inline = []) {
 				case 'footnote':
 					expr = 'footnote(' + quote(node.attrs.note) + ')';
 					break;
-				case 'citation':
-					expr = 'cite(label(' + quote(node.attrs.key) + '))';
+				case 'citation': {
+					const { key, form, supplement } = node.attrs;
+					expr =
+						'cite(label(' +
+						quote(key) +
+						')' +
+						(form === 'prose' ? ', form: "prose"' : '') +
+						(supplement.trim() ? ', supplement: ' + quote(supplement.trim()) : '') +
+						')';
 					break;
+				}
 				case 'crossReference':
 					expr = 'ref(label(' + quote(node.attrs.target) + '))';
 					break;
@@ -97,7 +108,7 @@ function basicBlock(
 	block: Extract<
 		Block,
 		{
-			type: 'paragraph' | 'blockquote' | 'codeBlock' | 'bulletList' | 'orderedList' | 'table';
+			type: 'paragraph' | 'blockquote' | 'codeBlock' | 'bulletList' | 'orderedList';
 		}
 	>
 ): string {
@@ -115,19 +126,24 @@ function basicBlock(
 			);
 			return '#' + (block.type === 'bulletList' ? 'list' : 'enum') + '(' + items.join(', ') + ')';
 		}
-		case 'table': {
-			const [first, ...rest] = block.content;
-			const cell = (value: (typeof first.content)[number]) =>
-				'[' + value.content.map(basicBlock).join('\n\n') + ']';
-			const rows = first.content.every((value) => value.type === 'tableHeader')
-				? [
-						'table.header(' + first.content.map(cell).join(', ') + ')',
-						...rest.flatMap((row) => row.content.map(cell))
-					]
-				: block.content.flatMap((row) => row.content.map(cell));
-			return '#table(columns: ' + first.content.length + ', ' + rows.join(', ') + ')';
-		}
 	}
+}
+
+function table(rows: Extract<Block, { type: 'table' }>['content']) {
+	const [first, ...rest] = rows;
+	const cell = (value: (typeof first.content)[number]) =>
+		'[' + value.content.map(basicBlock).join('\n\n') + ']';
+	const cells = first.content.every((value) => value.type === 'tableHeader')
+		? [
+				'table.header(' + first.content.map(cell).join(', ') + ')',
+				...rest.flatMap((row) => row.content.map(cell))
+			]
+		: rows.flatMap((row) => row.content.map(cell));
+	return 'table(columns: ' + first.content.length + ', ' + cells.join(', ') + ')';
+}
+
+function caption(text: string) {
+	return 'caption: [#text(' + quote(text) + ')]';
 }
 
 function bibliography(files: string[]) {
@@ -152,6 +168,13 @@ function sizes(fontSize: number, scale: TextScale) {
 	].join('\n');
 }
 
+// Captions go above tables, and long tables continue on the next page.
+const tableStyle = [
+	'#show figure.where(kind: table): set figure.caption(position: top)',
+	'#show figure.where(kind: table): set block(breakable: true)',
+	'#set table(align: start)'
+].join('\n');
+
 export function serializeTypst(doc: TypDoc, html = false) {
 	const template = findTemplate(doc.publication.template);
 	const blocks = doc.content.content;
@@ -174,7 +197,6 @@ export function serializeTypst(doc: TypDoc, html = false) {
 			case 'codeBlock':
 			case 'bulletList':
 			case 'orderedList':
-			case 'table':
 				return basicBlock(block);
 			case 'heading':
 				return '#heading(level: ' + block.attrs.level + ')[' + inline(block.content) + ']' + label;
@@ -192,10 +214,18 @@ export function serializeTypst(doc: TypDoc, html = false) {
 				return (
 					'#figure([' +
 					figure(block.attrs.panels, html) +
-					'], kind: image, caption: [' +
-					'#text(' +
-					quote(block.attrs.caption) +
-					')])' +
+					'], kind: image, ' +
+					caption(block.attrs.caption) +
+					')' +
+					label
+				);
+			case 'table':
+				return (
+					'#figure(' +
+					table(block.content) +
+					', kind: table, ' +
+					caption(block.attrs.caption) +
+					')' +
 					label
 				);
 		}
@@ -206,6 +236,8 @@ export function serializeTypst(doc: TypDoc, html = false) {
 		'#set document(title: manuscript-title, author: authors)',
 		// Browsers choose the text size of an HTML export.
 		html ? '' : sizes(doc.publication.options.fontSize ?? fontSizes.default, template.scale),
+		// Templates can replace these rules.
+		blocks.some((block) => block.type === 'table') ? tableStyle : '',
 		(html ? htmlStyle : template.style).trimEnd(),
 		'#set math.equation(numbering: "(1)")',
 		(html || !template.numbersHeadings) && blocks.some(hasCrossReference)

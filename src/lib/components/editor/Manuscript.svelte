@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type ComponentProps } from 'svelte';
 	import { Editor } from '@tiptap/core';
-	import { NodeSelection, TextSelection } from '@tiptap/pm/state';
-	import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+	import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
+	import { Fragment, Slice, type Attrs, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 	import { closeHistory } from '@tiptap/pm/history';
 	import { dropPoint } from '@tiptap/pm/transform';
-	import { blocks, singletons } from '#lib/document/academic.js';
+	import { blocks, singletons, type Citation } from '#lib/document/academic.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
 	import type { Panel } from '#lib/document/typdoc.generated.js';
@@ -17,6 +17,7 @@
 	import { pagePosition } from './page-position.svelte.js';
 	import { zoom } from './zoom.svelte.js';
 	import { figureView, stackFigures } from './margin-figures.svelte.js';
+	import CitationEditor from './CitationEditor.svelte';
 	import EquationEditor from './EquationEditor.svelte';
 	import EditorToolbar from './EditorToolbar.svelte';
 	import { BibSources } from './bib-sources.svelte.js';
@@ -68,7 +69,7 @@
 	let marks = $state<string[]>([]);
 	let chosen = $state('');
 	let chosenAt = $state(0);
-	let source = $state('');
+	let chosenAttrs = $state.raw<Attrs>({});
 	let bibs = $state.raw<string[]>([]);
 	// The files of each references block and the cited keys, as JSON. A string stays equal while
 	// other content changes.
@@ -161,9 +162,7 @@
 		const node = selected instanceof NodeSelection ? selected.node : null;
 		chosen = node?.type.name ?? '';
 		chosenAt = selected.from;
-		if (chosen === 'equation' || chosen === 'inlineEquation') {
-			source = String(node?.attrs.source);
-		}
+		chosenAttrs = node?.attrs ?? {};
 	}
 	function update(attrs: Record<string, unknown>) {
 		if (!session.token || !editor) return;
@@ -371,7 +370,10 @@
 			editor.chain().focus().setNodeSelection(pos).scrollIntoView().run();
 			return;
 		}
-		editor?.chain().focus().setTextSelection(pos).scrollIntoView().run();
+		if (!editor) return;
+		// A table's position lies outside its text.
+		const text = Selection.near(editor.state.doc.resolve(pos)).from;
+		editor.chain().focus().setTextSelection(text).scrollIntoView().run();
 	}
 
 	export async function close() {
@@ -470,8 +472,17 @@
 			{editor}
 			document={currentDocument}
 			position={chosenAt}
-			{source}
+			source={String(chosenAttrs.source)}
 			block={chosen === 'equation'}
+			writable={!!session.token}
+			{update}
+		/>
+	{:else if editor && currentDocument && chosen === 'citation'}
+		<CitationEditor
+			{editor}
+			document={currentDocument}
+			position={chosenAt}
+			citation={chosenAttrs as Citation}
 			writable={!!session.token}
 			{update}
 		/>
@@ -537,7 +548,7 @@
 		display: none;
 	}
 	.sheet :global(.tiptap) {
-		counter-reset: figure;
+		counter-reset: figure table;
 	}
 	.sheet :global(figure[data-kind='figure']) {
 		counter-increment: figure;
@@ -667,11 +678,15 @@
 		padding: 10px;
 		overflow-x: auto;
 	}
+	.sheet :global(.tiptap .table) {
+		counter-increment: table;
+		margin-block: 1em;
+		scroll-margin-top: 90px;
+	}
 	.sheet :global(.tiptap table) {
 		width: 100%;
 		border-collapse: collapse;
 		table-layout: fixed;
-		margin-block: 1em;
 	}
 	.sheet :global(.tiptap :is(td, th)) {
 		border: 1px solid var(--line);

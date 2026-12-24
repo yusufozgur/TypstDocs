@@ -3,9 +3,9 @@ import { compileFromFile } from 'json-schema-to-typescript';
 import { format, resolveConfig } from 'prettier';
 import { test, expect } from 'vitest';
 
-test('generated types match typdoc-v5.schema.json', async () => {
+test('generated types match typdoc-v6.schema.json', async () => {
 	const path = 'src/lib/document/typdoc.generated.d.ts';
-	const source = await compileFromFile('schemas/typdoc-v5.schema.json', {
+	const source = await compileFromFile('schemas/typdoc-v6.schema.json', {
 		ignoreMinAndMaxItems: true
 	});
 	const expected = await format(source, { ...(await resolveConfig(path)), filepath: path });

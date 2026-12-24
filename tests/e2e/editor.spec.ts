@@ -207,6 +207,11 @@ test('inserts a rendered equation, reopens it and typesets the result', async ({
 		await expect(equation).toHaveText('Unknown variable: foo (character 5)');
 		await expect(equation.locator('img')).toBeHidden();
 		await equation.click();
+		await math.fill('a &= b');
+		await math.press('Shift+Enter');
+		await math.pressSequentially('&= foo');
+		await expect(math).toHaveValue('a &= b \\\n&= foo');
+		await expect(card.getByRole('status')).toContainText('(line 2, character 4)');
 		await math.fill('x^2 + y^2');
 		await expect(card.getByRole('status')).toHaveCount(0);
 		await page.setViewportSize({ width: 1700, height: 800 });
@@ -449,6 +454,17 @@ test('edits authors and BibTeX files inline and chooses between references block
 		await expect(pane.getByRole('button', { name: 'existingkey' })).toHaveCount(0);
 		await citation.click();
 		await expect(body.getByText('[newkey]')).toBeVisible();
+		const cited = body.locator('[data-kind="citation"]');
+		const card = page.getByRole('group', { name: 'Citation', exact: true });
+		await cited.click();
+		await card.getByRole('button', { name: 'Prose' }).click();
+		await expect(cited).toHaveText('newkey');
+		await card.getByLabel('Page or section').fill('p. 12');
+		await expect(cited).toHaveText('newkey [p. 12]');
+		await card.getByRole('button', { name: 'Parenthetical' }).click();
+		await expect(cited).toHaveText('[newkey, p. 12]');
+		await card.getByLabel('Page or section').press('Enter');
+		await expect(body).toBeFocused();
 		await choice.selectOption(existing);
 		await pane.getByRole('button', { name: 'existingkey', exact: true }).click();
 		// Numbers continue across blocks, as in exports.
@@ -460,6 +476,8 @@ test('edits authors and BibTeX files inline and chooses between references block
 		await source.fill(draft);
 		await body.getByRole('button', { name: 'Save BibTeX' }).click();
 		await expect(body.getByRole('alert')).toContainText('changed on disk');
+		// The toolbar must not cover the drop target.
+		await body.evaluate((element) => element.closest('article')!.scrollTo(0, 0));
 		// Moving the block recreates its view. The draft must survive.
 		await blocks.filter({ hasText: bib }).getByText('References').dragTo(authors);
 		await expect(blocks.first()).toContainText(bib);
@@ -546,6 +564,9 @@ test('edits lists, quotes, code, tables and inline math, then saves and exports'
 		await page.keyboard.type('Measurement');
 		await page.getByLabel('Table actions').selectOption('Add column');
 		await page.getByLabel('Table actions').selectOption('Add row');
+		await body.getByLabel('Table caption').fill('Lengths');
+		await body.getByLabel('Table caption').press('Enter');
+		await page.keyboard.type('Longest ');
 		await expect(body.locator('tr')).toHaveCount(3);
 		await expect(body.locator('tr').first().locator('th')).toHaveCount(3);
 		await page.keyboard.press('Control+s');
@@ -554,14 +575,24 @@ test('edits lists, quotes, code, tables and inline math, then saves and exports'
 		await page.locator('aside').getByRole('button', { name: path }).click();
 		await expect(body.locator('ol li')).toHaveCount(2);
 		await expect(body.locator('blockquote')).toHaveCount(1);
-		await expect(body.locator('th').first()).toHaveText('Measurement');
+		await expect(body.locator('th').first()).toHaveText(/Measurement/);
+		await expect(body.locator('th').first()).toHaveText(/Longest/);
+		await expect(body.getByLabel('Table caption')).toHaveValue('Lengths');
+		await body.locator('ol li').last().click();
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await page.getByRole('button', { name: 'Insert reference to Table 1' }).click();
+		await expect(body.locator('ol [data-reference-title="[Table 1]"]')).toBeVisible();
+		await page.getByRole('button', { name: /^Table 1 Lengths/ }).click();
+		await expect(page.getByLabel('Table actions')).toBeVisible();
 		await page.getByRole('button', { name: 'Switch to preview' }).click();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
 		const waiting = page.waitForEvent('download');
 		await page.getByLabel('Export format').selectOption('html');
 		await page.getByRole('button', { name: 'Download', exact: true }).click();
 		const file = await waiting;
-		expect(await readFile(await file.path(), 'utf8')).toContain('Measurement');
+		expect(await readFile(await file.path(), 'utf8')).toMatch(
+			/<figcaption>Table\s1: Lengths<\/figcaption>[^]*Measurement/
+		);
 		await page.getByLabel('Close ' + path).click();
 	} finally {
 		await rm(path, { force: true });

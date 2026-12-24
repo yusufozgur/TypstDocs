@@ -7,6 +7,7 @@ import { mount, unmount } from 'svelte';
 import AuthorsBlock from './AuthorsBlock.svelte';
 import { equationView } from './equations.svelte.js';
 import type { FormattedReferences } from './formatted-references.svelte.js';
+import TableCaption from './TableCaption.svelte';
 import FigureBlock from './FigureBlock.svelte';
 import ReferencesBlock from './ReferencesBlock.svelte';
 import type { Panel } from '#lib/document/typdoc.generated.js';
@@ -80,6 +81,59 @@ function componentView(
 	};
 }
 
+// Shows the caption above the table and leaves the cells to the editor.
+function tableView(session: ManuscriptSession): NodeViewConstructor {
+	return (initial, view, getPos) => {
+		let node = $state.raw(initial);
+		const dom = document.createElement('div');
+		dom.className = 'table';
+		const heading = document.createElement('div');
+		heading.contentEditable = 'false';
+		const table = document.createElement('table');
+		const contentDOM = document.createElement('tbody');
+		table.append(contentDOM);
+		dom.append(heading, table);
+		const component = mount(TableCaption, {
+			target: heading,
+			props: {
+				get caption() {
+					return node.attrs.caption as string;
+				},
+				get writable() {
+					return !!session.token;
+				},
+				update(attrs: Attrs) {
+					const position = getPos();
+					if (position === undefined || !view.editable) return;
+					view.dispatch(
+						view.state.tr.setNodeMarkup(position, undefined, { ...node.attrs, ...attrs })
+					);
+				},
+				leave() {
+					const position = getPos();
+					if (position === undefined) return;
+					const cell = Selection.near(view.state.doc.resolve(position + 1));
+					view.dispatch(view.state.tr.setSelection(cell));
+					view.focus();
+				},
+				undo: (again) => void (again ? redo : undo)(view.state, view.dispatch)
+			}
+		});
+		return {
+			dom,
+			contentDOM,
+			update(next) {
+				if (next.type !== node.type) return false;
+				node = next;
+				return true;
+			},
+			stopEvent: (event) => event.target instanceof Node && heading.contains(event.target),
+			ignoreMutation: (mutation) => !contentDOM.contains(mutation.target),
+			destroy: () => void unmount(component)
+		};
+	};
+}
+
 export function componentViews(
 	session: ManuscriptSession,
 	sources: BibSources,
@@ -91,6 +145,7 @@ export function componentViews(
 	const nodeViews = {
 		equation: equationView,
 		inlineEquation: equationView,
+		table: tableView(session),
 		authors: componentView((target) => mount(AuthorsBlock, { target, props: { session } })),
 		figure: componentView((target, { attrs, update, leave, undo }) =>
 			mount(FigureBlock, {

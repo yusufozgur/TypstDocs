@@ -20,3 +20,14 @@ test('explains the first error with its position in the equation and its hints',
 	expect(explainMath(report(4), ' x + foo', false)).toBe(message);
 	expect(explainMath('', 'x', true)).toBeUndefined();
 });
+
+test('names the line of an error in an equation with several lines', () => {
+	const at = (line: number, column: number) => `error: unknown variable: foo
+  ┌─ main.typ:${line}:${column}
+`;
+	const place = (line: number, column: number, source: string, block: boolean) =>
+		/\(.*\)/u.exec(explainMath(at(line, column), source, block)!)?.[0];
+	expect(place(2, 2, 'foo \\\n b', true)).toBe('(line 1, character 1)');
+	expect(place(3, 1, 'a \\\n foo', true)).toBe('(line 2, character 2)');
+	expect(place(2, 1, '\n foo', false)).toBe('(line 2, character 2)');
+});

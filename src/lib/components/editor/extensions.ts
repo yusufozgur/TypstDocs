@@ -1,4 +1,4 @@
-import { referenceable } from '#lib/document/academic.js';
+import { citationText, referenceable, type Citation } from '#lib/document/academic.js';
 import { Extension } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
@@ -111,16 +111,18 @@ export type Section = {
 	title: string;
 	// How many headings of each level precede and include this one.
 	counts?: number[];
-	// The caption of a figure or the source of an equation.
+	// The caption of a figure or table, or the source of an equation.
 	detail?: string;
 	position: number;
 };
 
-// Lists what a cross-reference can point to. Figures and equations sit below their section and
+const names = { figure: 'Figure', table: 'Table', equation: 'Equation' };
+
+// Lists what a cross-reference can point to. Figures, tables and equations sit below their section and
 // are counted in document order, as Typst numbers them.
 export function listSections(doc: Node) {
 	const sections: Section[] = [];
-	const counts = { figure: 0, equation: 0 };
+	const counts = { figure: 0, table: 0, equation: 0 };
 	let headings: number[] = [];
 	let level = 0;
 	doc.descendants((node, pos) => {
@@ -132,12 +134,12 @@ export function listSections(doc: Node) {
 			headings[level - 1]++;
 			const title = node.textContent || 'Untitled section';
 			sections.push({ id, level, title, counts: headings, position: pos + 1 });
-		} else if (kind === 'figure' || kind === 'equation') {
+		} else if (kind === 'figure' || kind === 'table' || kind === 'equation') {
 			sections.push({
 				id,
 				level: level + 1,
-				title: (kind === 'figure' ? 'Figure ' : 'Equation ') + ++counts[kind],
-				detail: String((kind === 'figure' ? node.attrs.caption : node.attrs.source) ?? ''),
+				title: names[kind] + ' ' + ++counts[kind],
+				detail: String((kind === 'equation' ? node.attrs.source : node.attrs.caption) ?? ''),
 				position: pos
 			});
 		}
@@ -145,7 +147,7 @@ export function listSections(doc: Node) {
 	return sections;
 }
 
-// A place that cites a section, figure, equation or bibliography entry, with the text around it.
+// A place that cites a section, figure, table, equation or bibliography entry, with the text around it.
 export type Use = { position: number; before: string; mark: string; after: string };
 
 // Groups citations and cross-references by citation key or target.
@@ -162,7 +164,9 @@ export function listUses(doc: Node) {
 		(uses[target] ??= []).push({
 			position,
 			before: (start > 40 ? '…' : '') + read(Math.max(0, start - 40), start),
-			mark: '[' + (citation ? target : (titles.get(target) ?? 'Missing reference')) + ']',
+			mark: citation
+				? citationText(node.attrs as Citation)
+				: '[' + (titles.get(target) ?? 'Missing reference') + ']',
 			after: read(start + 1, Math.min(end, start + 31)) + (end > start + 31 ? '…' : '')
 		});
 	});
