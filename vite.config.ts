@@ -18,6 +18,6 @@ export default defineConfig({
 	],
 	test: {
 		expect: { requireAssertions: true },
-		include: ['tests/unit/**/*.{test,spec}.{js,ts}']
+		include: ['tests/{unit,integration}/**/*.{test,spec}.{js,ts}']
 	}
 });
