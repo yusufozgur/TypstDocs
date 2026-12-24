@@ -494,6 +494,16 @@
 	.sheet :global(.tiptap span[data-kind='inlineEquation']:hover) {
 		outline: 1px solid var(--line);
 	}
+	.page :global(.drop-cursor) {
+		z-index: 1;
+		background: var(--accent);
+	}
+	.page:has(:global(.drop-target)) :global(.drop-cursor) {
+		display: none;
+	}
+	.sheet :global(.drop-target) {
+		outline: 2px dashed var(--accent);
+	}
 	.sheet :global(.tiptap .problem) {
 		color: #b3261e;
 		font: 12px system-ui;

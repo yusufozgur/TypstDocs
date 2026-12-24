@@ -8,6 +8,7 @@
 	let { data }: Pick<PageProps, 'data'> = $props();
 	const explorer = new Explorer();
 	import { imageFile } from '#lib/document/panels.js';
+	import { dragElement } from '#lib/components/editor/drop-cursor.js';
 	import Icon from '#lib/components/editor/Icon.svelte';
 	import type { IconName } from '#lib/components/editor/icons.js';
 	import type { Section } from '#lib/components/editor/extensions.js';
@@ -227,7 +228,7 @@
 						type="button"
 						class="flex items-center gap-2.5 text-left hover:underline"
 						draggable="true"
-						ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-kind', kind)}
+						ondragstart={(event) => dragElement(event, kind)}
 						onclick={() => (secondary ? second : editors[active])?.insert(kind)}
 					>
 						<Icon name={kind} />

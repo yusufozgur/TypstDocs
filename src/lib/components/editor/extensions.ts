@@ -4,6 +4,7 @@ import type { Node } from '@tiptap/pm/model';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { tableEditing } from '@tiptap/pm/tables';
+import { showDropTarget } from './drop-cursor.js';
 import { highlightMatches } from './find.js';
 import { preparePaste } from './clipboard.js';
 import { structureShortcuts } from './structure-commands.js';
@@ -33,6 +34,7 @@ export const editing = Extension.create({
 			history(),
 			tableEditing(),
 			highlightMatches(),
+			...showDropTarget(),
 			new Plugin<DecorationSet>({
 				state: {
 					init: (_config, state) => referenceDecorations(state.doc),

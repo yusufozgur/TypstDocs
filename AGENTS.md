@@ -145,7 +145,10 @@ Validate before loading or saving. Preserve the original on invalid JSON,
 unknown content or unsupported versions. Never silently drop nodes or replace
 an unreadable file with a blank document. Back up originals before migration.
 
-### Clipboard and tables
+### Dragging, clipboard and tables
+
+During a drag, a cursor marks where the content will land. An outline marks a figure or
+references block that will receive the file instead.
 
 Pasted headings, figures and display equations receive fresh identifiers.
 Cross-references between nodes in the same paste follow the new targets.

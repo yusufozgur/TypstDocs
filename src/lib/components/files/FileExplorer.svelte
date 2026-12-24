@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import type { WorkspaceEntry } from '#lib/server/workspace.js';
+	import { dragFile } from '#lib/components/editor/drop-cursor.js';
 	import { imageFile } from '#lib/document/panels.js';
 	import type { Explorer } from './explorer.svelte.js';
 
@@ -196,8 +197,7 @@
 			class={['row', { manuscript: item.name.endsWith('.typdoc') }]}
 			data-path={item.path}
 			draggable={image || item.name.toLowerCase().endsWith('.bib')}
-			ondragstart={(event) =>
-				event.dataTransfer?.setData('application/x-typstdocs-file', item.path)}
+			ondragstart={(event) => dragFile(event, item.path)}
 			data-parent={parent}
 			aria-expanded={folder ? !!info : undefined}
 			aria-pressed={folder ? undefined : explorer.selected === item.path}
