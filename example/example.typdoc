@@ -1,19 +1,737 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "metadata": {
-    "authors": [],
+    "authors": [
+      "You"
+    ],
     "language": "en"
   },
-  "bibliographies": [],
   "publication": {
-    "template": "default",
-    "options": {}
+    "template": "preprint",
+    "options": {
+      "fontSize": 10
+    }
   },
   "content": {
     "type": "doc",
     "content": [
       {
-        "type": "paragraph"
+        "type": "title",
+        "content": [
+          {
+            "type": "text",
+            "text": "Your Paper"
+          }
+        ]
+      },
+      {
+        "type": "authors"
+      },
+      {
+        "type": "abstract",
+        "content": [
+          {
+            "type": "text",
+            "text": "Your abstract."
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 1,
+          "id": "introduction"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Introduction"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Your introduction goes here! Simply start writing your document and switch to the preview to view the typeset PDF. Examples of commonly used blocks and features are listed below, to help you get started."
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Once you’re familiar with the editor, you can add more blocks from the Elements pane on the right, jump between sections in the Outline and insert citations from References."
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 1,
+          "id": "examples"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Some examples to get started"
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "sections"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to create Sections and Subsections"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Choose a heading level from the block style menu, as in this example document. The template numbers the sections of the PDF. The Document tab can number them in the editor too, as 1.1 or 1.a."
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "figures"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to include Figures"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Place the image file in your workspace, then drag it from the Files pane into the text. A cursor shows where it will land. "
+          },
+          {
+            "type": "crossReference",
+            "attrs": {
+              "target": "frog"
+            }
+          },
+          {
+            "type": "text",
+            "text": " was added this way. Type its caption below the image, and drag the edge of the image to resize it."
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Point at an image to add another one beside it or start a new row, and click it for a closer look. If figures take up too much room while you write, the Document tab can move them into the margin."
+          }
+        ]
+      },
+      {
+        "type": "figure",
+        "attrs": {
+          "id": "frog",
+          "panels": [
+            {
+              "src": "frog.svg",
+              "width": 20,
+              "breakBefore": false
+            }
+          ],
+          "caption": "This frog was added from the Files pane."
+        }
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "cross-references"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to add Cross-references"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "The Outline lists every section, figure and equation. Click the arrow beside one to refer to it, as in "
+          },
+          {
+            "type": "crossReference",
+            "attrs": {
+              "target": "mean"
+            }
+          },
+          {
+            "type": "text",
+            "text": " or "
+          },
+          {
+            "type": "crossReference",
+            "attrs": {
+              "target": "tables"
+            }
+          },
+          {
+            "type": "text",
+            "text": ". The number next to an item shows how often it is cited and leads to each place."
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "tables"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to add Tables"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Use the table button in the toolbar to insert a basic table, then add or remove rows and columns with the table actions. Here is an example:"
+          }
+        ]
+      },
+      {
+        "type": "table",
+        "content": [
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Item"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableHeader",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Quantity"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Widgets"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "42"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "tableRow",
+            "content": [
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "Gadgets"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "tableCell",
+                "attrs": {
+                  "colspan": 1,
+                  "rowspan": 1,
+                  "colwidth": null
+                },
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "13"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "footnotes"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to add Footnotes"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Footnotes can be added from the Elements pane"
+          },
+          {
+            "type": "footnote",
+            "attrs": {
+              "note": "This is an example of a footnote."
+            }
+          },
+          {
+            "type": "text",
+            "text": ". They are numbered automatically and placed at the bottom of the page."
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "lists"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to add Lists"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "You can make lists with automatic numbering …"
+          }
+        ]
+      },
+      {
+        "type": "orderedList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Like this,"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "and like this."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "… or bullet points …"
+          }
+        ]
+      },
+      {
+        "type": "bulletList",
+        "content": [
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Like this,"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "listItem",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "and like this."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "mathematics"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to write Mathematics"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Typst is great at typesetting mathematics. Let "
+          },
+          {
+            "type": "inlineEquation",
+            "attrs": {
+              "source": "X_1, X_2, ..., X_n"
+            }
+          },
+          {
+            "type": "text",
+            "text": " be a sequence of independent and identically distributed random variables with "
+          },
+          {
+            "type": "inlineEquation",
+            "attrs": {
+              "source": "\"E\"[X_i] = mu"
+            }
+          },
+          {
+            "type": "text",
+            "text": " and "
+          },
+          {
+            "type": "inlineEquation",
+            "attrs": {
+              "source": "\"Var\"[X_i] = sigma^2 < infinity"
+            }
+          },
+          {
+            "type": "text",
+            "text": ", and let"
+          }
+        ]
+      },
+      {
+        "type": "equation",
+        "attrs": {
+          "id": "mean",
+          "source": "S_n = (X_1 + X_2 + dots.c + X_n) / n = 1/n sum_(i=1)^n X_i"
+        }
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "denote their mean. Then as "
+          },
+          {
+            "type": "inlineEquation",
+            "attrs": {
+              "source": "n"
+            }
+          },
+          {
+            "type": "text",
+            "text": " approaches infinity, the random variables "
+          },
+          {
+            "type": "inlineEquation",
+            "attrs": {
+              "source": "sqrt(n)(S_n - mu)"
+            }
+          },
+          {
+            "type": "text",
+            "text": " converge in distribution to a normal "
+          },
+          {
+            "type": "inlineEquation",
+            "attrs": {
+              "source": "cal(N)(0, sigma^2)"
+            }
+          },
+          {
+            "type": "text",
+            "text": ". The mean is defined in "
+          },
+          {
+            "type": "crossReference",
+            "attrs": {
+              "target": "mean"
+            }
+          },
+          {
+            "type": "text",
+            "text": ". Click an equation to edit its source."
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "template"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to change the Template"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Switch to the preview and choose a template in the right pane. This document uses the "
+          },
+          {
+            "type": "text",
+            "text": "Preprint",
+            "marks": [
+              {
+                "type": "bold"
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "text": " template. The page size, margins and fonts follow from that choice, while the font size is set in the Document tab. You can export a PDF, a web page or the Typst source."
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "view"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to adjust the View"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "The magnifier in the toolbar scales the page together with its text. Drag the left or right edge of the page to move it aside. Neither changes the document."
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "search"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to search and replace"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Press Ctrl+F to find text in the manuscript. Every match is highlighted, and you can replace them one at a time or all at once."
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "citations"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "How to add Citations and a References List"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Drag a References block into your manuscript and choose a BibTeX file, or create a new one. You can then cite entries from the References pane, like this: "
+          },
+          {
+            "type": "citation",
+            "attrs": {
+              "key": "maedje2022"
+            }
+          },
+          {
+            "type": "text",
+            "text": ". The block lists the works you cite, wherever you place it."
+          }
+        ]
+      },
+      {
+        "type": "heading",
+        "attrs": {
+          "level": 2,
+          "id": "good-luck"
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "Good luck!"
+          }
+        ]
+      },
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "We hope you find TypstDocs useful. Replace this text with your own, and happy writing!"
+          }
+        ]
+      },
+      {
+        "type": "bibliography",
+        "attrs": {
+          "files": [
+            "sample.bib"
+          ]
+        }
       }
     ]
   }
