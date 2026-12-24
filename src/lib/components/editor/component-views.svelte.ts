@@ -6,6 +6,7 @@ import type { NodeViewConstructor } from '@tiptap/pm/view';
 import { mount, unmount } from 'svelte';
 import AuthorsBlock from './AuthorsBlock.svelte';
 import { equationView } from './equations.svelte.js';
+import type { FormattedReferences } from './formatted-references.svelte.js';
 import FigureBlock from './FigureBlock.svelte';
 import ReferencesBlock from './ReferencesBlock.svelte';
 import type { Panel } from '#lib/document/typdoc.generated.js';
@@ -18,6 +19,8 @@ type Fields = {
 	// Continues writing after the block.
 	leave: () => void;
 	undo: (redo: boolean) => void;
+	// Counts the blocks of the same type before this one.
+	index: () => number;
 };
 
 function onControl(target: EventTarget | null) {
@@ -54,7 +57,14 @@ function componentView(
 				view.dispatch(view.state.tr.setSelection(Selection.near(after)));
 				view.focus();
 			},
-			undo: (again) => void (again ? redo : undo)(view.state, view.dispatch)
+			undo: (again) => void (again ? redo : undo)(view.state, view.dispatch),
+			index() {
+				let count = 0;
+				view.state.doc.nodesBetween(0, getPos() ?? 0, (other, position) => {
+					if (other.type === node.type && position < (getPos() ?? 0)) count++;
+				});
+				return count;
+			}
 		});
 		return {
 			dom,
@@ -76,21 +86,22 @@ export function componentViews(
 	relative: (path: string) => string,
 	resolve: (src: string) => string,
 	filesChanged: () => void,
-	// The citation keys in the manuscript, and a number that changes with the BibTeX files.
-	citations: () => { keys: string[]; version: number }
+	formatted: FormattedReferences
 ) {
 	const nodeViews = {
 		equation: equationView,
 		inlineEquation: equationView,
 		authors: componentView((target) => mount(AuthorsBlock, { target, props: { session } })),
-		figure: componentView((target, { attrs, ...actions }) =>
+		figure: componentView((target, { attrs, update, leave, undo }) =>
 			mount(FigureBlock, {
 				target,
 				props: {
 					session,
 					relative,
 					resolve,
-					...actions,
+					update,
+					leave,
+					undo,
 					get panels() {
 						return attrs().panels as Panel[];
 					},
@@ -100,7 +111,7 @@ export function componentViews(
 				}
 			})
 		),
-		bibliography: componentView((target, { attrs, update }) =>
+		bibliography: componentView((target, { attrs, update, index }) =>
 			mount(ReferencesBlock, {
 				target,
 				props: {
@@ -109,8 +120,11 @@ export function componentViews(
 					relative,
 					filesChanged,
 					choose: (files: string[]) => update({ files }),
-					get citations() {
-						return citations();
+					get entries() {
+						return formatted.lists.length ? (formatted.lists[index()] ?? []) : [];
+					},
+					get problem() {
+						return formatted.problem;
 					},
 					get files() {
 						return attrs().files as string[];

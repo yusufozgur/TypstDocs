@@ -318,7 +318,7 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await page.getByRole('tab', { name: 'References' }).click();
 		await page.getByRole('button', { name: 'testkey' }).click();
 		await expect(body.getByText('[testkey]')).toBeVisible();
-		await expect(references.getByRole('listitem')).toHaveText('Test, A. (2020). A Book. Press.');
+		await expect(references.getByRole('listitem')).toHaveText('[1] A. Test, A Book. Press, 2020.');
 		await expect(references.locator('em')).toHaveText('A Book');
 		await page.getByRole('tab', { name: 'Outline' }).click();
 		await page.getByRole('button', { name: 'Figure 1 Optics' }).waitFor();
@@ -441,6 +441,11 @@ test('edits authors and BibTeX files inline and chooses between references block
 		await expect(pane.getByRole('button', { name: 'existingkey' })).toHaveCount(0);
 		await citation.click();
 		await expect(body.getByText('[newkey]')).toBeVisible();
+		await choice.selectOption(existing);
+		await pane.getByRole('button', { name: 'existingkey', exact: true }).click();
+		// Numbers continue across blocks, as in exports.
+		await expect(blocks.first().getByRole('listitem')).toHaveText(/^\[1\]/);
+		await expect(blocks.last().getByRole('listitem')).toHaveText(/^\[2\]/);
 
 		await writeFile(bib, entry + '\n% externally edited');
 		const draft = entry + '\n% editor draft';
@@ -451,6 +456,7 @@ test('edits authors and BibTeX files inline and chooses between references block
 		await blocks.filter({ hasText: bib }).getByText('References').dragTo(authors);
 		await expect(blocks.first()).toContainText(bib);
 		await expect(source).toHaveValue(draft);
+		await expect(blocks.first().getByRole('listitem')).toHaveText(/^\[1\]/);
 		expect(await readFile(bib, 'utf8')).toBe(entry + '\n% externally edited');
 
 		await page

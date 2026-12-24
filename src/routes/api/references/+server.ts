@@ -9,7 +9,13 @@ import type { RequestHandler } from './$types';
 async function readBibliographies(path: string, files: string[]) {
 	const workspace = await openWorkspace();
 	const root = dirname(path);
-	return Promise.all(files.map((file) => workspace.read(join(root, file))));
+	return Promise.all(
+		files.map((file) =>
+			workspace.read(join(root, file)).catch(() => {
+				throw new Error('Cannot read ' + file + '.');
+			})
+		)
+	);
 }
 
 function citationKeys(sources: Buffer[]) {
@@ -41,21 +47,27 @@ export const GET: RequestHandler = async ({ url }) => {
 	}
 };
 
-// Formats the cited works that the given files contain, as an HTML page.
+// Formats the cited works of each references block, as an HTML page with one section per block.
 export const POST: RequestHandler = async ({ request, url }) => {
 	if (
 		request.headers.get('origin') !== url.origin ||
 		request.headers.get('content-type') !== 'application/json'
 	)
 		return new Response(null, { status: 403 });
-	const { path, files, cited } = (await request.json()) as Record<string, unknown>;
-	if (typeof path !== 'string' || !onlyBibTeX(files) || !Array.isArray(cited))
+	const { path, blocks, cited } = (await request.json()) as Record<string, unknown>;
+	if (
+		typeof path !== 'string' ||
+		!Array.isArray(blocks) ||
+		!blocks.every(onlyBibTeX) ||
+		!Array.isArray(cited)
+	)
 		return new Response(null, { status: 400 });
+	const files = [...new Set(blocks.flat())];
 	let sources: Buffer[];
 	try {
 		sources = await readBibliographies(path, files);
-	} catch {
-		return new Response('Cannot read the BibTeX file.', { status: 404 });
+	} catch (error) {
+		return new Response((error as Error).message, { status: 404 });
 	}
 	const known = citationKeys(sources);
 	const keys = cited.filter((key): key is string => typeof key === 'string' && known.has(key));
@@ -67,7 +79,8 @@ export const POST: RequestHandler = async ({ request, url }) => {
 			async (folder) => {
 				const names = sources.map((_, i) => 'asset-' + i + '.bib');
 				await Promise.all(sources.map((source, i) => writeFile(join(folder, names[i]), source)));
-				return serializeReferences(names, keys);
+				const staged = blocks.map((block) => block.map((file) => names[files.indexOf(file)]));
+				return serializeReferences(staged, keys);
 			},
 			{ signal: request.signal, systemFonts: false }
 		);

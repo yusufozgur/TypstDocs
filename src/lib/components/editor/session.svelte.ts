@@ -34,7 +34,7 @@ export class ManuscriptSession {
 	private draftTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(
-		readonly path: string,
+		private readonly path: string,
 		private readonly draftKey: string,
 		private readonly content: EditorContent
 	) {}

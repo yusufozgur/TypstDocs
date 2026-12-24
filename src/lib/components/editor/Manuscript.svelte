@@ -19,6 +19,7 @@
 	import EditorToolbar from './EditorToolbar.svelte';
 	import { BibSources } from './bib-sources.svelte.js';
 	import { componentViews } from './component-views.svelte.js';
+	import { FormattedReferences } from './formatted-references.svelte.js';
 	import EditorStatus from './EditorStatus.svelte';
 	import Preview from './Preview.svelte';
 	import type PreviewControls from './PreviewControls.svelte';
@@ -67,8 +68,9 @@
 	let chosenAt = $state(0);
 	let source = $state('');
 	let bibs = $state.raw<string[]>([]);
-	// Citation keys, one per line. A string stays equal while other content changes.
-	let cited = $state('');
+	// The files of each references block and the cited keys, as JSON. A string stays equal while
+	// other content changes.
+	let citations = $state('');
 	let scroll = 0;
 
 	// Each mounted pane is bound to a single document until it closes.
@@ -88,7 +90,7 @@
 						relative,
 						resolveImage,
 						() => onfileschange(),
-						() => ({ keys: cited ? cited.split('\n') : [], version: bibVersion })
+						formatted
 					)
 				],
 				content,
@@ -109,6 +111,13 @@
 		makeReadOnly: () => editor?.setEditable(false, false)
 	});
 	const publishing = new Publishing(path);
+	const formatted = new FormattedReferences(path);
+	$effect(() => {
+		void bibVersion;
+		if (!citations) return;
+		const { blocks, cited } = JSON.parse(citations) as { blocks: string[][]; cited: string[] };
+		return formatted.load(blocks, cited);
+	});
 	const scale = $derived(findTemplate(session.template).scale);
 	const bibSources = new BibSources(path, () => onbibchange());
 
@@ -338,7 +347,8 @@
 		});
 		sections = listSections(e.state.doc);
 		uses = listUses(e.state.doc);
-		cited = [...new Set(keys)].join('\n');
+		const blocks = groups.map((files) => files.split('\n').filter(Boolean));
+		citations = JSON.stringify({ blocks, cited: [...new Set(keys)] });
 		bibs = [...new Set(groups.filter(Boolean))];
 		currentDocument = e.state.doc;
 		const text = e.getText();

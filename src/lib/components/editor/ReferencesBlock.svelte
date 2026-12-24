@@ -1,7 +1,7 @@
 <script lang="ts">
 	import FileExplorer from '#lib/components/files/FileExplorer.svelte';
 	import { Explorer } from '#lib/components/files/explorer.svelte.js';
-	import { formatReferences, type Run } from './formatted-references.js';
+	import type { Run } from './formatted-references.svelte.js';
 	import type { BibSources } from './bib-sources.svelte.js';
 	import type { ManuscriptSession } from './session.svelte.js';
 
@@ -9,7 +9,8 @@
 		session,
 		sources,
 		files,
-		citations,
+		entries,
+		problem,
 		choose,
 		relative,
 		filesChanged
@@ -17,7 +18,8 @@
 		session: ManuscriptSession;
 		sources: BibSources;
 		files: string[];
-		citations: { keys: string[]; version: number };
+		entries: Run[][];
+		problem: string;
 		choose: (files: string[]) => void;
 		relative: (path: string) => string;
 		filesChanged: () => void;
@@ -31,34 +33,6 @@
 	let issue = $state('');
 	const picking = $derived(changing || !files.length);
 	const dirty = $derived(files.some((file) => sources.editors.get(file)?.dirty));
-
-	let entries = $state.raw<Run[][]>([]);
-	let problem = $state('');
-	// A string stays equal while other parts of the manuscript change.
-	const query = $derived(JSON.stringify({ files, ...citations }));
-
-	$effect(() => {
-		const { files, keys } = JSON.parse(query) as { files: string[]; keys: string[] };
-		problem = '';
-		if (!files.length || !keys.length) {
-			entries = [];
-			return;
-		}
-		// The previous list stays visible until the next one is ready.
-		const abort = new AbortController();
-		const load = async () => {
-			try {
-				entries = await formatReferences(session.path, files, keys, abort.signal);
-			} catch (error) {
-				if (!abort.signal.aborted) problem = (error as Error).message;
-			}
-		};
-		const timer = setTimeout(() => void load(), 200);
-		return () => {
-			clearTimeout(timer);
-			abort.abort();
-		};
-	});
 
 	async function attempt(action: () => Promise<void>) {
 		if (busy || !session.token) return;
@@ -195,7 +169,7 @@
 		{/if}
 	{/each}
 	{#if issue}<p role="alert">{issue}</p>{/if}
-	{#if problem}<p role="alert">{problem}</p>{/if}
+	{#if problem && files.length}<p role="alert">{problem}</p>{/if}
 	{#if entries.length}
 		<div class="entries" role="list">
 			{#each entries as runs, i (i)}

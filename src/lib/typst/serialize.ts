@@ -130,6 +130,10 @@ function basicBlock(
 	}
 }
 
+function bibliography(files: string[]) {
+	return '#bibliography((' + files.map((file) => quote(file) + ',').join(' ') + '))';
+}
+
 type ContentNode = { type: string; content?: ContentNode[] };
 
 function hasCrossReference(node: ContentNode): boolean {
@@ -181,9 +185,7 @@ export function serializeTypst(doc: TypDoc, html = false) {
 			case 'contents':
 				return '#outline()';
 			case 'bibliography':
-				return block.attrs.files.length
-					? '#bibliography((' + block.attrs.files.map((file) => quote(file) + ',').join(' ') + '))'
-					: '';
+				return block.attrs.files.length ? bibliography(block.attrs.files) : '';
 			case 'equation':
 				return math(block.attrs.source) + label;
 			case 'figure':
@@ -215,11 +217,11 @@ export function serializeTypst(doc: TypDoc, html = false) {
 	].join('\n');
 }
 
-// Lists the cited works in APA style for the editor.
-export function serializeReferences(files: string[], cited: string[]) {
+// Lists the cited works of each references block for the editor, in the style that exports use.
+export function serializeReferences(blocks: string[][], cited: string[]) {
 	return [
 		...cited.map((key) => '#cite(label(' + quote(key) + '), form: none)'),
-		'#bibliography((' + files.map((file) => quote(file) + ',').join(' ') + '), style: "apa")',
+		...blocks.map(bibliography),
 		''
 	].join('\n');
 }
