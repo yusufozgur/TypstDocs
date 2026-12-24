@@ -122,6 +122,7 @@
 	{#each paths as path (path)}
 		<article hidden={active !== path}>
 			{#if path.endsWith('.typdoc')}<Manuscript
+					workspaceId={data.workspaceId}
 					active={active === path}
 					onoutline={(items) => (sections = items)}
 					{path}

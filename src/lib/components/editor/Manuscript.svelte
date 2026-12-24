@@ -9,11 +9,64 @@
 	import { editing, type Section } from './extensions.js';
 
 	let {
+		workspaceId,
 		path,
 		active,
 		onoutline
-	}: { path: string; active: boolean; onoutline: (sections: Section[]) => void } = $props();
+	}: {
+		workspaceId: string;
+		path: string;
+		active: boolean;
+		onoutline: (sections: Section[]) => void;
+	} = $props();
 	let host: HTMLDivElement;
+	import { changeDraft, drafts, download, type Draft } from './drafts.js';
+	let draftId = '';
+	let available = $state.raw<Draft[]>([]);
+	let storageError = $state(false);
+	let debounce: ReturnType<typeof setTimeout>;
+	let periodic: ReturnType<typeof setTimeout> | undefined;
+	let draftTimer: ReturnType<typeof setTimeout>;
+	function storageFailed() {
+		storageError = true;
+	}
+	function backup() {
+		if (!dirty || !editor) return;
+		void changeDraft(draftId, {
+			id: draftId,
+			file: workspaceId + '/' + path,
+			document: contents(),
+			revision: snapshot.revision,
+			time: Date.now()
+		}).catch(storageFailed);
+	}
+	function timersOff() {
+		clearTimeout(debounce);
+		clearTimeout(periodic);
+		clearTimeout(draftTimer);
+		periodic = undefined;
+	}
+	function schedule() {
+		clearTimeout(debounce);
+		clearTimeout(draftTimer);
+		draftTimer = setTimeout(backup, 100);
+		debounce = setTimeout(() => void save(), 600);
+		periodic ??= setTimeout(() => void save(), 3000);
+	}
+	function downloadCopy(doc: TypDoc) {
+		download(
+			'recovered-' + path.split('/').at(-1),
+			new Blob([JSON.stringify(doc, null, 2) + '\n'], { type: 'application/json' })
+		);
+	}
+	function restore(draft: Draft) {
+		if (!editor || !token || dirty || snapshot.revision !== draft.revision) return;
+		title = draft.document.metadata.title;
+		editor.commands.setContent(draft.document.content);
+		changed();
+		available = available.filter((d) => d.id !== draft.id);
+		draftId = draft.id;
+	}
 	let editor = $state.raw<Editor>();
 	let token = $state('');
 	let title = $state('');
@@ -25,7 +78,7 @@
 	let marks = $state<string[]>([]);
 	let dirty = $state(false);
 	let version = 0;
-	let snapshot: Snapshot;
+	let snapshot = $state.raw<Snapshot>()!;
 	let disposed = false;
 	let saving: Promise<void> | undefined;
 	let loading = $state(false);
@@ -61,6 +114,7 @@
 	}
 	function changed() {
 		version++;
+		schedule();
 		dirty = true;
 		status = 'Unsaved';
 	}
@@ -127,8 +181,9 @@
 					revision: snapshot.revision,
 					document: contents()
 				});
-				snapshot.revision = result.revision;
+				snapshot = { ...snapshot, revision: result.revision };
 				dirty = version !== submitted;
+				if (!dirty) void changeDraft(draftId).catch(storageFailed);
 				status = 'Saved';
 				problem = '';
 			} catch (error) {
@@ -140,6 +195,8 @@
 		}
 	}
 	async function save() {
+		timersOff();
+		backup();
 		saving ??= write().finally(() => {
 			saving = undefined;
 		});
@@ -154,7 +211,11 @@
 	export async function close() {
 		if (loading) return false;
 		await save();
-		if (dirty) return false;
+		if (
+			dirty &&
+			!confirm('Close without saving to disk? Download a copy first to keep your edits.')
+		)
+			return false;
 		disposed = true;
 		await release();
 		return true;
@@ -170,10 +231,15 @@
 	}
 	onMount(() => {
 		void begin();
+		draftId = crypto.randomUUID();
+		void drafts(workspaceId + '/' + path)
+			.then((items) => (available = items))
+			.catch(storageFailed);
 		const timer = setInterval(() => void heartbeat(), 10000);
 		return () => {
 			disposed = true;
 			clearInterval(timer);
+			timersOff();
 			editor?.destroy();
 			void release();
 		};
@@ -192,9 +258,25 @@
 		if (dirty) event.preventDefault();
 	}}
 	onpagehide={() => {
-		if (!dirty) void release();
+		backup();
+		void release();
 	}}
 />
+{#if storageError}<p role="alert">Browser draft storage unavailable. Save before leaving.</p>{/if}
+{#each available as draft (draft.id)}<p role="alert">
+		Local draft · {new Date(draft.time).toLocaleString()}
+		<button type="button" onclick={() => downloadCopy(draft.document)}>
+			Download draft
+		</button>{#if token && !dirty && draft.revision === snapshot.revision}<button
+				type="button"
+				onclick={() => restore(draft)}
+			>
+				Restore draft
+			</button>{/if}
+	</p>{/each}
+{#if dirty && (problem || !token)}<button type="button" onclick={() => downloadCopy(contents())}>
+		Download unsaved copy
+	</button>{/if}
 <div class="tools">
 	{#if editor}
 		<fieldset disabled={!token}>

@@ -28,3 +28,33 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await rm(path, { force: true });
 	}
 });
+
+test('autosaves and fences the prior writer after takeover', async ({ page, context }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const second = await context.newPage();
+	try {
+		await page.goto('/');
+		await page.locator('nav').getByLabel('New manuscript').click();
+		await page.getByLabel('Filename').fill(path);
+		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		await page.getByLabel('Manuscript title').fill('Saved via debounce');
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		await second.goto('/');
+		await second.locator('aside').getByRole('button', { name: path }).click();
+		await expect(second.getByLabel('Manuscript title')).toHaveValue('Saved via debounce');
+		await second.getByText('Take control').click();
+		await expect(second.getByRole('status')).toHaveText('Saved');
+		await page.getByLabel('Manuscript title').fill('Recovered title');
+		await expect(page.getByText('Download unsaved copy')).toBeVisible();
+		await second.getByLabel('Close ' + path).click();
+		await second.locator('aside').getByRole('button', { name: path }).click();
+		await expect(second.getByText('Restore draft')).toBeVisible();
+		await second.getByText('Restore draft').click();
+		await expect(second.getByLabel('Manuscript title')).toHaveValue('Recovered title');
+		await second.getByLabel('Close ' + path).click();
+		await expect(second.getByLabel('Manuscript title')).toHaveCount(0);
+	} finally {
+		await second.close();
+		await rm(path, { force: true });
+	}
+});
