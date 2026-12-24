@@ -10,6 +10,8 @@
 	import type { Section } from '#lib/components/editor/extensions.js';
 	let sections = $state<Section[]>([]);
 	let counts = $state({ words: 0, characters: 0 });
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { onMount, tick } from 'svelte';
 	import Manuscript from '#lib/components/editor/Manuscript.svelte';
 	import ImagePreview from '#lib/components/files/ImagePreview.svelte';
@@ -144,7 +146,20 @@
 		}
 	}
 	onMount(() => {
-		if (data.document) openFile(data.document);
+		const query = new URLSearchParams(location.search);
+		const files = query.getAll('open');
+		for (const file of files) openFile(file);
+		const current = query.get('active');
+		if (current && files.includes(current)) openFile(current);
+		if (!files.length && data.document) openFile(data.document);
+	});
+	// Keep open files in the address so a reload restores them.
+	$effect(() => {
+		const query = paths.map((path) => ['open', path]);
+		if (paths.length > 1) query.push(['active', active]);
+		const search = new URLSearchParams(query).toString().replaceAll('%2F', '/');
+		if (location.search !== (search && '?' + search))
+			void goto(resolve(search ? `/?${search}` : '/'), { replace: true, shallow: true });
 	});
 </script>
 

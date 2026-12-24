@@ -69,8 +69,14 @@ function sidecar(file: string) {
 }
 
 type Lease = { lock: ReturnType<typeof sidecar>; token: string; timer: NodeJS.Timeout };
-const leases = new Map<string, Lease>();
-const queue = new Map<string, Promise<void>>();
+type State = { leases: Map<string, Lease>; queue: Map<string, Promise<void>> };
+// Vite reevaluates server modules after edits. Held locks must outlive the module instance.
+const shared = globalThis as unknown as { typstdocsLocks?: State };
+const initialized = !!shared.typstdocsLocks;
+const { leases, queue }: State = (shared.typstdocsLocks ??= {
+	leases: new Map(),
+	queue: new Map()
+});
 
 export async function exclusive<T>(file: string, action: () => Promise<T> | T) {
 	const previous = queue.get(file) ?? Promise.resolve();
@@ -105,15 +111,16 @@ function drop(file: string, lease: Lease) {
 }
 
 // Synchronous cleanup also runs after the CLI drains HTTP connections on SIGTERM.
-process.once('exit', () => {
-	for (const [file, lease] of leases) {
-		try {
-			drop(file, lease);
-		} catch (error) {
-			console.error('Lock cleanup failed', error);
+if (!initialized)
+	process.once('exit', () => {
+		for (const [file, lease] of leases) {
+			try {
+				drop(file, lease);
+			} catch (error) {
+				console.error('Lock cleanup failed', error);
+			}
 		}
-	}
-});
+	});
 
 export function acquire<T>(file: string, takeover: boolean, load: () => Promise<T>) {
 	return exclusive(file, async () => {

@@ -77,6 +77,9 @@ bibliographies and image folders together without creating a project manifest.
 The file browser starts at the workspace root. Server-side file operations must
 stay within that root, including when resolving symbolic links.
 
+The page address records the open files and the active tab. Reloading the page
+restores them.
+
 The Files pane creates UTF-8 text files and opens them in a source editor.
 Source edits use explicit, revision-checked saves. Rename preserves the entry's
 parent directory and never replaces an existing name. Delete moves the entry

@@ -78,6 +78,35 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 	}
 });
 
+test('restores open files and the active tab after a reload', async ({ page }) => {
+	const first = 'test-' + randomUUID() + '.typdoc';
+	const second = 'test-' + randomUUID() + ' & λ.typdoc';
+	const tabs = page.getByRole('navigation', { name: 'Open files' });
+	const body = page.getByLabel('Manuscript body').filter({ visible: true });
+	try {
+		await page.goto('/');
+		await createManuscript(page, first);
+		await expect(body).toBeEditable();
+		await body.fill('Kept after reload');
+		await expect(page.getByRole('status').filter({ visible: true })).toHaveText('Saved');
+		await createManuscript(page, second);
+		await expect(tabs.getByTitle(second)).toBeVisible();
+		await tabs.getByTitle(first).click();
+		await page.reload();
+		await expect(tabs.getByTitle(first)).toBeVisible();
+		await expect(tabs.getByTitle(second)).toBeVisible();
+		await expect(body).toHaveText('Kept after reload');
+		await expect(body).toBeEditable();
+		await page.getByLabel('Close ' + first).click();
+		await page.getByLabel('Close ' + second).click();
+		await expect(tabs).toHaveCount(0);
+		await expect(page).toHaveURL('/');
+	} finally {
+		await rm(first, { force: true });
+		await rm(second, { force: true });
+	}
+});
+
 test('autosaves and fences the prior writer after takeover', async ({ page, context }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	const second = await context.newPage();
