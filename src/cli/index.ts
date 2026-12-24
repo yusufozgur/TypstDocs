@@ -60,8 +60,20 @@ Examples:
 		}
 		handler(req, res);
 	});
-	server.listen(options.port, '127.0.0.1');
-	await once(server, 'listening');
+	try {
+		server.listen(options.port || 43127, '127.0.0.1');
+		await once(server, 'listening');
+	} catch (error) {
+		if (
+			options.port ||
+			!(error instanceof Error) ||
+			!('code' in error) ||
+			error.code !== 'EADDRINUSE'
+		)
+			throw error;
+		server.listen(0, '127.0.0.1');
+		await once(server, 'listening');
+	}
 	const address = server.address();
 	if (!address || typeof address === 'string') throw new Error('Missing HTTP address.');
 	const url = 'http://127.0.0.1:' + address.port + '/';

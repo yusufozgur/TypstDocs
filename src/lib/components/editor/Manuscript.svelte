@@ -20,6 +20,63 @@
 		onoutline: (sections: Section[]) => void;
 	} = $props();
 	let host: HTMLDivElement;
+	let preview = $state(false);
+	let pdf = $state.raw<Blob>();
+	let pdfUrl = $state('');
+	let buildError = $state('');
+	let busy = $state(false);
+	let generation = 0;
+	let scroll = 0;
+	async function publish(format: 'pdf' | 'typ' | 'html') {
+		const id = ++generation;
+		busy = true;
+		buildError = '';
+		try {
+			const response = await fetch('/api/publish?format=' + format, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(contents())
+			});
+			if (!response.ok) throw new Error(await response.text());
+			const blob = await response.blob();
+			if (id !== generation || disposed) return;
+			if (format === 'pdf') {
+				URL.revokeObjectURL(pdfUrl);
+				pdf = blob;
+				pdfUrl = URL.createObjectURL(blob);
+			} else
+				download(
+					path
+						.split('/')
+						.at(-1)!
+						.replace(/typdoc$/, format),
+					blob
+				);
+		} catch (error) {
+			if (id === generation) buildError = String(error);
+		} finally {
+			if (id === generation) busy = false;
+		}
+	}
+	function togglePreview() {
+		const article = host.closest('article');
+		if (preview) {
+			generation++;
+			busy = false;
+			preview = false;
+			requestAnimationFrame(() => {
+				if (article) article.scrollTop = scroll;
+			});
+		} else {
+			scroll = article?.scrollTop ?? 0;
+			if (article) article.scrollTop = 0;
+			preview = true;
+			pdf = undefined;
+			URL.revokeObjectURL(pdfUrl);
+			pdfUrl = '';
+			void publish('pdf');
+		}
+	}
 	import { changeDraft, drafts, download, type Draft } from './drafts.js';
 	let draftId = '';
 	let available = $state.raw<Draft[]>([]);
@@ -239,6 +296,7 @@
 		return () => {
 			disposed = true;
 			clearInterval(timer);
+			URL.revokeObjectURL(pdfUrl);
 			timersOff();
 			editor?.destroy();
 			void release();
@@ -254,7 +312,7 @@
 
 <svelte:window
 	onkeydown={shortcut}
-	onbeforeunload={(event) => {
+	onbeforeunload={(event: BeforeUnloadEvent) => {
 		if (dirty) event.preventDefault();
 	}}
 	onpagehide={() => {
@@ -278,7 +336,7 @@
 		Download unsaved copy
 	</button>{/if}
 <div class="tools">
-	{#if editor}
+	{#if editor && !preview}
 		<fieldset disabled={!token}>
 			<select
 				aria-label="Block style"
@@ -331,13 +389,57 @@
 		</fieldset>
 	{/if}
 	<span role="status">{status}</span>
+	{#if editor}
+		<button type="button" onclick={togglePreview}>{preview ? 'Write' : 'Preview'}</button>
+		{#if preview}
+			<select
+				aria-label="Template"
+				disabled={!token}
+				value={snapshot.document.publication.template}
+				onchange={(event) => {
+					snapshot.document.publication.template = event.currentTarget.value;
+					changed();
+					void publish('pdf');
+				}}
+			>
+				<option value="default">Default</option><option value="preprint">Preprint</option>
+			</select>
+			<button
+				type="button"
+				disabled={!pdf || busy || !!buildError}
+				onclick={() => {
+					if (pdf)
+						download(
+							path
+								.split('/')
+								.at(-1)!
+								.replace(/typdoc$/, 'pdf'),
+							pdf
+						);
+				}}
+			>
+				Download PDF
+			</button>
+			<button type="button" disabled={busy} onclick={() => void publish('typ')}>Typst</button>
+			<button type="button" disabled={busy} onclick={() => void publish('html')}>HTML</button>
+		{/if}
+	{/if}
 	{#if token}<button type="button" onclick={() => void save()}>Save</button>
 	{:else if editor && !dirty}<button type="button" onclick={() => void begin(true)}>
 			Take control
 		</button>{/if}
 </div>
 {#if problem}<p role="alert">{problem}</p>{/if}
-<div class="sheet" hidden={!editor}>
+{#if preview}
+	{#if busy}<p>Typesetting…</p>{/if}
+	{#if buildError}<p role="alert">{buildError} {pdfUrl ? 'Showing previous build.' : ''}</p>{/if}
+	{#if pdfUrl}<iframe
+			title="PDF preview"
+			src={pdfUrl}
+			style="width:100%;height:calc(100% - 80px);border:0"
+		></iframe>{/if}
+{/if}
+<div class="sheet" hidden={!editor || preview}>
 	<input
 		aria-label="Manuscript title"
 		placeholder="Untitled manuscript"

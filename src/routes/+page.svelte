@@ -13,9 +13,10 @@
 	import { requestDocument } from '#lib/components/editor/api.js';
 	let paths = $state<string[]>([]);
 	let active = $state('');
-	let editors: Record<string, Manuscript | undefined> = Object.create(null) as Record<
+	type EditorHandle = { close: () => Promise<boolean>; jump: (position: number) => void };
+	let editors: Record<string, EditorHandle | undefined> = Object.create(null) as Record<
 		string,
-		Manuscript | undefined
+		EditorHandle | undefined
 	>;
 	let dialog: HTMLDialogElement;
 	let name = $state('');
@@ -124,7 +125,7 @@
 			{#if path.endsWith('.typdoc')}<Manuscript
 					workspaceId={data.workspaceId}
 					active={active === path}
-					onoutline={(items) => (sections = items)}
+					onoutline={(items: Section[]) => (sections = items)}
 					{path}
 					bind:this={editors[path]}
 				/>

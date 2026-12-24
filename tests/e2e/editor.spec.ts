@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 
 test('writes, saves and reopens a manuscript', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
@@ -21,6 +21,19 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await page.getByLabel('Close ' + path).click();
 		await page.locator('aside').getByRole('button', { name: path }).click();
 		await expect(body.locator('h1')).toHaveText('Introduction');
+		await page.getByRole('button', { name: 'Preview', exact: true }).click();
+		await expect(page.getByTitle('PDF preview')).toBeVisible();
+		await page.getByLabel('Template').selectOption('preprint');
+		for (const label of ['Download PDF', 'Typst', 'HTML']) {
+			const waiting = page.waitForEvent('download', { timeout: 8000 });
+			await page.getByRole('button', { name: label, exact: true }).click();
+			const file = await waiting;
+			expect(await file.failure()).toBeNull();
+			const bytes = await readFile(await file.path());
+			if (label === 'Download PDF') expect(bytes.toString('ascii', 0, 4)).toBe('%PDF');
+			else expect(bytes.toString()).toContain('Introduction');
+		}
+		await page.getByRole('button', { name: 'Write', exact: true }).click();
 		await expect(page.getByLabel('Manuscript title')).toHaveValue('Light & λ');
 		await page.getByLabel('Close ' + path).click();
 		await expect(body).toHaveCount(0);
