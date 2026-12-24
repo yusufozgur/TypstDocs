@@ -76,5 +76,5 @@ export async function openWorkspace(directory = process.env.TYPSTDOCS_WORKSPACE 
 		return readFile(file);
 	}
 
-	return { list, metadata, read };
+	return { list, metadata, read, locate };
 }

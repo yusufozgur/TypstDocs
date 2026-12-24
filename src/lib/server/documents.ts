@@ -1,0 +1,89 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { link, lstat, open, readFile, rename, unlink } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+import { createDocument } from '../document/defaults.js';
+import { parseDocument, serializeDocument, type TypDoc } from '../document/schema.js';
+import type { openWorkspace } from './workspace.js';
+
+function revision(bytes: Buffer) {
+	return createHash('sha256').update(bytes).digest('hex');
+}
+
+export class RevisionConflict extends Error {
+	constructor() {
+		super('Document changed on disk. Reload before saving.');
+	}
+}
+
+// Serialize the revision check and replacement across all workspaces in this process.
+const writes = new Map<string, Promise<void>>();
+async function exclusive(file: string, write: () => Promise<void>) {
+	const previous = writes.get(file) ?? Promise.resolve();
+	const current = previous.then(write, write);
+	writes.set(file, current);
+	try {
+		await current;
+	} finally {
+		if (writes.get(file) === current) writes.delete(file);
+	}
+}
+
+async function publish(file: string, bytes: Buffer, expected?: string) {
+	const temp = join(dirname(file), '.typstdocs-' + randomUUID() + '.tmp');
+	const handle = await open(temp, 'wx', 0o600);
+	let moved = false;
+	try {
+		try {
+			await handle.writeFile(bytes);
+			if (expected !== undefined) {
+				const info = await lstat(file);
+				if (!info.isFile()) throw new Error('Expected a regular file.');
+				await handle.chmod(info.mode & 0o777);
+			}
+			await handle.sync();
+		} finally {
+			await handle.close();
+		}
+		if (expected === undefined) {
+			// A hard link publishes the complete file only if the name is still free.
+			await link(temp, file);
+		} else {
+			if (revision(await readFile(file)) !== expected) throw new RevisionConflict();
+			await rename(temp, file);
+			moved = true;
+		}
+	} finally {
+		if (!moved) await unlink(temp);
+	}
+}
+
+export function documents(workspace: Awaited<ReturnType<typeof openWorkspace>>) {
+	async function existing(path: string) {
+		if (!path.endsWith('.typdoc')) throw new Error('Expected a .typdoc file.');
+		const file = await workspace.locate(path);
+		if (!file.endsWith('.typdoc') || !(await lstat(file)).isFile())
+			throw new Error('Expected a regular .typdoc file.');
+		return file;
+	}
+	async function create(path: string) {
+		if (!path.endsWith('.typdoc')) throw new Error('Expected a .typdoc file.');
+		const file = join(await workspace.locate(dirname(path)), basename(path));
+		const document = createDocument();
+		const bytes = Buffer.from(serializeDocument(document));
+		await exclusive(file, () => publish(file, bytes));
+		return { document, revision: revision(bytes) };
+	}
+	async function load(path: string) {
+		const bytes = await readFile(await existing(path));
+		const document = parseDocument(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+		return { document, revision: revision(bytes) };
+	}
+	async function save(path: string, document: TypDoc, expectedRevision: string) {
+		if (!expectedRevision) throw new Error('A revision is required to save.');
+		const bytes = Buffer.from(serializeDocument(document));
+		const file = await existing(path);
+		await exclusive(file, () => publish(file, bytes, expectedRevision));
+		return revision(bytes);
+	}
+	return { create, load, save };
+}
