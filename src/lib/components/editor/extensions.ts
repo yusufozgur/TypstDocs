@@ -1,4 +1,4 @@
-import { citationText, referenceable, type Citation } from '#lib/document/academic.js';
+import { citationText, numbered, referenceable, type Citation } from '#lib/document/academic.js';
 import { Extension } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
@@ -116,13 +116,11 @@ export type Section = {
 	position: number;
 };
 
-const names = { figure: 'Figure', table: 'Table', equation: 'Equation' };
-
-// Lists what a cross-reference can point to. Figures, tables and equations sit below their section and
-// are counted in document order, as Typst numbers them.
+// Lists what a cross-reference can point to. Numbered blocks sit below their section and are
+// counted by type in document order, as Typst counts them.
 export function listSections(doc: Node) {
 	const sections: Section[] = [];
-	const counts = { figure: 0, table: 0, equation: 0 };
+	const counts: Record<string, number> = {};
 	let headings: number[] = [];
 	let level = 0;
 	doc.descendants((node, pos) => {
@@ -134,12 +132,14 @@ export function listSections(doc: Node) {
 			headings[level - 1]++;
 			const title = node.textContent || 'Untitled section';
 			sections.push({ id, level, title, counts: headings, position: pos + 1 });
-		} else if (kind === 'figure' || kind === 'table' || kind === 'equation') {
+		} else if (Object.hasOwn(numbered, kind)) {
+			const { label, detail } = numbered[kind];
+			counts[kind] = (counts[kind] ?? 0) + 1;
 			sections.push({
 				id,
 				level: level + 1,
-				title: names[kind] + ' ' + ++counts[kind],
-				detail: String((kind === 'equation' ? node.attrs.source : node.attrs.caption) ?? ''),
+				title: label + ' ' + counts[kind],
+				detail: String(node.attrs[detail] ?? ''),
 				position: pos
 			});
 		}

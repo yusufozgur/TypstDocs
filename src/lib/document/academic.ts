@@ -11,7 +11,13 @@ export const blocks = {
 	bibliography: 'References'
 };
 export const singletons = ['authors', 'contents', 'abstract'];
-export const referenceable = ['heading', 'equation', 'figure', 'table'];
+// Blocks that are numbered by type, with the attribute that describes each one in the outline.
+export const numbered: Record<string, { label: string; detail: string }> = {
+	figure: { label: 'Figure', detail: 'caption' },
+	table: { label: 'Table', detail: 'caption' },
+	equation: { label: 'Equation', detail: 'source' }
+};
+export const referenceable = ['heading', ...Object.keys(numbered)];
 
 export type Citation = { key: string; form: 'parenthetical' | 'prose'; supplement: string };
 
