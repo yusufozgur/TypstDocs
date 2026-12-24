@@ -6,8 +6,10 @@
 	let {
 		workspace,
 		explorer,
-		onfile
-	}: { workspace: string; explorer: Explorer; onfile: (path: string) => void } = $props();
+		onfile,
+		extension
+	}: { workspace: string; explorer: Explorer; onfile: (path: string) => void; extension?: string } =
+		$props();
 	let tree: HTMLDivElement;
 	onMount(() => {
 		if (!explorer.folders.size) void explorer.expand('.');
@@ -56,7 +58,7 @@
 		type="button"
 		class={['row', { root: !parent, manuscript: item.name.endsWith('.typdoc') }]}
 		data-path={item.path}
-		draggable={image || item.name.endsWith('.bib')}
+		draggable={image || item.name.toLowerCase().endsWith('.bib')}
 		ondragstart={(event) => event.dataTransfer?.setData('application/x-typstdocs-file', item.path)}
 		data-parent={parent}
 		aria-expanded={folder ? !!info : undefined}
@@ -104,7 +106,9 @@
 				</p>
 			{:else if !info.entries.length}<p>Empty folder</p>
 			{:else}
-				{#each info.entries as child (child.path)}
+				{#each info.entries.filter((entry) => !extension || entry.kind === 'directory' || entry.name
+							.toLowerCase()
+							.endsWith(extension)) as child (child.path)}
 					{@render row(child, item.path)}
 				{/each}
 			{/if}

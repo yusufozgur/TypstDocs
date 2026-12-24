@@ -18,6 +18,14 @@
 	let split = $state('');
 	let secondary = $state(false);
 	let bibs = $state('');
+	let bibVersion = $state(0);
+	const elements = Object.entries({
+		h1: 'Heading 1',
+		h2: 'Heading 2',
+		paragraph: 'Paragraph',
+		...blocks,
+		footnote: 'Footnote'
+	}).filter(([kind]) => kind !== 'bibliography');
 	let second = $state.raw<EditorHandle>();
 	async function unsplit() {
 		if (second && !(await second.close())) return;
@@ -85,7 +93,7 @@
 	{#snippet right(tab)}
 		{#if tab === 2}
 			<div class="samples">
-				{#each Object.entries( { h1: 'Heading 1', h2: 'Heading 2', paragraph: 'Paragraph', ...blocks, citation: 'Citation', footnote: 'Footnote' } ) as [kind, label] (kind)}<button
+				{#each elements as [kind, label] (kind)}<button
 						type="button"
 						class="text-left hover:underline"
 						draggable="true"
@@ -101,19 +109,35 @@
 		{:else if tab === 1 && (secondary ? split : active).endsWith('.typdoc')}<References
 				path={secondary ? split : active}
 				{bibs}
+				{bibVersion}
+				place={() => (secondary ? second : editors[active])?.insert('bibliography')}
 				insert={(key: string) => (secondary ? second : editors[active])?.insert('citation', key)}
 			/>
 		{:else if tab === 0 && (secondary ? split : active).endsWith('.typdoc') && sections.length}
-			{#each sections as section (section.id)}<button
-					type="button"
-					class="block py-2 text-left hover:underline"
-					style:padding-left={(section.level - 1) * 10 + 'px'}
-					draggable="true"
-					ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-ref', section.id)}
-					onclick={() => (secondary ? second : editors[active])?.jump(section.position)}
-				>
-					{section.title}
-				</button>{/each}
+			{#each sections as section (section.id)}
+				<div class="outline-row" style:padding-left={(section.level - 1) * 10 + 'px'}>
+					<button
+						type="button"
+						class="outline-target py-2 text-left hover:underline"
+						draggable="true"
+						ondragstart={(event) =>
+							event.dataTransfer?.setData('application/x-typstdocs-ref', section.id)}
+						onclick={() => (secondary ? second : editors[active])?.jump(section.position)}
+					>
+						{section.title}
+					</button>
+					<button
+						type="button"
+						class="insert-reference"
+						title={'Insert reference to ' + section.title}
+						aria-label={'Insert reference to ' + section.title}
+						onclick={() =>
+							(secondary ? second : editors[active])?.insert('crossReference', section.id)}
+					>
+						↗
+					</button>
+				</div>
+			{/each}
 		{:else}
 			<p>{tab === 0 ? 'Section headings will appear here.' : 'Cited works will appear here.'}</p>
 		{/if}
@@ -169,6 +193,8 @@
 						workspaceId={data.workspaceId}
 						active={active === path && !secondary}
 						onrefs={(value: string) => (bibs = value)}
+						onbibchange={() => (bibVersion += 1)}
+						onfileschange={() => explorer.refresh()}
 						onoutline={(items: Section[]) => (sections = items)}
 						{path}
 						bind:this={editors[path]}
@@ -188,6 +214,8 @@
 						active={secondary}
 						onoutline={(items: Section[]) => (sections = items)}
 						onrefs={(value: string) => (bibs = value)}
+						onbibchange={() => (bibVersion += 1)}
+						onfileschange={() => explorer.refresh()}
 						bind:this={second}
 					/>{:else}<ImagePreview path={split} />{/if}
 			</article>{/if}
@@ -271,6 +299,23 @@
 		font-size: 13px;
 		line-height: 1.65;
 		overflow-wrap: anywhere;
+	}
+	.outline-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px;
+	}
+	.outline-target {
+		overflow-wrap: anywhere;
+	}
+	.insert-reference {
+		padding: 4px;
+		border-radius: 4px;
+		color: var(--muted);
+	}
+	.insert-reference:hover {
+		background: var(--hover);
 	}
 	.samples {
 		display: grid;

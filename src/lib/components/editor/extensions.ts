@@ -1,10 +1,37 @@
 import { referenceable } from '#lib/document/academic.js';
 import { Extension } from '@tiptap/core';
+import type { Node } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { tableEditing } from '@tiptap/pm/tables';
 import { preparePaste } from './clipboard.js';
 import { structureShortcuts } from './structure-commands.js';
 import { history, undo, redo } from '@tiptap/pm/history';
+
+export function referenceTitle(node: Node) {
+	if (node.type.name === 'heading') return node.textContent || 'Untitled section';
+	if (node.type.name === 'figure') return String(node.attrs.caption || 'Figure');
+	return 'Equation';
+}
+
+function referenceDecorations(doc: Node) {
+	const titles = new Map<string, string>();
+	const references: { pos: number; node: Node }[] = [];
+	doc.descendants((node, pos) => {
+		if (referenceable.includes(node.type.name))
+			titles.set(String(node.attrs.id), referenceTitle(node));
+		else if (node.type.name === 'crossReference') references.push({ pos, node });
+	});
+	return DecorationSet.create(
+		doc,
+		references.map(({ pos, node }) =>
+			Decoration.node(pos, pos + node.nodeSize, {
+				'data-reference-title':
+					'[' + (titles.get(String(node.attrs.target)) ?? 'Missing reference') + ']'
+			})
+		)
+	);
+}
 
 export const editing = Extension.create({
 	name: 'editing',
@@ -12,6 +39,18 @@ export const editing = Extension.create({
 		return [
 			history(),
 			tableEditing(),
+			new Plugin<DecorationSet>({
+				state: {
+					init: (_config, state) => referenceDecorations(state.doc),
+					apply: (transaction, decorations) =>
+						transaction.docChanged ? referenceDecorations(transaction.doc) : decorations
+				},
+				props: {
+					decorations(state) {
+						return this.getState(state);
+					}
+				}
+			}),
 			new Plugin({
 				props: {
 					transformPasted: (slice, view) => preparePaste(slice, view.state.doc)

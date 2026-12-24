@@ -196,6 +196,19 @@ a figure. Dropping it into a figure adds a panel. Store relative sizes and
 explicit row breaks so authors can split a row using a subtle break control.
 Generate panel labels in reading order and keep captions editable.
 
+### Bibliography and cross-references
+
+Document settings selects or creates a workspace BibTeX file and stores its
+manuscript-relative path. Existing documents with multiple bibliography paths
+retain them until the author selects a replacement. The source editor saves
+explicitly and keeps its draft when the file revision on disk has changed.
+BibTeX writes reuse atomic file replacement with a short-lived sidecar lock.
+
+The References pane uses the manuscript's bibliography paths for citation keys
+and lets the author place the bibliography block by clicking or dragging. The
+outline inserts references to stable IDs. The editor displays target names,
+while Typst resolves native heading, figure and equation numbering in PDF.
+
 ### Preview
 
 Preview temporarily replaces the editor. Restore the selection and scroll

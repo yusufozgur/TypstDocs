@@ -2,16 +2,18 @@
 	import { onMount, untrack } from 'svelte';
 	import { Editor } from '@tiptap/core';
 	import { NodeSelection } from '@tiptap/pm/state';
-	import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+	import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+	import { dropPoint } from '@tiptap/pm/transform';
 	import { blocks, singletons, referenceable } from '#lib/document/academic.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
 	import type { Panel } from '#lib/document/typdoc.generated.js';
-	import { editing, styles, type Section } from './extensions.js';
+	import { editing, referenceTitle, styles, type Section } from './extensions.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
 	import { renderEquations } from './equations.js';
 	import EditorToolbar from './EditorToolbar.svelte';
+	import DocumentSettings from './DocumentSettings.svelte';
 	import EditorInspectors from './EditorInspectors.svelte';
 	import EditorStatus from './EditorStatus.svelte';
 	import Preview from './Preview.svelte';
@@ -22,12 +24,16 @@
 		path: documentPath,
 		active,
 		onoutline,
-		onrefs
+		onrefs,
+		onbibchange,
+		onfileschange
 	}: {
 		workspaceId: string;
 		path: string;
 		active: boolean;
 		onrefs: (bibs: string) => void;
+		onbibchange: () => void;
+		onfileschange: () => void;
 		onoutline: (sections: Section[]) => void;
 	} = $props();
 	let host: HTMLDivElement;
@@ -45,6 +51,7 @@
 	let caption = $state('');
 	let panels = $state.raw<Panel[]>([]);
 	let metadata = $state(false);
+	let bibDirty = $state(false);
 	let scroll = 0;
 
 	// Each mounted pane is bound to a single document until it closes.
@@ -140,7 +147,17 @@
 	export function insert(name: string, value?: string) {
 		if (!editor || !session.token || publishing.preview) return;
 		const e = editor;
-		if (singletons.includes(name) && e.getJSON().content?.some((n) => n.type === name)) return;
+		if (name === 'crossReference' && !sections.some((section) => section.id === value)) return;
+		if (singletons.includes(name)) {
+			let existing: number | undefined;
+			e.state.doc.forEach((node, position) => {
+				if (node.type.name === name) existing = position;
+			});
+			if (existing !== undefined) {
+				if (name === 'bibliography') jump(existing);
+				return;
+			}
+		}
 		const selected = e.state.selection;
 		if (selected instanceof NodeSelection) {
 			const after = selected.to;
@@ -169,7 +186,7 @@
 			return;
 		}
 		if (name === 'citation' || name === 'footnote' || name === 'crossReference') {
-			const text = value ?? prompt(name === 'citation' ? 'BibTeX key' : 'Footnote');
+			const text = name === 'footnote' ? (value ?? prompt('Footnote')) : value;
 			if (text)
 				e.chain()
 					.focus()
@@ -203,10 +220,8 @@
 		const target = event.dataTransfer?.getData('application/x-typstdocs-ref');
 		if (!editor || !session.token || (!asset && !kind && !target && !cite)) return false;
 		event.preventDefault();
-		if (asset?.endsWith('.bib')) {
-			session.bibs = [
-				...new Set([...session.bibs.split('\n').filter(Boolean), relative(asset)])
-			].join('\n');
+		if (asset && /\.bib$/i.test(asset)) {
+			session.bibs = relative(asset);
 			metadata = true;
 			session.changed();
 			return true;
@@ -222,6 +237,25 @@
 			}
 		}
 		const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+		if (kind === 'bibliography' && hit) {
+			const e = editor;
+			const tr = e.state.tr;
+			e.state.doc.forEach((node, position) => {
+				if (node.type.name === 'bibliography') tr.delete(position, position + node.nodeSize);
+			});
+			const node = e.schema.nodes.bibliography.create();
+			const position = dropPoint(
+				tr.doc,
+				tr.mapping.map(hit.pos),
+				new Slice(Fragment.from(node), 0, 0)
+			);
+			if (position !== null) {
+				tr.insert(position, node).setSelection(NodeSelection.create(tr.doc, position));
+				e.view.dispatch(tr.scrollIntoView());
+				e.view.focus();
+			}
+			return true;
+		}
 		if (hit) editor.commands.setTextSelection(hit.pos);
 		if (asset) insert('figure', relative(asset));
 		else if (cite) insert('citation', cite);
@@ -245,11 +279,7 @@
 				next.push({
 					id: node.attrs.id as string,
 					level: Number(node.attrs.level ?? 1),
-					title:
-						node.textContent ||
-						(node.type.name === 'heading'
-							? 'Untitled section'
-							: String(node.attrs.caption || node.type.name)),
+					title: referenceTitle(node),
 					position: pos + (node.type.name === 'heading' ? 1 : 0)
 				});
 		});
@@ -272,7 +302,9 @@
 		editor?.chain().focus().setTextSelection(pos).scrollIntoView().run();
 	}
 
-	export function close() {
+	export async function close() {
+		if (bibDirty && !confirm('Close the manuscript and discard unsaved BibTeX edits?'))
+			return false;
 		return session.close();
 	}
 
@@ -302,7 +334,7 @@
 <svelte:window
 	onkeydown={shortcut}
 	onbeforeunload={(event: BeforeUnloadEvent) => {
-		if (session.dirty) event.preventDefault();
+		if (session.dirty || bibDirty) event.preventDefault();
 	}}
 	onpagehide={() => session.pageHide()}
 />
@@ -317,8 +349,21 @@
 	insertMath={() => insert('inlineEquation')}
 	toggleFind={() => (findOpen = !findOpen)}
 	{togglePreview}
-	toggleDetails={() => (metadata = !metadata)}
+	toggleSettings={() => (metadata = !metadata)}
+	settingsOpen={metadata}
 />
+{#if editor}
+	<div hidden={!metadata || !!publishing.preview}>
+		<DocumentSettings
+			{session}
+			{path}
+			{relative}
+			changed={onbibchange}
+			filesChanged={onfileschange}
+			bind:dirty={bibDirty}
+		/>
+	</div>
+{/if}
 {#if session.problem}<p role="alert">{session.problem}</p>{/if}
 {#if publishing.preview}
 	<Preview {publishing} />
@@ -334,7 +379,7 @@
 			}}
 		/>
 	{/if}
-	<EditorInspectors {session} {metadata} {chosen} {source} {caption} {panels} {update} />
+	<EditorInspectors {session} {chosen} {source} {caption} {panels} {update} />
 {/if}
 <div class="sheet" hidden={!editor || publishing.preview}>
 	<input
@@ -376,6 +421,12 @@
 	.sheet :global(span[data-kind]) {
 		padding: 1px 3px;
 		font-size: 0.85em;
+	}
+	.sheet :global([data-reference-title] > span) {
+		display: none;
+	}
+	.sheet :global([data-reference-title]::after) {
+		content: attr(data-reference-title);
 	}
 	small {
 		color: var(--muted);

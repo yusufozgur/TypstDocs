@@ -1,10 +1,22 @@
 <script lang="ts">
-	let { path, bibs, insert }: { path: string; bibs: string; insert: (key: string) => void } =
-		$props();
+	let {
+		path,
+		bibs,
+		bibVersion,
+		insert,
+		place
+	}: {
+		path: string;
+		bibs: string;
+		bibVersion: number;
+		insert: (key: string) => void;
+		place: () => void;
+	} = $props();
 	let keys = $state<string[]>([]);
 	let issue = $state('');
 	let query = $state('');
 	$effect(() => {
+		void bibVersion;
 		const abort = new AbortController();
 		const files = bibs.split('\n').filter(Boolean);
 		const current = path;
@@ -35,8 +47,21 @@
 	});
 </script>
 
+{#if bibs}
+	<button
+		class="placement"
+		type="button"
+		title="Click to insert or drag to position the bibliography"
+		draggable="true"
+		ondragstart={(event) =>
+			event.dataTransfer?.setData('application/x-typstdocs-kind', 'bibliography')}
+		onclick={place}
+	>
+		Place bibliography
+	</button>
+{/if}
 {#if issue}<p role="alert">{issue}</p>
-{:else if !bibs}<p>Drag a .bib file into the manuscript or add its path under Details.</p>
+{:else if !bibs}<p>Choose a .bib file in Document settings or drag one into the manuscript.</p>
 {:else}
 	<input placeholder="Search citation keys" aria-label="Search citation keys" bind:value={query} />
 	{#each keys.filter((k) => k.toLowerCase().includes(query.toLowerCase())) as key (key)}
@@ -70,6 +95,11 @@
 		background: white;
 		border-radius: 4px;
 		margin-bottom: 6px;
+	}
+	.placement {
+		border: 1px solid var(--line);
+		border-radius: 4px;
+		margin-bottom: 8px;
 	}
 	button:hover {
 		background: var(--hover);

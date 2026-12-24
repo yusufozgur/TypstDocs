@@ -166,7 +166,11 @@ export const academic = [
 				},
 				renderHTML({ node }) {
 					const value = String(node.attrs[key]);
-					return ['span', { 'data-kind': name, 'data-value': value }, '[' + value + ']'];
+					return [
+						'span',
+						{ 'data-kind': name, 'data-value': value },
+						name === 'crossReference' ? ['span', '[' + value + ']'] : '[' + value + ']'
+					];
 				}
 			})
 	)

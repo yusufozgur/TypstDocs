@@ -15,7 +15,7 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await body.click();
 		await page.keyboard.type('Introduction');
 		await page.getByLabel('Block style').selectOption('1');
-		await page.getByRole('button', { name: 'Introduction' }).click();
+		await page.getByRole('button', { name: 'Introduction', exact: true }).click();
 		await page.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await page.getByLabel('Close ' + path).click();
@@ -136,6 +136,23 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await page.getByRole('tab', { name: 'References' }).click();
 		await page.getByRole('button', { name: 'testkey' }).click();
 		await expect(body.getByText('[testkey]')).toBeVisible();
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await page.getByRole('button', { name: 'Insert reference to Optics' }).click();
+		await expect(body.locator('[data-reference-title="[Optics]"]')).toBeVisible();
+		await body.press('End');
+		await body.press('Enter');
+		await page.keyboard.type('Methods');
+		await page.getByLabel('Block style').selectOption('1');
+		await body.press('End');
+		await body.press('Enter');
+		await page.getByRole('button', { name: 'Insert reference to Methods' }).click();
+		await expect(body.locator('[data-reference-title="[Methods]"]')).toBeVisible();
+		await page.getByRole('tab', { name: 'References' }).click();
+		const placement = page.getByRole('button', { name: 'Place bibliography' });
+		await placement.click();
+		await expect(body.locator('[data-kind="bibliography"]')).toHaveCount(1);
+		await placement.dragTo(body.locator('h1'));
+		await expect(body.locator('[data-kind="bibliography"]')).toHaveCount(1);
 		await expect(figure).toBeVisible();
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await page.getByText('Preview', { exact: true }).click();
@@ -147,6 +164,61 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(body).toHaveCount(0);
 	} finally {
 		for (const f of [path, image, bib]) await rm(f, { force: true });
+	}
+});
+
+test('selects and edits a BibTeX file, refreshes citation keys and preserves conflicting edits', async ({
+	page
+}) => {
+	const base = 'test-' + randomUUID();
+	const path = base + '.typdoc';
+	const bib = base + '.bib';
+	const existing = base + '-existing.bib';
+	const entry = '@book{newkey, title={A Book}, author={Test, Alice}, year={2020}}';
+	await writeFile(existing, '@book{existingkey, title={Existing}}', { flag: 'wx' });
+	try {
+		await page.goto('/');
+		await page.locator('nav').getByLabel('New manuscript').click();
+		await page.getByLabel('Filename').fill(path);
+		await page.getByRole('button', { name: 'Create', exact: true }).click();
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await page.getByRole('button', { name: 'Document settings' }).click();
+		const settings = page.getByRole('region', { name: 'Document settings' });
+		await settings.getByRole('button', { name: 'Browse workspace' }).click();
+		await settings.getByRole('button', { name: existing, exact: true }).click();
+		const source = page.getByLabel('BibTeX source');
+		await expect(source).toHaveValue('@book{existingkey, title={Existing}}');
+		await page.getByRole('tab', { name: 'References' }).click();
+		await expect(page.getByRole('button', { name: 'existingkey' })).toBeVisible();
+		await page.getByLabel('BibTeX file').fill(bib);
+		await page.getByRole('button', { name: 'Use or create file' }).click();
+		await expect(source).toHaveValue('');
+		await expect.poll(() => readFile(bib, 'utf8')).toBe('');
+		await source.fill(entry);
+		await source.press('Control+s');
+		const citation = page.getByRole('button', { name: 'newkey' });
+		await expect(citation).toBeVisible();
+		await expect(page.getByRole('button', { name: 'existingkey' })).toHaveCount(0);
+		await page.getByRole('button', { name: 'Document settings' }).click();
+		await citation.dragTo(body);
+		await expect(body.getByText('[newkey]')).toBeVisible();
+		await page.getByRole('button', { name: 'Document settings' }).click();
+		await writeFile(bib, entry + '\n% externally edited');
+		const draft = entry + '\n% editor draft';
+		await source.fill(draft);
+		await page.getByRole('button', { name: 'Save BibTeX' }).click();
+		await expect(page.getByRole('alert')).toContainText('changed on disk');
+		await expect(source).toHaveValue(draft);
+		expect(await readFile(bib, 'utf8')).toBe(entry + '\n% externally edited');
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		const document = JSON.parse(await readFile(path, 'utf8')) as { bibliographies: string[] };
+		expect(document.bibliographies).toEqual([bib]);
+		page.once('dialog', (dialog) => dialog.accept());
+		await page.getByLabel('Close ' + path).click();
+		await expect(body).toHaveCount(0);
+	} finally {
+		for (const file of [path, bib, existing]) await rm(file, { force: true });
 	}
 });
 

@@ -15,7 +15,8 @@ import {
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { test, expect, onTestFinished } from 'vitest';
-import { documents, RevisionConflict } from '../../src/lib/server/documents.js';
+import { documents } from '../../src/lib/server/documents.js';
+import { RevisionConflict } from '../../src/lib/server/file-revisions.js';
 import { openWorkspace } from '../../src/lib/server/workspace.js';
 
 const path = 'papers/one.typdoc';

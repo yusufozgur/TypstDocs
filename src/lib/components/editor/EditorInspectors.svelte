@@ -4,7 +4,6 @@
 
 	let {
 		session,
-		metadata,
 		chosen,
 		source,
 		caption,
@@ -12,7 +11,6 @@
 		update
 	}: {
 		session: ManuscriptSession;
-		metadata: boolean;
 		chosen: string;
 		source: string;
 		caption: string;
@@ -21,22 +19,6 @@
 	} = $props();
 </script>
 
-{#if metadata}
-	<div class="properties">
-		<label>
-			Authors · one per line<textarea
-				readonly={!session.token}
-				bind:value={session.authors}
-				oninput={() => session.changed()}></textarea>
-		</label>
-		<label>
-			Bibliographies · relative paths<textarea
-				readonly={!session.token}
-				bind:value={session.bibs}
-				oninput={() => session.changed()}></textarea>
-		</label>
-	</div>
-{/if}
 {#if chosen === 'equation' || chosen === 'inlineEquation'}
 	<div class="properties">
 		<label>
@@ -102,7 +84,7 @@
 		max-width: 740px;
 		margin: 0 auto 12px;
 	}
-	.properties :is(input, textarea) {
+	.properties input {
 		display: block;
 		width: 100%;
 		font: 14px monospace;

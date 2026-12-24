@@ -1,6 +1,7 @@
 import { acquire, exclusive, fileFor, release, withLease } from './locks.js';
-import { createHash, randomUUID } from 'node:crypto';
-import { link, lstat, open, readFile, rename, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { publish, revision } from './file-revisions.js';
+import { lstat, readFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { createDocument } from '../document/defaults.js';
 import {
@@ -10,53 +11,6 @@ import {
 	type TypDoc
 } from '../document/schema.js';
 import type { openWorkspace } from './workspace.js';
-
-function revision(bytes: Buffer) {
-	return createHash('sha256').update(bytes).digest('hex');
-}
-
-export class RevisionConflict extends Error {
-	constructor() {
-		super('Document changed on disk. Reload before saving.');
-	}
-}
-
-async function publish(file: string, bytes: Buffer, expected?: string) {
-	const temp = join(dirname(file), '.typstdocs-' + randomUUID() + '.tmp');
-	const handle = await open(temp, 'wx', 0o600);
-	let moved = false;
-	try {
-		try {
-			await handle.writeFile(bytes);
-			if (expected !== undefined) {
-				const info = await lstat(file);
-				if (!info.isFile()) throw new Error('Expected a regular file.');
-				await handle.chmod(info.mode & 0o777);
-			}
-			await handle.sync();
-		} finally {
-			await handle.close();
-		}
-		if (expected === undefined) {
-			// A hard link publishes the complete file only if the name is still free.
-			await link(temp, file);
-		} else {
-			const previous = await readFile(file);
-			if (revision(previous) !== expected) throw new RevisionConflict();
-			const stored = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(previous)) as {
-				schemaVersion: number;
-			};
-			if (stored.schemaVersion < schemaVersion) {
-				await publish(file + '.v' + stored.schemaVersion + '.' + randomUUID() + '.bak', previous);
-				if (revision(await readFile(file)) !== expected) throw new RevisionConflict();
-			}
-			await rename(temp, file);
-			moved = true;
-		}
-	} finally {
-		if (!moved) await unlink(temp);
-	}
-}
 
 export function documents(workspace: Awaited<ReturnType<typeof openWorkspace>>) {
 	async function existing(path: string) {
@@ -85,7 +39,14 @@ export function documents(workspace: Awaited<ReturnType<typeof openWorkspace>>) 
 		const file = fileFor(token);
 		await withLease(file, token, async () => {
 			if ((await existing(path)) !== file) throw new Error('Document path changed.');
-			await publish(file, bytes, expectedRevision);
+			await publish(file, bytes, expectedRevision, async (previous) => {
+				const stored = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(previous)) as {
+					schemaVersion: number;
+				};
+				if (stored.schemaVersion < schemaVersion) {
+					await publish(file + '.v' + stored.schemaVersion + '.' + randomUUID() + '.bak', previous);
+				}
+			});
 		});
 		return revision(bytes);
 	}

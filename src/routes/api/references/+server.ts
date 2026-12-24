@@ -10,7 +10,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	const keys = new Set<string>();
 	try {
 		for (const file of files) {
-			if (!file.endsWith('.bib')) return new Response(null, { status: 400 });
+			if (!file.toLowerCase().endsWith('.bib')) return new Response(null, { status: 400 });
 			const text = (await workspace.read(join(root, file))).toString('utf8');
 			for (const match of text.matchAll(
 				/^\s*@(?!comment\b|string\b|preamble\b)[\w-]+\s*[{(]\s*([^,\s{}]+)\s*,/gim

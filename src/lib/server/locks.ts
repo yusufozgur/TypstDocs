@@ -62,6 +62,17 @@ export async function exclusive<T>(file: string, action: () => Promise<T> | T) {
 	}
 }
 
+export function withFileLock<T>(file: string, action: () => Promise<T>) {
+	return exclusive(file, async () => {
+		const lock = sidecar(file);
+		try {
+			return await action();
+		} finally {
+			lock.release();
+		}
+	});
+}
+
 function drop(file: string, lease: Lease) {
 	clearTimeout(lease.timer);
 	leases.delete(file);

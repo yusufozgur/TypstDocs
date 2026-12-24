@@ -1,5 +1,6 @@
 import { json } from '@sveltejs/kit';
-import { documents, RevisionConflict } from '#lib/server/documents.js';
+import { documents } from '#lib/server/documents.js';
+import { RevisionConflict } from '#lib/server/file-revisions.js';
 import { DocumentBusy } from '#lib/server/locks.js';
 import { openWorkspace } from '#lib/server/workspace.js';
 import type { TypDoc } from '#lib/document/schema.js';

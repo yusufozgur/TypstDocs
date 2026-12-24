@@ -8,7 +8,7 @@ export type WorkspaceEntry = {
 };
 
 function isLock(name: string) {
-	return name.startsWith('.') && name.endsWith('.typdoc.lock');
+	return name.startsWith('.') && /\.(typdoc|bib)\.lock$/i.test(name);
 }
 
 // Reject both lexical escapes and links that resolve outside the workspace.

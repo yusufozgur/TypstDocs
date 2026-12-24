@@ -23,7 +23,8 @@
 		insertMath,
 		toggleFind,
 		togglePreview,
-		toggleDetails
+		toggleSettings,
+		settingsOpen
 	}: {
 		editor: Editor | undefined;
 		session: ManuscriptSession;
@@ -34,7 +35,8 @@
 		insertMath: () => void;
 		toggleFind: () => void;
 		togglePreview: () => void;
-		toggleDetails: () => void;
+		toggleSettings: () => void;
+		settingsOpen: boolean;
 	} = $props();
 </script>
 
@@ -151,8 +153,28 @@
 			</button>
 		</fieldset>
 	{/if}
-	{#if editor && !publishing.preview}<button type="button" onclick={toggleDetails}>
-			Details
+	{#if editor && !publishing.preview}<button
+			type="button"
+			aria-label="Document settings"
+			title="Document settings"
+			aria-expanded={settingsOpen}
+			onclick={toggleSettings}
+		>
+			<svg
+				width="17"
+				height="17"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.6"
+				aria-hidden="true"
+			>
+				<path
+					stroke-linejoin="round"
+					d="m10 3-.6 2.5-1.6.9-2.5-.7-2 3.5 1.9 1.8v2l-1.9 1.8 2 3.5 2.5-.7 1.6.9.6 2.5h4l.6-2.5 1.6-.9 2.5.7 2-3.5-1.9-1.8v-2l1.9-1.8-2-3.5-2.5.7-1.6-.9L14 3z"
+				/>
+				<circle cx="12" cy="12" r="3" />
+			</svg>
 		</button>
 		<button type="button" onclick={toggleFind}>Find</button>
 	{/if}
