@@ -8,6 +8,9 @@ the new typesetting language called Typst, which keeps the outputs much easily
 customizable. If one wishes to customize their exports even further, there is an
 option to export a Typst project directly.
 
+You can **[try the demo in your
+browser](https://yusufozgur.github.io/TypstDocs/?open=example.typdoc)**.
+
 <img src="docs/typstdocs-editor.png" alt="TypstDocs editor showing the first and second halves of the example manuscript" width="840">
 
 Figure 1: TypstDocs, editor mode.
