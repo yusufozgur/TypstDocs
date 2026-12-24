@@ -45,7 +45,13 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await page.locator('aside').getByRole('button', { name: path }).click();
 		await expect(body.getByRole('heading', { name: 'Introduction' })).toBeVisible();
 		await expect(titles).toHaveText(['Light & λ', 'Second title']);
-		await page.getByRole('button', { name: 'Preview', exact: true }).click();
+		const previewButton = page.getByRole('button', { name: 'Preview', exact: true });
+		await expect(previewButton).toBeVisible();
+		const previewTooltip = page.getByText('Preview', { exact: true });
+		await expect(previewTooltip).toBeHidden();
+		await previewButton.hover();
+		await expect(previewTooltip).toBeInViewport();
+		await previewButton.click();
 		const back = page.getByRole('button', { name: 'Back to editor', exact: true });
 		await expect(back).toBeInViewport();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
@@ -87,7 +93,7 @@ test('autosaves and fences the prior writer after takeover', async ({ page, cont
 		await second.locator('aside').getByRole('button', { name: path }).click();
 		const recoveredTitle = second.locator('[data-kind="title"]');
 		await expect(recoveredTitle).toHaveText('Saved via debounce');
-		await second.getByText('Take control').click();
+		await second.getByRole('button', { name: 'Take control' }).click();
 		await expect(second.getByRole('status')).toHaveText('Saved');
 		await page.locator('[data-kind="title"]').fill('Recovered title');
 		await expect(page.getByText('Download unsaved copy')).toBeVisible();
@@ -184,7 +190,7 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(body.locator('[data-kind="bibliography"]')).toHaveCount(1);
 		await expect(figure).toBeVisible();
 		await expect(page.getByRole('status')).toHaveText('Saved');
-		await page.getByText('Preview', { exact: true }).click();
+		await page.getByRole('button', { name: 'Preview', exact: true }).click();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
 		await file.click();
 		const imagePreview = page

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Editor } from '@tiptap/core';
+	import ToolbarControl from './ToolbarControl.svelte';
 	import type { Level } from '@tiptap/extension-heading';
 	import { undo, redo } from '@tiptap/pm/history';
 	import { styles } from './extensions.js';
@@ -12,6 +13,8 @@
 		toggleCodeBlock,
 		toggleList
 	} from './structure-commands.js';
+
+	type SelectEvent = Event & { currentTarget: HTMLSelectElement };
 
 	let {
 		editor,
@@ -38,203 +41,199 @@
 		toggleSettings: () => void;
 		settingsOpen: boolean;
 	} = $props();
+
+	const blockStyles = [
+		{ value: '0', label: 'Paragraph' },
+		...[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: 'Heading ' + n }))
+	];
+	const tableOptions = [
+		{ value: '', label: 'Table actions' },
+		...Object.keys(tableActions).map((label) => ({ value: label, label }))
+	];
+	const templates = [
+		{ value: 'default', label: 'Default' },
+		{ value: 'preprint', label: 'Preprint' }
+	];
+	const markNames = {
+		bold: 'Bold',
+		italic: 'Italic',
+		superscript: 'Superscript',
+		subscript: 'Subscript'
+	};
+	const headingSymbols = ['¶', 'H₁', 'H₂', 'H₃', 'H₄', 'H₅', 'H₆'];
 </script>
 
 <div class="tools">
 	{#if publishing.preview}
-		<button class="back" type="button" onclick={togglePreview}>
-			<span aria-hidden="true">←</span> Back to editor
-		</button>
+		<ToolbarControl label="Back to editor" icon="back" emphasized onclick={togglePreview} />
 	{/if}
 	{#if editor && !publishing.preview}
 		<fieldset disabled={!session.token}>
-			<select
-				aria-label="Block style"
-				value={format}
-				onchange={(event) => {
-					const level = Number(event.currentTarget.value);
-					if (level)
-						editor
-							?.chain()
-							.focus()
-							.setHeading({ level: level as Level })
-							.run();
-					else editor?.chain().focus().setParagraph().run();
-				}}
-			>
-				<option value="0">Paragraph</option>
-				{#each [1, 2, 3, 4, 5, 6] as n (n)}<option value={String(n)}>Heading {n}</option>{/each}
-			</select>
-			{#each styles as [mark, label] (mark)}
-				<button
-					type="button"
-					aria-label={mark}
-					title={mark}
-					aria-pressed={marks.includes(mark)}
-					onclick={() => editor?.chain().focus().toggleMark(mark).run()}
-				>
-					{label}
-				</button>
-			{/each}
-			<button
-				type="button"
-				onclick={() => {
-					editor?.commands.focus();
-					if (editor) toggleList(editor, 'bulletList');
-				}}
-			>
-				Bulleted list
-			</button>
-			<button
-				type="button"
-				onclick={() => {
-					editor?.commands.focus();
-					if (editor) toggleList(editor, 'orderedList');
-				}}
-			>
-				Numbered list
-			</button>
-			<button type="button" onclick={() => editor?.chain().focus().toggleWrap('blockquote').run()}>
-				Block quote
-			</button>
-			<button
-				type="button"
-				onclick={() => {
-					if (editor) toggleCodeBlock(editor);
-				}}
-			>
-				Code block
-			</button>
-			<button
-				type="button"
-				onclick={() => {
-					if (editor) {
-						editor.commands.focus();
-						insertTable(editor);
-					}
-				}}
-			>
-				Insert table
-			</button>
-			<button type="button" onclick={insertMath}>Inline math</button>
-			{#if inTable}
-				<select
-					aria-label="Table actions"
-					value=""
-					onchange={(event) => {
-						const command = tableActions[event.currentTarget.value as keyof typeof tableActions];
-						event.currentTarget.value = '';
-						if (editor && command) {
+			<div class="group">
+				<ToolbarControl
+					label="Block style"
+					symbol={headingSymbols[Number(format)] ?? '¶'}
+					options={blockStyles}
+					value={format}
+					onchange={(event: SelectEvent) => {
+						const level = Number(event.currentTarget.value);
+						if (level)
+							editor
+								?.chain()
+								.focus()
+								.setHeading({ level: level as Level })
+								.run();
+						else editor?.chain().focus().setParagraph().run();
+					}}
+				/>
+				{#each styles as [mark, symbol] (mark)}
+					<ToolbarControl
+						label={markNames[mark]}
+						{symbol}
+						pressed={marks.includes(mark)}
+						onclick={() => editor?.chain().focus().toggleMark(mark).run()}
+					/>
+				{/each}
+			</div>
+			<div class="group">
+				<ToolbarControl
+					label="Bulleted list"
+					icon="bulletList"
+					onclick={() => {
+						editor?.commands.focus();
+						if (editor) toggleList(editor, 'bulletList');
+					}}
+				/>
+				<ToolbarControl
+					label="Numbered list"
+					icon="orderedList"
+					onclick={() => {
+						editor?.commands.focus();
+						if (editor) toggleList(editor, 'orderedList');
+					}}
+				/>
+				<ToolbarControl
+					label="Block quote"
+					icon="quote"
+					onclick={() => editor?.chain().focus().toggleWrap('blockquote').run()}
+				/>
+				<ToolbarControl
+					label="Code block"
+					icon="code"
+					onclick={() => {
+						if (editor) toggleCodeBlock(editor);
+					}}
+				/>
+				<ToolbarControl
+					label="Insert table"
+					icon="table"
+					onclick={() => {
+						if (editor) {
 							editor.commands.focus();
-							run(editor, command);
+							insertTable(editor);
 						}
 					}}
-				>
-					<option value="">Table actions</option>
-					{#each Object.keys(tableActions) as label (label)}<option value={label}>
-							{label}
-						</option>{/each}
-				</select>
-			{/if}
-			<button
-				type="button"
-				title="Undo"
-				aria-label="Undo"
-				onclick={() => {
-					if (editor) undo(editor.state, editor.view.dispatch);
-				}}
-			>
-				↶
-			</button>
-			<button
-				type="button"
-				title="Redo"
-				aria-label="Redo"
-				onclick={() => {
-					if (editor) redo(editor.state, editor.view.dispatch);
-				}}
-			>
-				↷
-			</button>
-		</fieldset>
-	{/if}
-	{#if editor && !publishing.preview}<button
-			type="button"
-			aria-label="Document settings"
-			title="Document settings"
-			aria-expanded={settingsOpen}
-			onclick={toggleSettings}
-		>
-			<svg
-				width="17"
-				height="17"
-				viewBox="0 0 24 24"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.6"
-				aria-hidden="true"
-			>
-				<path
-					stroke-linejoin="round"
-					d="m10 3-.6 2.5-1.6.9-2.5-.7-2 3.5 1.9 1.8v2l-1.9 1.8 2 3.5 2.5-.7 1.6.9.6 2.5h4l.6-2.5 1.6-.9 2.5.7 2-3.5-1.9-1.8v-2l1.9-1.8-2-3.5-2.5.7-1.6-.9L14 3z"
 				/>
-				<circle cx="12" cy="12" r="3" />
-			</svg>
-		</button>
-		<button type="button" onclick={toggleFind}>Find</button>
+				{#if inTable}
+					<ToolbarControl
+						label="Table actions"
+						icon="tableActions"
+						options={tableOptions}
+						value=""
+						onchange={(event: SelectEvent) => {
+							const command = tableActions[event.currentTarget.value as keyof typeof tableActions];
+							event.currentTarget.value = '';
+							if (editor && command) {
+								editor.commands.focus();
+								run(editor, command);
+							}
+						}}
+					/>
+				{/if}
+				<ToolbarControl label="Inline math" symbol="Σ" onclick={insertMath} />
+			</div>
+			<div class="group">
+				<ToolbarControl
+					label="Undo"
+					icon="undo"
+					onclick={() => {
+						if (editor) undo(editor.state, editor.view.dispatch);
+					}}
+				/>
+				<ToolbarControl
+					label="Redo"
+					icon="redo"
+					onclick={() => {
+						if (editor) redo(editor.state, editor.view.dispatch);
+					}}
+				/>
+			</div>
+		</fieldset>
+		<div class="group">
+			<ToolbarControl
+				label="Document settings"
+				icon="settings"
+				expanded={settingsOpen}
+				onclick={toggleSettings}
+			/>
+			<ToolbarControl label="Find" icon="find" onclick={toggleFind} />
+		</div>
 	{/if}
 	<span class="status" role="status">{session.status}</span>
 	{#if editor}
 		{#if publishing.preview}
-			<select
-				aria-label="Template"
+			<ToolbarControl
+				label="Template"
+				icon="template"
+				options={templates}
 				disabled={!session.token}
 				value={session.template}
-				onchange={(event) => {
+				onchange={(event: SelectEvent) => {
 					session.template = event.currentTarget.value;
 					session.changed();
 					void publishing.publish('pdf', session.contents());
 				}}
-			>
-				<option value="default">Default</option><option value="preprint">Preprint</option>
-			</select>
-			<button
-				type="button"
+			/>
+			<ToolbarControl
+				label="Download PDF"
+				icon="pdf"
 				disabled={!publishing.pdfUrl || publishing.busy || !!publishing.error}
 				onclick={() => publishing.downloadPdf()}
-			>
-				Download PDF
-			</button>
-			<button
-				type="button"
+			/>
+			<ToolbarControl
+				label="Typst"
+				icon="typst"
 				disabled={publishing.busy}
 				onclick={() => void publishing.publish('typ', session.contents())}
-			>
-				Typst
-			</button>
-			<button
-				type="button"
+			/>
+			<ToolbarControl
+				label="HTML"
+				icon="html"
 				disabled={publishing.busy}
 				onclick={() => void publishing.publish('html', session.contents())}
-			>
-				HTML
-			</button>
+			/>
 		{:else}
-			<button type="button" onclick={togglePreview}>Preview</button>
+			<ToolbarControl label="Preview" icon="preview" onclick={togglePreview} />
 		{/if}
 	{/if}
-	{#if session.token}<button type="button" onclick={() => void session.save()}>Save</button>
-	{:else if editor && !session.dirty}<button type="button" onclick={() => void session.open(true)}>
-			Take control
-		</button>{/if}
+	{#if session.token}
+		<ToolbarControl label="Save" icon="save" onclick={() => void session.save()} />
+	{:else if editor && !session.dirty}
+		<ToolbarControl
+			label="Take control"
+			icon="takeControl"
+			onclick={() => void session.open(true)}
+		/>
+	{/if}
 </div>
 
 <style>
 	.tools,
-	fieldset {
+	fieldset,
+	.group {
 		display: flex;
 		align-items: center;
-		gap: 3px;
+		gap: 2px;
 		flex-wrap: wrap;
 	}
 	.tools {
@@ -247,25 +246,13 @@
 		font-size: 13px;
 		margin: 0 -18px 18px;
 	}
-	button,
-	select {
-		padding: 5px 9px;
-		border-radius: 4px;
+	fieldset {
+		min-width: 0;
 	}
-	.back {
-		border: 1px solid var(--line);
-		font-weight: 600;
-	}
-	button:hover,
-	button[aria-pressed='true'] {
-		background: var(--selected);
-		color: var(--accent);
-	}
-	button[aria-label='bold'] {
-		font-weight: bold;
-	}
-	button[aria-label='italic'] {
-		font-style: italic;
+	.group + .group,
+	fieldset + .group {
+		border-left: 1px solid var(--line);
+		padding-left: 3px;
 	}
 	.status {
 		color: var(--muted);
