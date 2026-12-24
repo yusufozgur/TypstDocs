@@ -189,7 +189,7 @@
 		color: var(--muted);
 	}
 	.controls button:hover {
-		background: #ecf2f2;
+		background: #e8f3ff;
 	}
 	.controls button[aria-expanded='true'] {
 		color: var(--accent);
@@ -212,8 +212,8 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		background: #edf1f2;
-		padding: clamp(12px, 3vw, 44px);
+		background: #edf4fb;
+		padding: 0;
 	}
 	footer {
 		justify-content: space-between;

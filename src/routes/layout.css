@@ -1,9 +1,9 @@
 @import 'tailwindcss';
 
 :root {
-	--panel: #f8fafa;
-	--line: #dce3e5;
-	--accent: #216e69;
+	--panel: #f8fbff;
+	--line: #dbe6f2;
+	--accent: #256897;
 	--muted: #566773;
 	color: #203541;
 	font-family: system-ui, sans-serif;

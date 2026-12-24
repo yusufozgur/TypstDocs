@@ -3,7 +3,11 @@
 	import type { WorkspaceEntry } from '#lib/server/workspace.js';
 	import type { Explorer } from './explorer.svelte.js';
 
-	let { workspace, explorer }: { workspace: string; explorer: Explorer } = $props();
+	let {
+		workspace,
+		explorer,
+		onfile
+	}: { workspace: string; explorer: Explorer; onfile: (path: string) => void } = $props();
 	let tree: HTMLDivElement;
 	onMount(() => {
 		if (!explorer.folders.size) void explorer.expand('.');
@@ -58,8 +62,10 @@
 		title={item.path}
 		onkeydown={(e) => navigate(e, item, parent)}
 		onclick={() => {
-			if (!folder) explorer.selected = item.path;
-			else if (info) explorer.folders.delete(item.path);
+			if (!folder) {
+				explorer.selected = item.path;
+				onfile(item.path);
+			} else if (info) explorer.folders.delete(item.path);
 			else void explorer.expand(item.path);
 		}}
 	>
@@ -72,7 +78,7 @@
 			{#if folder}
 				<path
 					stroke="var(--accent)"
-					fill="#e0efeb"
+					fill="#d7edff"
 					d="M2 7V5a1 1 0 011-1h6l3 3h9a1 1 0 011 1v11a1 1 0 01-1 1H3a1 1 0 01-1-1ZM2 9h20"
 				/>
 			{:else if image}
@@ -158,11 +164,11 @@
 		color: var(--muted);
 	}
 	button:hover {
-		background: #eaf0f0;
+		background: #e8f3ff;
 	}
 	button[aria-pressed='true'] {
-		background: #dceeea;
-		color: #145b55;
+		background: #dceeff;
+		color: #155a94;
 	}
 	span {
 		overflow: hidden;

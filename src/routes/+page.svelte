@@ -5,13 +5,64 @@
 	import type { PageProps } from './$types';
 	let { data }: Pick<PageProps, 'data'> = $props();
 	const explorer = new Explorer();
+	import { onMount } from 'svelte';
+	import Manuscript from '#lib/components/editor/Manuscript.svelte';
+	import ImagePreview from '#lib/components/files/ImagePreview.svelte';
+	import { requestDocument } from '#lib/components/editor/api.js';
+	let paths = $state<string[]>([]);
+	let active = $state('');
+	let editors: Record<string, Manuscript | undefined> = Object.create(null) as Record<
+		string,
+		Manuscript | undefined
+	>;
+	let dialog: HTMLDialogElement;
+	let name = $state('');
+	let error = $state('');
+	function openFile(path: string) {
+		if (!/\.(typdoc|png|jpe?g|webp|gif|svg)$/i.test(path)) return;
+		if (!paths.includes(path)) paths.push(path);
+		active = path;
+		explorer.selected = path;
+	}
+	async function close(path: string) {
+		if (editors[path] && !(await editors[path].close())) return;
+		const index = paths.indexOf(path);
+		paths = paths.filter((p) => p !== path);
+		if (active === path) {
+			active = paths[index] ?? paths.at(-1) ?? '';
+			explorer.selected = active || null;
+		}
+	}
+	async function create() {
+		const path = name.trim().endsWith('.typdoc') ? name.trim() : name.trim() + '.typdoc';
+		if (!name.trim() || path === '.typdoc') {
+			error = 'Enter a filename.';
+			return;
+		}
+		try {
+			await requestDocument('create', path);
+			openFile(path);
+			explorer.refresh();
+			dialog.close();
+		} catch (e) {
+			error = String(e);
+		}
+	}
+	function newDocument() {
+		name = '';
+		error = '';
+		dialog.showModal();
+	}
+	onMount(() => {
+		if (data.document) openFile(data.document);
+	});
 </script>
 
 <svelte:head><title>TypstDocs</title></svelte:head>
 <AppShell workspace={data.workspace}>
 	{#snippet left(tab)}
 		{#if tab === 0}
-			<FileExplorer workspace={data.workspace} {explorer} />
+			<FileExplorer workspace={data.workspace} {explorer} onfile={openFile} />
 		{:else}
 			<div class="samples"><strong>Heading 1</strong><b>Heading 2</b><span>Paragraph</span></div>
 			<p>Element preview</p>
@@ -20,38 +71,81 @@
 	{#snippet right(tab)}
 		<p>{tab === 0 ? 'Section headings will appear here.' : 'Cited works will appear here.'}</p>
 	{/snippet}
-	<section>
-		<svg width="184" height="126" viewBox="0 0 184 126" fill="none" aria-hidden="true">
-			<ellipse cx="92" cy="109" rx="79" ry="6" fill="#edf3f1" />
-			<g stroke="#346a68" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
-				<path
-					fill="#cae4df"
-					d="M20 57Q56 52 92 68Q126 52 164 57L172 104Q133 100 92 111Q55 100 12 104Z"
-				/>
-				<path
-					fill="#fcfdfb"
-					d="M26 49Q62 44 92 64Q120 45 158 49L165 98Q122 94 92 108Q59 94 19 98Z"
-				/>
-				<path
-					d="M92 64V108M33 61Q56 59 80 71M32 69Q57 68 80 79M31 77Q57 76 69 83M104 71Q124 60 149 61M104 79Q126 68 150 69M104 87Q123 77 138 77"
-					stroke="#88aaa6"
-				/>
-				<path fill="#31827b" d="M125 58L128 106L134 100L140 105L136 55Z" />
-				<path
-					d="M90 49Q88 24 114 13Q113 33 91 39M90 45Q86 24 67 25Q70 43 90 45M91 39L105 23M90 45L78 33"
-				/>
-				<path d="M49 31v10m-5-5h10M135 27v8m-4-4h8" stroke="#b88a47" />
-			</g>
-		</svg>
-		<h2>{data.document ?? 'No manuscript open'}</h2>
-		<p>{data.document ? 'Manuscript selected at launch.' : 'This workspace uses .typdoc files.'}</p>
-	</section>
+	<dialog bind:this={dialog}>
+		<form
+			onsubmit={(event) => {
+				event.preventDefault();
+				void create();
+			}}
+		>
+			<h2>New manuscript</h2>
+			<label>Filename<input required placeholder="paper.typdoc" bind:value={name} /></label>
+			{#if error}<p role="alert">{error}</p>{/if}
+			<div class="flex justify-end gap-4">
+				<button type="button" onclick={() => dialog.close()}>Cancel</button><button
+					class="primary"
+					type="submit"
+				>
+					Create
+				</button>
+			</div>
+		</form>
+	</dialog>
+	<nav aria-label="Open files">
+		{#each paths as path (path)}
+			<div class={active === path ? 'current' : ''}>
+				<button type="button" title={path} onclick={() => openFile(path)}>
+					{path.split('/').at(-1)}
+				</button>
+				<button type="button" aria-label={'Close ' + path} onclick={() => void close(path)}>
+					×
+				</button>
+			</div>
+		{/each}
+		<button type="button" aria-label="New manuscript" title="New manuscript" onclick={newDocument}>
+			＋
+		</button>
+	</nav>
+	{#each paths as path (path)}
+		<article hidden={active !== path}>
+			{#if path.endsWith('.typdoc')}<Manuscript {path} bind:this={editors[path]} />
+			{:else}<ImagePreview {path} />{/if}
+		</article>
+	{/each}
+	{#if !active}
+		<section>
+			<svg width="184" height="126" viewBox="0 0 184 126" fill="none" aria-hidden="true">
+				<ellipse cx="92" cy="109" rx="79" ry="6" fill="#e2efff" />
+				<g stroke="#3976a7" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+					<path
+						fill="#badfff"
+						d="M20 57Q56 52 92 68Q126 52 164 57L172 104Q133 100 92 111Q55 100 12 104Z"
+					/>
+					<path
+						fill="#fbfcff"
+						d="M26 49Q62 44 92 64Q120 45 158 49L165 98Q122 94 92 108Q59 94 19 98Z"
+					/>
+					<path
+						d="M92 64V108M33 61Q56 59 80 71M32 69Q57 68 80 79M31 77Q57 76 69 83M104 71Q124 60 149 61M104 79Q126 68 150 69M104 87Q123 77 138 77"
+						stroke="#85b5dc"
+					/>
+					<path fill="#559ee1" d="M125 58L128 106L134 100L140 105L136 55Z" />
+					<path
+						d="M90 49Q88 24 114 13Q113 33 91 39M90 45Q86 24 67 25Q70 43 90 45M91 39L105 23M90 45L78 33"
+					/>
+					<path d="M49 31v10m-5-5h10M135 27v8m-4-4h8" stroke="#b88a47" />
+				</g>
+			</svg>
+			<h2>No manuscript open</h2>
+			<button type="button" class="primary" onclick={newDocument}>New manuscript</button>
+		</section>
+	{/if}
 </AppShell>
 
 <style>
 	section {
 		width: min(100%, 740px);
-		min-height: 100%;
+		flex: 1;
 		background: white;
 		border: 1px solid var(--line);
 		box-shadow: 0 2px 5px #233b4207;
@@ -89,5 +183,78 @@
 	}
 	b {
 		font-size: 20px;
+	}
+	dialog {
+		margin: auto;
+		padding: 26px;
+		border-radius: 10px;
+		color: inherit;
+		width: min(380px, 95vw);
+	}
+	dialog::backdrop {
+		background: #193b5b55;
+	}
+	input {
+		display: block;
+		width: 100%;
+		border: 1px solid var(--line);
+		padding: 8px;
+		margin: 6px 0 16px;
+		border-radius: 5px;
+	}
+	.primary {
+		background: #cce7ff;
+		color: #124e88;
+		padding: 9px 15px;
+		border-radius: 6px;
+		font-weight: 600;
+		font-size: 13px;
+		margin-top: 10px;
+	}
+	.primary:hover {
+		background: #b1d9ff;
+	}
+	nav,
+	nav div {
+		display: flex;
+		align-items: center;
+	}
+	nav {
+		background: white;
+		width: 100%;
+		border-bottom: 1px solid var(--line);
+		overflow: auto;
+		flex: none;
+		min-height: 42px;
+	}
+	nav div {
+		border-right: 1px solid var(--line);
+		border-bottom: 2px solid transparent;
+	}
+	nav .current {
+		border-bottom-color: #65b5ff;
+		background: #e7f4ff;
+		color: #154f86;
+	}
+	nav button {
+		padding: 10px;
+		font-size: 13px;
+		white-space: nowrap;
+		max-width: 220px;
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+	nav button:hover {
+		background: #dcedff;
+	}
+	article {
+		width: 100%;
+		flex: 1;
+		min-height: 0;
+		overflow: auto;
+		padding: 0 18px 18px;
+	}
+	section {
+		margin: 24px 0;
 	}
 </style>
