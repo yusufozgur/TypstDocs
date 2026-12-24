@@ -2,36 +2,10 @@ import { stageAssets } from '#lib/server/assets.js';
 import { explainMath } from '#lib/typst/diagnostics.js';
 import { math } from '#lib/typst/serialize.js';
 import type { TypDoc } from '#lib/document/schema.js';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { compileTypst, describeFailure } from '#lib/server/typst.js';
 import { validateDocument } from '#lib/document/schema.js';
 import { serializeTypst } from '#lib/typst/serialize.js';
 import type { RequestHandler } from './$types';
-
-let running = 0;
-const waiting: (() => void)[] = [];
-
-async function acquireCompiler() {
-	if (running < 2) running++;
-	else await new Promise<void>((resolve) => waiting.push(resolve));
-}
-
-function releaseCompiler() {
-	const next = waiting.shift();
-	if (next) next();
-	else running--;
-}
-
-function describeFailure(error: unknown) {
-	const { code, killed, stderr } = error as { code?: unknown; killed?: boolean; stderr?: string };
-	if (code === 'ENOENT') return 'Typst is not installed or a file is missing.';
-	if (killed) return 'Typesetting took too long.';
-	const reasons = stderr?.match(/^error: .*/gmu);
-	return reasons ? 'Typesetting failed. ' + reasons.join('\n') : 'Typesetting failed.';
-}
 
 export const POST: RequestHandler = async ({ request, url }) => {
 	if (
@@ -71,31 +45,16 @@ export const POST: RequestHandler = async ({ request, url }) => {
 		'X-Content-Type-Options': 'nosniff'
 	};
 	if (format === 'typ') return new Response(source, { headers });
-	await acquireCompiler();
-	let cwd: string | undefined;
 	try {
-		request.signal.throwIfAborted();
-		cwd = await mkdtemp(join(tmpdir(), 'typstdocs-build-'));
-		if (doc) {
-			await stageAssets(doc, url.searchParams.get('path') ?? '', cwd);
-			source = serializeTypst(doc, format === 'html');
-		}
-		await writeFile(join(cwd, 'main.typ'), source);
-		const name = 'main.' + format;
-		await promisify(execFile)(
-			'typst',
-			[
-				'compile',
-				'--root',
-				'.',
-				...(systemFonts ? [] : ['--ignore-system-fonts']),
-				...(format === 'html' ? ['--features', 'html'] : []),
-				'main.typ',
-				name
-			],
-			{ cwd, timeout: 15000, maxBuffer: 65536, signal: request.signal }
+		const bytes = await compileTypst(
+			format,
+			async (folder) => {
+				if (!doc) return source;
+				await stageAssets(doc, url.searchParams.get('path') ?? '', folder);
+				return serializeTypst(doc, format === 'html');
+			},
+			{ signal: request.signal, systemFonts }
 		);
-		const bytes = await readFile(join(cwd, name));
 		return new Response(new Uint8Array(bytes), {
 			headers: {
 				...headers,
@@ -110,8 +69,5 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	} catch (error) {
 		const report = (error as { stderr?: string }).stderr ?? '';
 		return new Response(explain(report) ?? describeFailure(error), { status: 422 });
-	} finally {
-		releaseCompiler();
-		if (cwd) await rm(cwd, { recursive: true, force: true });
 	}
 };

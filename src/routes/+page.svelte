@@ -344,6 +344,7 @@
 				{#if path.endsWith('.typdoc')}<Manuscript
 						workspaceId={data.workspaceId}
 						active={active === path && !secondary}
+						{bibVersion}
 						onrefs={(value: string[]) => (bibs = value)}
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}
@@ -382,6 +383,7 @@
 						oncounts={(value: typeof counts) => (counts = value)}
 						onpreview={(value?: typeof previewing) => (previewing = value)}
 						onsettings={(value: typeof settings) => (settings = value)}
+						{bibVersion}
 						onrefs={(value: string[]) => (bibs = value)}
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}

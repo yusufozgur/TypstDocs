@@ -214,3 +214,12 @@ export function serializeTypst(doc: TypDoc, html = false) {
 		''
 	].join('\n');
 }
+
+// Lists the cited works in APA style for the editor.
+export function serializeReferences(files: string[], cited: string[]) {
+	return [
+		...cited.map((key) => '#cite(label(' + quote(key) + '), form: none)'),
+		'#bibliography((' + files.map((file) => quote(file) + ',').join(' ') + '), style: "apa")',
+		''
+	].join('\n');
+}

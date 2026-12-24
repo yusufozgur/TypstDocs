@@ -1,24 +1,80 @@
 import { json } from '@sveltejs/kit';
+import { compileTypst, describeFailure } from '#lib/server/typst.js';
 import { openWorkspace } from '#lib/server/workspace.js';
+import { serializeReferences } from '#lib/typst/serialize.js';
+import { writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { RequestHandler } from './$types';
 
+async function readBibliographies(path: string, files: string[]) {
+	const workspace = await openWorkspace();
+	const root = dirname(path);
+	return Promise.all(files.map((file) => workspace.read(join(root, file))));
+}
+
+function citationKeys(sources: Buffer[]) {
+	const keys = new Set<string>();
+	for (const source of sources) {
+		for (const match of source
+			.toString('utf8')
+			.matchAll(/^\s*@(?!comment\b|string\b|preamble\b)[\w-]+\s*[{(]\s*([^,\s{}]+)\s*,/gim))
+			keys.add(match[1]);
+	}
+	return keys;
+}
+
+function onlyBibTeX(files: unknown): files is string[] {
+	return (
+		Array.isArray(files) &&
+		files.every((file) => typeof file === 'string' && file.toLowerCase().endsWith('.bib'))
+	);
+}
+
 export const GET: RequestHandler = async ({ url }) => {
 	const files = url.searchParams.get('bibs')?.split('\n') ?? [];
-	const root = dirname(url.searchParams.get('path') ?? '');
-	const workspace = await openWorkspace();
-	const keys = new Set<string>();
+	if (!onlyBibTeX(files)) return new Response(null, { status: 400 });
 	try {
-		for (const file of files) {
-			if (!file.toLowerCase().endsWith('.bib')) return new Response(null, { status: 400 });
-			const text = (await workspace.read(join(root, file))).toString('utf8');
-			for (const match of text.matchAll(
-				/^\s*@(?!comment\b|string\b|preamble\b)[\w-]+\s*[{(]\s*([^,\s{}]+)\s*,/gim
-			))
-				keys.add(match[1]);
-		}
-		return json([...keys].sort(), { headers: { 'Cache-Control': 'no-store' } });
+		const sources = await readBibliographies(url.searchParams.get('path') ?? '', files);
+		return json([...citationKeys(sources)].sort(), { headers: { 'Cache-Control': 'no-store' } });
 	} catch {
 		return new Response(null, { status: 404 });
+	}
+};
+
+// Formats the cited works that the given files contain, as an HTML page.
+export const POST: RequestHandler = async ({ request, url }) => {
+	if (
+		request.headers.get('origin') !== url.origin ||
+		request.headers.get('content-type') !== 'application/json'
+	)
+		return new Response(null, { status: 403 });
+	const { path, files, cited } = (await request.json()) as Record<string, unknown>;
+	if (typeof path !== 'string' || !onlyBibTeX(files) || !Array.isArray(cited))
+		return new Response(null, { status: 400 });
+	let sources: Buffer[];
+	try {
+		sources = await readBibliographies(path, files);
+	} catch {
+		return new Response('Cannot read the BibTeX file.', { status: 404 });
+	}
+	const known = citationKeys(sources);
+	const keys = cited.filter((key): key is string => typeof key === 'string' && known.has(key));
+	const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+	if (!keys.length) return new Response('', { headers });
+	try {
+		const page = await compileTypst(
+			'html',
+			async (folder) => {
+				const names = sources.map((_, i) => 'asset-' + i + '.bib');
+				await Promise.all(sources.map((source, i) => writeFile(join(folder, names[i]), source)));
+				return serializeReferences(names, keys);
+			},
+			{ signal: request.signal, systemFonts: false }
+		);
+		return new Response(new Uint8Array(page), {
+			headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' }
+		});
+	} catch (error) {
+		return new Response(describeFailure(error), { status: 422 });
 	}
 };

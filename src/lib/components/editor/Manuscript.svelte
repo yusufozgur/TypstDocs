@@ -30,6 +30,7 @@
 		workspaceId: workspace,
 		path: documentPath,
 		active,
+		bibVersion,
 		oncounts,
 		onpreview,
 		onsettings,
@@ -41,6 +42,7 @@
 		workspaceId: string;
 		path: string;
 		active: boolean;
+		bibVersion: number;
 		oncounts: (counts: { words: number; characters: number }) => void;
 		onpreview: (controls?: ComponentProps<typeof PreviewControls>) => void;
 		onsettings: (settings: ComponentProps<typeof DocumentSettings>) => void;
@@ -63,6 +65,8 @@
 	let chosenAt = $state(0);
 	let source = $state('');
 	let bibs = $state.raw<string[]>([]);
+	// Citation keys, one per line. A string stays equal while other content changes.
+	let cited = $state('');
 	let scroll = 0;
 
 	// Each mounted pane is bound to a single document until it closes.
@@ -76,7 +80,14 @@
 				extensions: [
 					...documentExtensions,
 					editing,
-					componentViews(session, bibSources, relative, resolveImage, () => onfileschange())
+					componentViews(
+						session,
+						bibSources,
+						relative,
+						resolveImage,
+						() => onfileschange(),
+						() => ({ keys: cited ? cited.split('\n') : [], version: bibVersion })
+					)
 				],
 				content,
 				editable,
@@ -318,10 +329,13 @@
 	}
 	function describe(e: Editor) {
 		const groups: string[] = [];
+		const keys: string[] = [];
 		e.state.doc.descendants((node) => {
+			if (node.type.name === 'citation') keys.push(String(node.attrs.key));
 			if (node.type.name === 'bibliography') groups.push((node.attrs.files as string[]).join('\n'));
 		});
 		sections = listSections(e.state.doc);
+		cited = [...new Set(keys)].join('\n');
 		bibs = [...new Set(groups.filter(Boolean))];
 		currentDocument = e.state.doc;
 		const text = e.getText();

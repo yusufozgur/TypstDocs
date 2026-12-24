@@ -75,7 +75,9 @@ export function componentViews(
 	sources: BibSources,
 	relative: (path: string) => string,
 	resolve: (src: string) => string,
-	filesChanged: () => void
+	filesChanged: () => void,
+	// The citation keys in the manuscript, and a number that changes with the BibTeX files.
+	citations: () => { keys: string[]; version: number }
 ) {
 	const nodeViews = {
 		equation: equationView,
@@ -107,6 +109,9 @@ export function componentViews(
 					relative,
 					filesChanged,
 					choose: (files: string[]) => update({ files }),
+					get citations() {
+						return citations();
+					},
 					get files() {
 						return attrs().files as string[];
 					}

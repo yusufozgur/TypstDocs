@@ -254,6 +254,9 @@ or removing a block does not discard them. The source editor saves
 explicitly and keeps its draft when the file revision on disk has changed.
 BibTeX writes reuse atomic file replacement with a short-lived sidecar lock.
 
+Each references block lists the works cited from its files in APA style. Typst formats
+this list on the server.
+
 The References pane lists the citation keys of one references block. A dropdown
 chooses between blocks with different files. Authors add references blocks from
 the Elements pane or by dropping a BibTeX file into the manuscript. The
