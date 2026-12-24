@@ -545,6 +545,15 @@
 		--ghost: 'Heading 2';
 		font-size: var(--h2);
 	}
+	/* Tiptap hides the cursor and selected text while a block is selected, even in the block's own
+	   text fields. */
+	.sheet :global(.tiptap.ProseMirror-hideselection *) {
+		caret-color: auto;
+	}
+	.sheet :global(.tiptap.ProseMirror-hideselection :is(input, textarea)::selection) {
+		background: Highlight;
+		color: HighlightText;
+	}
 	.sheet :global(.tiptap .folded) {
 		display: none;
 	}

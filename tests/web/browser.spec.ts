@@ -250,3 +250,17 @@ test('collapses sections and lists them in the table of contents', async ({ page
 	await expect(inside).toBeVisible();
 	expect(problems).toEqual([]);
 });
+
+test('shows the cursor in the text fields of a selected block', async ({ page }) => {
+	const { body } = await openExample(page);
+	for (const kind of ['authors', 'bibliography']) {
+		const block = body.locator('[data-kind="' + kind + '"]');
+		await block.click({ position: { x: 4, y: 4 } });
+		await expect(block).toHaveClass(/ProseMirror-selectednode/);
+		if (kind === 'bibliography') await block.getByText('Edit BibTeX').click();
+		const field = block.locator('textarea');
+		await field.click();
+		await expect(field).toBeFocused();
+		await expect(field).not.toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)');
+	}
+});
