@@ -1,0 +1,189 @@
+# TypstDocs
+
+A browser-based academic writing workspace powered by SvelteKit and Typst.
+This initial scaffold serves a placeholder page.
+
+## Development
+
+```sh
+nix develop
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open the local URL printed by Vite.
+
+## Checks and production build
+
+```sh
+pnpm check
+pnpm build
+HOST=127.0.0.1 node build
+```
+
+## Tooling
+
+- `pnpm lint` checks formatting and ESLint rules. Run `pnpm format` to apply Prettier.
+- `pnpm test:unit --run` runs Vitest once.
+- `pnpm test:e2e` builds the app and tests it in headless Chromium.
+- `pnpm test` runs both suites.
+
+The Linux Nix shell supplies Chromium. Elsewhere, run `pnpm exec playwright install chromium`
+once or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to a local Chromium executable.
+
+## Architecture decisions
+
+These records describe the planned application. The current scaffold implements only the development environment and placeholder page.
+
+## 1. Workspace and application boundaries
+
+### Decision
+
+Run TypstDocs as a single-user SvelteKit application in the browser. Starting
+`typstdocs .` will serve the selected directory from one local Node.js process.
+Stopping that process ends the session. No background daemon, project database
+or desktop wrapper is required.
+
+The workspace is an ordinary directory. Authors can keep multiple manuscripts,
+bibliographies and image folders together without creating a project manifest.
+The file browser starts at the workspace root. Server-side file operations must
+stay within that root, including when resolving symbolic links.
+
+### Responsibilities
+
+- Svelte owns the interface, navigation and pane-specific view state.
+- Tiptap owns the live document, selections and undo history. Avoid mirroring
+  the manuscript in a reactive store.
+- Shared TypeScript modules validate documents with Zod, derive the outline and
+  serialize content. They must run without a browser or filesystem.
+- SvelteKit routes delegate to server modules for filesystem access, editing
+  rights, saves and Typst compilation.
+
+Keep unit tests in `tests/unit` and browser workflows in `tests/e2e`.
+
+### Consequences
+
+Authors choose their own directory layout. Missing dependencies need visible
+diagnostics. Jujutsu manages application development. Manuscript history is
+a separate future feature.
+
+## 2. Manuscript format and dependencies
+
+### Decision
+
+One UTF-8 JSON file with the extension `.typdoc` holds a continuous manuscript.
+A versioned envelope contains metadata, publication preferences, bibliography
+references and a constrained Tiptap-compatible document tree. TypstDocs owns
+the supported nodes, marks and attributes. Adding an editor extension that
+persists new data requires decisions about validation, migration and export.
+
+Chapters are top-level headings. Derive the outline from heading levels and
+document order. A section ends at the next heading of equal or higher rank.
+Use stable identifiers for reference targets so renaming or reordering a section
+does not break references.
+
+Author details live in metadata. A draggable author block specifies where to
+display them. Generated blocks such as the table of contents and bibliography
+also record placement. Keep document structure flexible while rejecting invalid
+nesting and duplicate singleton blocks such as the title.
+
+### Portability
+
+For a manuscript at `papers/article.typdoc`, the image path `figures/setup.svg`
+resolves to `papers/figures/setup.svg` regardless of the launch directory.
+Keep images and bibliography files external. Copy the manuscript and its
+dependencies together, preserving their relative paths.
+
+Validate before loading or saving. Preserve the original on invalid JSON,
+unknown content or unsupported versions. Never silently drop nodes or replace
+an unreadable file with a blank document. Back up originals before migration.
+
+### Open questions
+
+Agree on the exact version-one fields and minimal node set before implementing
+the schema. Define how copied nodes receive fresh identifiers and how references
+within copied sections behave.
+
+## 3. Editing rights, autosave and recovery
+
+### Decision
+
+One pane at a time may edit a given manuscript. Other panes remain readable
+and can request control. Changing keyboard focus never transfers ownership.
+
+| Mechanism                                                           | Purpose                                                        |
+| ------------------------------------------------------------------- | -------------------------------------------------------------- |
+| OS advisory lock on a neighboring file such as `.paper.typdoc.lock` | Coordinate independent TypstDocs processes on the same machine |
+| In-memory pane token                                                | Reject requests from a previous editor after a transfer        |
+| Revision check against disk                                         | Detect intervening changes, including edits by other programs  |
+| IndexedDB draft                                                     | Recover unsaved work after a failed save or lost ownership     |
+
+Hide sidecars in the workspace explorer. On clean close or shutdown, remove
+them through coordinated cleanup. A leftover file alone does not prove that
+another process owns the lock.
+
+### Save and takeover
+
+1. Debounce edits by roughly 600 ms and save periodically during continuous
+   typing. Allow one in-flight save per document.
+2. Serialize saves and ownership changes for the same file. Hold exclusive
+   access through token and revision validation and atomic replacement.
+   Write the temporary file in the destination directory.
+3. On ordinary transfer, finish pending saves, invalidate the old token and
+   reload persisted content for the new owner. On forced takeover, preserve
+   the displaced pane's pending edits as a recoverable draft.
+4. Renew pane ownership with heartbeats. Expire abandoned sessions. After
+   restart, reacquire ownership and compare drafts with disk before restoring.
+
+Surface conflicts and failed saves. Fast autosave reduces the amount of pending
+work but cannot guarantee recovery. External tools can ignore advisory locks.
+
+### Open question before implementation
+
+Choose and test a race-safe cleanup protocol. If a process unlinks a sidecar
+while another process holds or is waiting on its old file handle, a third
+process can create a new sidecar and lock a different file. Test concurrent
+open, shutdown, crash recovery and delayed writes from a displaced pane.
+
+## 4. Writing, preview and export
+
+### Decision
+
+Use a narrow, continuous writing column. The left pane offers files and
+draggable elements. The right outline navigates to headings and referenceable
+elements. A formula appears rendered in the manuscript while its Typst math
+source can be edited in the margin.
+
+Show figures inline by default. Dropping an image between paragraphs creates
+a figure. Dropping it into a figure adds a panel. Store relative sizes and
+explicit row breaks so authors can split a row using a subtle break control.
+Generate panel labels in reading order and keep captions editable.
+
+### Preview
+
+Preview temporarily replaces the editor. Restore the selection and scroll
+position when the author returns. Offer a default style and a LaTeX-inspired
+preprint style. Save publication choices with the manuscript. Keep personal
+view settings such as sidebar width separate.
+
+Serialize a consistent snapshot deterministically, escaping ordinary text.
+Run the Typst CLI on the server with isolated inputs and resource limits.
+Discard outdated results. A compilation error must leave saving available
+and identify any displayed PDF as the previous successful build.
+
+### Outputs
+
+- PDF download uses the exact artifact displayed in preview.
+- Editable Typst export uses readable native constructs, named variables for
+  metadata and reusable template functions. Include dependencies with relative
+  paths so the exported project compiles independently of TypstDocs.
+- HTML export targets semantic markup. Validate support for academic elements
+  and styling separately from PDF before promising equivalent output.
+
+Generated files are disposable. Removing them must leave all source data intact.
+
+### Open questions
+
+Evaluate heading samples versus compact labels in the elements panel.
+Decide how the optional margin figure view behaves on narrow screens and
+which HTML features the initial exporter can support.
