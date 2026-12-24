@@ -52,8 +52,10 @@
 		footnote: 'Footnote'
 	}) as [IconName, string][];
 	let second = $state.raw<EditorHandle>();
+	let shell = $state.raw<{ reveal: () => void }>();
 	function jump(position: number) {
 		(secondary ? second : editors[active])?.jump(position);
+		shell?.reveal();
 	}
 	async function unsplit(prepared = false) {
 		if (!prepared && second && !(await second.close())) return false;
@@ -215,6 +217,7 @@
 		/>{/if}
 {/snippet}
 <AppShell
+	bind:this={shell}
 	workspace={data.workspace}
 	preview={previewing && (secondary ? split : active).endsWith('.typdoc') ? previewPane : undefined}
 >

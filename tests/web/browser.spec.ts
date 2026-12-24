@@ -302,8 +302,49 @@ for (const device of ['Pixel 7', 'iPad (gen 7)'])
 		await expect(page.getByRole('complementary')).toBeVisible();
 		await button('Close sidebar').tap({ position: { x: 20, y: 300 } });
 		await expect(page.getByRole('complementary')).toHaveCount(0);
+		await button('Toggle right sidebar').tap();
+		await page.locator('.outline-target', { hasText: 'How to add Tables' }).tap();
+		await expect(page.getByRole('complementary')).toHaveCount(0);
+		await expect(body.locator('h2', { hasText: 'How to add Tables' })).toBeInViewport();
 		const overflow = () => document.documentElement.scrollWidth - innerWidth;
 		expect(await page.evaluate(overflow)).toBe(0);
 		expect(problems).toEqual([]);
 		await context.close();
 	});
+
+test('keeps a selected reference when text is typed', async ({ page }) => {
+	const { body, problems } = await openExample(page);
+	const paragraph = body.locator('p', { hasText: 'was added this way' });
+	const reference = paragraph.locator('[data-kind="crossReference"]');
+	const session = await page.context().newCDPSession(page);
+	// A keyboard, then the two ways in which keyboards on a screen enter text.
+	for (const [text, type] of [
+		['typed', () => page.keyboard.type('typed')],
+		['inserted', () => page.keyboard.insertText('inserted')],
+		[
+			'composed',
+			async () => {
+				for (const text of ['com', 'composed'])
+					await session.send('Input.imeSetComposition', {
+						text,
+						selectionStart: text.length,
+						selectionEnd: text.length
+					});
+				await session.send('Input.insertText', { text: 'composed' });
+			}
+		]
+	] as const) {
+		await reference.click();
+		await expect(reference).toHaveClass(/ProseMirror-selectednode/);
+		await type();
+		await expect(reference).toHaveCount(1);
+		await expect(paragraph).toContainText(']' + text);
+		expect((await paragraph.textContent())!.split(text)).toHaveLength(2);
+	}
+	await reference.click();
+	await page.keyboard.press('Backspace');
+	await expect(reference).toHaveCount(0);
+	await page.keyboard.press('Control+z');
+	await expect(reference).toHaveCount(1);
+	expect(problems).toEqual([]);
+});

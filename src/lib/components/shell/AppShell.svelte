@@ -40,6 +40,10 @@
 		if (narrow) overlay = overlay === side ? null : side;
 		else layout[side].open = !layout[side].open;
 	}
+	// On touch screens, a sidebar that covers the page closes to show where a jump leads.
+	export function reveal() {
+		if (matchMedia('(pointer: coarse)').matches) overlay = null;
+	}
 	onMount(() => {
 		const media = matchMedia(overlayQuery);
 		function update() {

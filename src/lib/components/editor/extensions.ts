@@ -7,8 +7,8 @@ import {
 } from '#lib/document/academic.js';
 import { Extension } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
-import { Plugin, TextSelection } from '@tiptap/pm/state';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state';
+import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { tableEditing } from '@tiptap/pm/tables';
 import { showDropTarget } from './drop-cursor.js';
 import { formatNumber } from './heading-numbers.svelte.js';
@@ -50,6 +50,15 @@ function numberDecorations(doc: Node) {
 	]);
 }
 
+// Text typed while a reference, citation or other inline item is selected goes after it. By default
+// it would replace the item, which a tap on a touch screen selects easily.
+function keepSelectedItem(view: EditorView) {
+	const { selection, doc, tr } = view.state;
+	if (view.editable && selection instanceof NodeSelection && selection.node.isInline)
+		view.dispatch(tr.setSelection(TextSelection.create(doc, selection.to)));
+	return false;
+}
+
 export const editing = Extension.create({
 	name: 'editing',
 	addProseMirrorPlugins() {
@@ -73,6 +82,12 @@ export const editing = Extension.create({
 			}),
 			new Plugin({
 				props: {
+					// Keyboards on a screen do not send a keypress.
+					handleDOMEvents: {
+						keypress: (view, event) => !event.ctrlKey && !event.metaKey && keepSelectedItem(view),
+						compositionstart: keepSelectedItem,
+						beforeinput: (view, event) => event.inputType === 'insertText' && keepSelectedItem(view)
+					},
 					// Moved content keeps its ids, so that references to it still work.
 					transformPasted: (slice, view) =>
 						view.dragging?.move ? slice : preparePaste(slice, view.state.doc)
