@@ -276,13 +276,13 @@
 				insert={(key: string) => (secondary ? second : editors[active])?.insert('citation', key)}
 			/>
 		{:else if tab === 0 && (secondary ? split : active).endsWith('.typdoc') && sections.length}
-			{#each sections as section (section.id)}
+			{#each sections as section (section.id || section.position)}
 				<div style:padding-left={(section.level - 1) * 10 + 'px'}>
 					<UsedIn name={section.title} uses={uses[section.id]} {jump}>
 						<button
 							type="button"
 							class="outline-target py-2 text-left hover:underline"
-							draggable="true"
+							draggable={!!section.id}
 							ondragstart={(event) =>
 								event.dataTransfer?.setData('application/x-typstdocs-ref', section.id)}
 							onclick={() => jump(section.position)}
@@ -295,16 +295,18 @@
 								{section.title}
 							{/if}
 						</button>
-						<button
-							type="button"
-							class="insert-reference"
-							title={'Insert reference to ' + section.title}
-							aria-label={'Insert reference to ' + section.title}
-							onclick={() =>
-								(secondary ? second : editors[active])?.insert('crossReference', section.id)}
-						>
-							↗
-						</button>
+						{#if section.id}
+							<button
+								type="button"
+								class="insert-reference"
+								title={'Insert reference to ' + section.title}
+								aria-label={'Insert reference to ' + section.title}
+								onclick={() =>
+									(secondary ? second : editors[active])?.insert('crossReference', section.id)}
+							>
+								↗
+							</button>
+						{/if}
 					</UsedIn>
 				</div>
 			{/each}

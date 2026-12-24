@@ -1,4 +1,10 @@
-import { citationText, numbered, referenceable, type Citation } from '#lib/document/academic.js';
+import {
+	blocks,
+	citationText,
+	numbered,
+	referenceable,
+	type Citation
+} from '#lib/document/academic.js';
 import { Extension } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
@@ -20,7 +26,8 @@ function numberDecorations(doc: Node) {
 	});
 	return DecorationSet.create(doc, [
 		// The page shows the numbers of headings in the chosen style.
-		...sections.flatMap(({ counts, position, title }) => {
+		...sections.flatMap(({ id, counts, position, title }) => {
+			if (!id) return [];
 			// Captions read the number of their block from this property.
 			if (!counts)
 				return Decoration.node(position, position + doc.nodeAt(position)!.nodeSize, {
@@ -113,6 +120,7 @@ export const editing = Extension.create({
 });
 
 export type Section = {
+	// Empty for the abstract and references, which cross-references cannot point to.
 	id: string;
 	level: number;
 	title: string;
@@ -123,7 +131,7 @@ export type Section = {
 	position: number;
 };
 
-// Lists what a cross-reference can point to. Numbered blocks sit below their section and are
+// Lists what a cross-reference can point to, the abstract and references blocks. Numbered blocks sit below their section and are
 // counted by type in document order, as Typst counts them.
 export function listSections(doc: Node) {
 	const sections: Section[] = [];
@@ -149,6 +157,8 @@ export function listSections(doc: Node) {
 				detail: String(node.attrs[detail] ?? ''),
 				position: pos
 			});
+		} else if (kind === 'abstract' || kind === 'bibliography') {
+			sections.push({ id: '', level: 1, title: blocks[kind], position: pos });
 		}
 	});
 	return sections;

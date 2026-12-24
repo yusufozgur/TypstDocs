@@ -628,6 +628,14 @@ test('edits authors and BibTeX files inline and chooses between references block
 		await elements.click();
 		await element.click();
 		await expect(blocks).toHaveCount(2);
+		await pane.getByRole('tab', { name: 'Outline' }).click();
+		const listed = pane.getByRole('button', { name: 'References', exact: true });
+		await expect(listed).toHaveCount(2);
+		await expect(pane.getByRole('button', { name: 'Insert reference to References' })).toHaveCount(
+			0
+		);
+		await listed.first().click();
+		await expect(blocks.first()).toBeInViewport();
 		await blocks.getByLabel('BibTeX file').fill(bib);
 		await blocks.getByRole('button', { name: 'Use or create file' }).click();
 		const source = body.getByLabel('BibTeX source of ' + bib);

@@ -24,6 +24,16 @@ test('shows the example with its images, equations and references', async ({ pag
 	await expect(body.locator('[data-kind="bibliography"]').getByRole('listitem')).toContainText(
 		'Typst'
 	);
+	const entries = page.locator('.outline-target');
+	await expect(entries.first()).toHaveText('Abstract');
+	await expect(entries.last()).toHaveText('References');
+	await entries.last().click();
+	await expect(body.locator('[data-kind="bibliography"]')).toBeInViewport();
+	await entries.first().click();
+	await expect(body.locator('[data-kind="abstract"]')).toBeInViewport();
+	await page.keyboard.press('Home');
+	await page.keyboard.type('Typed here. ');
+	await expect(body.locator('[data-kind="abstract"]')).toContainText('Typed here. Your abstract.');
 	expect(outside).toEqual([]);
 	expect(problems).toEqual([]);
 });
