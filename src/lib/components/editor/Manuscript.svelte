@@ -1,15 +1,13 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type ComponentProps } from 'svelte';
 	import { Editor } from '@tiptap/core';
-	import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
-	import { Fragment, Slice, type Attrs, type Node as ProseMirrorNode } from '@tiptap/pm/model';
-	import { closeHistory } from '@tiptap/pm/history';
-	import { dropPoint } from '@tiptap/pm/transform';
-	import { blocks, singletons, type Citation } from '#lib/document/academic.js';
+	import { NodeSelection, Selection } from '@tiptap/pm/state';
+	import type { Attrs, Node as ProseMirrorNode } from '@tiptap/pm/model';
+	import type { Citation } from '#lib/document/academic.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
-	import type { Panel } from '#lib/document/typdoc.generated.js';
 	import { editing, listSections, listUses, styles, type Section, type Use } from './extensions.js';
+	import { dropElement, insertElement } from './insertion.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
 	import { headingNumbers } from './heading-numbers.svelte.js';
@@ -27,7 +25,6 @@
 	import Preview from './Preview.svelte';
 	import type PreviewControls from './PreviewControls.svelte';
 	import type DocumentSettings from './DocumentSettings.svelte';
-	import { addPanel } from '#lib/document/panels.js';
 	import { findTemplate } from '#lib/typst/templates/index.js';
 	import FindReplace from './FindReplace.svelte';
 
@@ -176,79 +173,8 @@
 	}
 	export function insert(name: string, value?: string) {
 		if (!editor || !session.token || publishing.preview) return;
-		const e = editor;
-		if (name === 'title') {
-			placeTitle(e.state.selection.from);
-			return;
-		}
-		if (name === 'bibliography') {
-			placeReferences(e.state.selection.to);
-			return;
-		}
-		if (name === 'crossReference' && !sections.some((section) => section.id === value)) return;
-		if (singletons.includes(name)) {
-			let existing: number | undefined;
-			e.state.doc.forEach((node, position) => {
-				if (node.type.name === name) existing = position;
-			});
-			if (existing !== undefined) return;
-		}
-		const selected = e.state.selection;
-		if (selected instanceof NodeSelection) {
-			const after = selected.to;
-			if (selected.node.isBlock) {
-				const tr = e.state.tr.insert(after, e.schema.nodes.paragraph.create());
-				e.view.dispatch(tr);
-				e.commands.setTextSelection(after + 1);
-			} else e.commands.setTextSelection(after);
-		}
-		if (name === 'paragraph') {
-			e.chain().focus().setParagraph().run();
-			return;
-		}
-		if (name === 'h1' || name === 'h2' || name === 'h3') {
-			e.chain()
-				.focus()
-				.setHeading({ level: Number(name[1]) as 1 | 2 | 3 })
-				.run();
-			return;
-		}
-		if (name === 'inlineEquation') {
-			if (e.chain().focus().insertContent({ type: name }).run()) {
-				const pos = e.state.selection.from - 1;
-				if (e.state.doc.nodeAt(pos)?.type.name === name) e.commands.setNodeSelection(pos);
-				void editEquation();
-			}
-			return;
-		}
-		if (name === 'citation' || name === 'footnote' || name === 'crossReference') {
-			const text = name === 'footnote' ? (value ?? prompt('Footnote')) : value;
-			if (text)
-				e.chain()
-					.focus()
-					.insertContent({
-						type: name,
-						attrs: { [name === 'citation' ? 'key' : name === 'footnote' ? 'note' : 'target']: text }
-					})
-					.run();
-			return;
-		}
-		if (!Object.hasOwn(blocks, name)) return;
-		const id = crypto.randomUUID();
-		const attrs =
-			name === 'figure'
-				? { id, panels: value ? addPanel([], value) : [] }
-				: name === 'equation'
-					? { id }
-					: {};
-		e.chain().focus().insertContent({ type: name, attrs }).run();
-		e.state.doc.forEach((node, pos) => {
-			if (node.type.name === name && (singletons.includes(name) || node.attrs.id === id)) {
-				if (name === 'abstract') e.commands.setTextSelection(pos + 1);
-				else e.commands.setNodeSelection(pos);
-			}
-		});
-		if (name === 'equation') void editEquation();
+		insertElement(editor, name, value);
+		if (name === 'equation' || name === 'inlineEquation') void editEquation();
 	}
 	async function editEquation() {
 		await tick();
@@ -256,79 +182,8 @@
 		if (field instanceof HTMLTextAreaElement) field.select();
 	}
 
-	function placeTitle(hit: number) {
-		if (!editor || !session.token || publishing.preview) return;
-		const title = editor.schema.nodes.title.create();
-		const tr = editor.state.tr;
-		const position = dropPoint(tr.doc, hit, new Slice(Fragment.from(title), 0, 0));
-		if (position === null) return;
-		tr.insert(position, title).setSelection(TextSelection.create(tr.doc, position + 1));
-		editor.view.dispatch(tr.scrollIntoView());
-		editor.view.focus();
-	}
-
-	function placeReferences(hit: number, files: string[] = []) {
-		if (!editor || !session.token || publishing.preview) return;
-		const references = editor.schema.nodes.bibliography.create({ files });
-		const tr = closeHistory(editor.state.tr);
-		const position = dropPoint(tr.doc, hit, new Slice(Fragment.from(references), 0, 0));
-		if (position === null) return;
-		tr.insert(position, references).setSelection(NodeSelection.create(tr.doc, position));
-		editor.view.dispatch(tr.scrollIntoView());
-		editor.view.focus();
-	}
-
 	function drop(event: DragEvent) {
-		const asset = event.dataTransfer?.getData('application/x-typstdocs-file');
-		const kind = event.dataTransfer?.getData('application/x-typstdocs-kind');
-		const cite = event.dataTransfer?.getData('application/x-typstdocs-cite');
-		const target = event.dataTransfer?.getData('application/x-typstdocs-ref');
-		if (!editor || !session.token || (!asset && !kind && !target && !cite)) return false;
-		event.preventDefault();
-		const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
-		if (asset && /\.bib$/i.test(asset)) {
-			const block =
-				event.target instanceof Element && event.target.closest('[data-kind="bibliography"]');
-			if (block) {
-				const position = editor.view.posAtDOM(block, 0);
-				const current = editor.state.doc.nodeAt(position);
-				if (current?.type.name === 'bibliography')
-					editor.view.dispatch(
-						closeHistory(editor.state.tr).setNodeMarkup(position, undefined, {
-							files: [relative(asset)]
-						})
-					);
-			} else if (hit) placeReferences(hit.pos, [relative(asset)]);
-			editor.view.focus();
-			return true;
-		}
-		const figure = event.target instanceof Element ? event.target.closest('figure') : null;
-		if (asset && figure) {
-			const position = editor.view.posAtDOM(figure, 0);
-			const node = editor.state.doc.nodeAt(position);
-			if (node?.type.name === 'figure') {
-				editor.commands.setNodeSelection(position);
-				const row = event.target instanceof Element && event.target.closest('.panels');
-				const rows = [...figure.querySelectorAll('.panels')];
-				const index = row ? rows.indexOf(row) : Math.max(0, rows.length - 1);
-				update({ panels: addPanel(node.attrs.panels as Panel[], relative(asset), index) });
-				return true;
-			}
-		}
-		if (kind === 'title' && hit) {
-			placeTitle(hit.pos);
-			return true;
-		}
-		if (kind === 'bibliography' && hit) {
-			placeReferences(hit.pos);
-			return true;
-		}
-		if (hit) editor.commands.setTextSelection(hit.pos);
-		if (asset) insert('figure', relative(asset));
-		else if (cite) insert('citation', cite);
-		else if (target) insert('crossReference', target);
-		else if (kind) insert(kind);
-		return true;
+		return !!editor && !!session.token && dropElement(editor, event, insert, relative);
 	}
 	$effect(() => {
 		if (editor && currentDocument && figureView.aside) return stackFigures(editor.view.dom);
