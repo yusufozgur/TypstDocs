@@ -41,7 +41,7 @@ install -m 755 "$work/node/bin/node" "$work/typst/typst" "$stage/bin/"
 install -m 644 "$work/node/LICENSE" "$stage/licenses/Node.js.txt"
 install -m 644 "$work/typst/LICENSE" "$stage/licenses/Typst.txt"
 install -m 644 "$work/typst/NOTICE" "$stage/licenses/Typst-NOTICE.txt"
-install -m 644 src/lib/assets/fonts/OFL.txt "$stage/licenses/Libertinus-Serif.txt"
+install -m 644 src/lib/assets/fonts/OFL.txt "$stage/licenses/Source-Serif-4.txt"
 
 pnpm build
 cp -R build "$stage/"
