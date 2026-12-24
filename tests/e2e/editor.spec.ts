@@ -104,7 +104,7 @@ test('restores open files and the active tab after a reload', async ({ page }) =
 		await expect(body).toHaveText('Kept after reload');
 		await expect(body).toBeEditable();
 		await page.getByLabel('Close ' + first).click();
-		await page.getByLabel('Close ' + second).click();
+		await tabs.getByTitle(second).click({ button: 'middle' });
 		await expect(tabs).toHaveCount(0);
 		await expect(page).toHaveURL('/');
 	} finally {
@@ -269,7 +269,8 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await splitRight.click();
 		await expect(imagePreview).toBeVisible();
 		await expect(page.getByLabel('Right pane').getByText('Read-only')).toBeVisible();
-		await page.getByText('Close split').click();
+		await page.getByLabel('Right pane').getByText(path).click({ button: 'middle' });
+		await expect(page.getByLabel('Right pane')).toHaveCount(0);
 		await page.getByLabel('Close ' + path).click();
 		await expect(body).toHaveCount(0);
 	} finally {

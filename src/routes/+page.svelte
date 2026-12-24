@@ -98,6 +98,19 @@
 			explorer.selected = active || null;
 		}
 	}
+	function middleClick(action: () => void) {
+		return {
+			// Prevent the browser's middle-click scrolling.
+			onmousedown: (event: MouseEvent) => {
+				if (event.button === 1) event.preventDefault();
+			},
+			onauxclick: (event: MouseEvent) => {
+				if (event.button !== 1) return;
+				event.preventDefault();
+				action();
+			}
+		};
+	}
 	async function create(path: string, manuscript: boolean) {
 		if (manuscript) await requestDocument('create', path);
 		else await requestFile('create', path);
@@ -248,7 +261,11 @@
 	{#if paths.length || split}
 		<nav aria-label="Open files" onscroll={() => (splitMenu = undefined)}>
 			{#each paths as path (path)}
-				<div class={active === path ? 'current' : ''}>
+				<div
+					role="presentation"
+					class={active === path ? 'current' : ''}
+					{...middleClick(() => void close(path))}
+				>
 					<button
 						type="button"
 						title={path}
@@ -327,7 +344,13 @@
 				onfocusin={() => (secondary = true)}
 				onpointerdown={() => (secondary = true)}
 			>
-				<div class="truncate py-1 text-xs">{split}</div>
+				<div
+					role="presentation"
+					class="truncate py-1 text-xs"
+					{...middleClick(() => void unsplit())}
+				>
+					{split}
+				</div>
 				{#if split.endsWith('.typdoc')}<Manuscript
 						workspaceId={data.workspaceId}
 						path={split}
