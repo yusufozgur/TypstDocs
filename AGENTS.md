@@ -224,3 +224,19 @@ Generated files are disposable. Removing them must leave all source data intact.
 Evaluate heading samples versus compact labels in the elements panel.
 Decide how the optional margin figure view behaves on narrow screens and
 which HTML features the initial exporter can support.
+
+## Standalone Linux release
+
+From a fresh checkout, install the locked dependencies once with
+`nix develop -c pnpm install --frozen-lockfile`. Build a release with
+`nix develop -c pnpm build:standalone`. The output is
+`dist/typstdocs-linux-x64`. Copy it to a Linux x86-64 system with a compatible
+glibc runtime and launch it from a workspace directory, or pass the workspace
+path as an argument. PDF and HTML export use the bundled Typst executable.
+
+The launcher caches its payload under `${XDG_CACHE_HOME:-$HOME/.cache}/typstdocs`
+by file hash. The build caches its downloaded archives in
+`dist/runtime-downloads` and checks the pinned SHA-256 values before extraction.
+Pin runtime updates to official releases and verify the accompanying release
+metadata. The Node.js 24.22.3 checksum came from the signed Node.js release
+manifest. The Typst 0.15.1 checksum came from its GitHub release asset metadata.
