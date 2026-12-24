@@ -15,11 +15,11 @@ test('numbers headings by level in either style', () => {
 	});
 	const counts = listSections(doc).map((section) => section.counts!);
 	expect(counts.map((value) => formatNumber(value, 'decimal'))).toEqual([
-		'1',
+		'1.',
 		'1.1',
 		'1.2',
 		'1.2.1',
-		'2',
+		'2.',
 		'2.0.1',
 		'2.1'
 	]);

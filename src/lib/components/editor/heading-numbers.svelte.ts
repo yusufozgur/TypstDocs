@@ -9,9 +9,11 @@ function letters(value: number): string {
 	return (rest ? letters(rest) : '') + String.fromCharCode(97 + ((value - 1) % 26));
 }
 
-// Counts per level, such as [2, 1], become 2.1 or 2.a.
+// Counts per level, such as [2, 1], become 2.1 or 2.a. A top level alone
+// becomes 2., which reads less like a part of the title.
 export function formatNumber(counts: number[], style: NumberStyle) {
 	if (style === 'none') return '';
+	if (counts.length === 1) return counts[0] + '.';
 	return counts
 		.map((count, i) => (i && style === 'letters' ? letters(count) : String(count)))
 		.join('.');

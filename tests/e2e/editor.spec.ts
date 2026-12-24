@@ -556,7 +556,7 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 			.evaluate((heading) => getComputedStyle(heading, '::before').content);
 		expect(number).toContain('1');
 		await page.getByRole('tab', { name: 'Outline' }).click();
-		await expect(page.getByRole('button', { name: '1 Methods', exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: '1. Methods', exact: true })).toBeVisible();
 		await page.getByRole('tab', { name: 'Elements' }).click();
 		const element = page.getByRole('button', { name: 'References', exact: true });
 		await element.dragTo(body.locator('h1'));
