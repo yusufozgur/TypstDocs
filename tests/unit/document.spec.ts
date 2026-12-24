@@ -158,7 +158,7 @@ test('HTML export avoids layout functions that discard their contents', () => {
 			attrs: { id: 'f', caption: '', panels: [{ src: 'a.png', width: 50, breakBefore: false }] }
 		}
 	];
-	expect(serializeTypst(doc)).toContain('A Preprint');
+	expect(serializeTypst(doc)).toMatch(/align\(|pad\(|grid\(/);
 	expect(serializeTypst(doc, true)).not.toMatch(/align\(|pad\(|grid\(/);
 });
 

@@ -150,8 +150,6 @@ const preprintStyle = `#set page(
   header: context if counter(page).get().first() > 1 {
     set text(size: ${sized(preprintScale.small)})
     manuscript-title
-    h(1fr)
-    smallcaps("A Preprint")
     v(-0.6em)
     line(length: 100%, stroke: 0.4pt)
   },
@@ -212,10 +210,7 @@ export function serializeTypst(doc: TypDoc, html = false) {
 				return titleText(block)
 					? '#title(' +
 							(block === metadataTitle ? 'manuscript-title' : quote(titleText(block))) +
-							')' +
-							(preprint && !html && block === metadataTitle
-								? '\n#align(center, smallcaps("A Preprint"))'
-								: '')
+							')'
 					: '';
 			case 'paragraph':
 			case 'blockquote':
