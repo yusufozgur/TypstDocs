@@ -50,10 +50,6 @@
 		{ value: '', label: 'Table actions' },
 		...Object.keys(tableActions).map((label) => ({ value: label, label }))
 	];
-	const templates = [
-		{ value: 'default', label: 'Default' },
-		{ value: 'preprint', label: 'Preprint' }
-	];
 	const markNames = {
 		bold: 'Bold',
 		italic: 'Italic',
@@ -64,9 +60,6 @@
 </script>
 
 <div class="tools">
-	{#if publishing.preview}
-		<ToolbarControl label="Back to editor" icon="back" emphasized onclick={togglePreview} />
-	{/if}
 	{#if editor && !publishing.preview}
 		<fieldset disabled={!session.token}>
 			<div class="group">
@@ -181,40 +174,14 @@
 	{/if}
 	<span class="status" role="status">{session.status}</span>
 	{#if editor}
-		{#if publishing.preview}
-			<ToolbarControl
-				label="Template"
-				icon="template"
-				options={templates}
-				disabled={!session.token}
-				value={session.template}
-				onchange={(event: SelectEvent) => {
-					session.template = event.currentTarget.value;
-					session.changed();
-					void publishing.publish('pdf', session.contents());
-				}}
-			/>
-			<ToolbarControl
-				label="Download PDF"
-				icon="pdf"
-				disabled={!publishing.pdfUrl || publishing.busy || !!publishing.error}
-				onclick={() => publishing.downloadPdf()}
-			/>
-			<ToolbarControl
-				label="Typst"
-				icon="typst"
-				disabled={publishing.busy}
-				onclick={() => void publishing.publish('typ', session.contents())}
-			/>
-			<ToolbarControl
-				label="HTML"
-				icon="html"
-				disabled={publishing.busy}
-				onclick={() => void publishing.publish('html', session.contents())}
-			/>
-		{:else}
-			<ToolbarControl label="Preview" icon="preview" onclick={togglePreview} />
-		{/if}
+		<ToolbarControl
+			label={publishing.preview ? 'Switch to editor' : 'Switch to preview'}
+			modes={[
+				{ icon: 'edit', current: !publishing.preview },
+				{ icon: 'preview', current: publishing.preview }
+			]}
+			onclick={togglePreview}
+		/>
 	{/if}
 	{#if session.token}
 		<ToolbarControl label="Save" icon="save" onclick={() => void session.save()} />

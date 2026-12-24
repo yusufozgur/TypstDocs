@@ -14,11 +14,7 @@
 			'm10 3-.6 2.5-1.6.9-2.5-.7-2 3.5 1.9 1.8v2l-1.9 1.8 2 3.5 2.5-.7 1.6.9.6 2.5h4l.6-2.5 1.6-.9 2.5.7 2-3.5-1.9-1.8v-2l1.9-1.8-2-3.5-2.5.7-1.6-.9L14 3zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
 		find: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.8 4.2L21 21',
 		preview: 'M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6Zm13 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
-		back: 'm11 5-7 7 7 7m-7-7h16',
-		template: 'M6 3h12v18H6zM9 7h6m-6 4h6m-6 4h2m2 0h2',
-		pdf: 'M5 3h9l5 5v13H5zM14 3v5h5m-7 2v7m-3-3 3 3 3-3',
-		typst: 'M5 3h9l5 5v13H5zM14 3v5h5M9 12h6m-3 0v6',
-		html: 'M5 3h9l5 5v13H5zM14 3v5h5m-9 4-2.5 2.5L10 17m4-5 2.5 2.5L14 17',
+		edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
 		save: 'M4 3h14l3 3v15H3V3zm3 0v6h10V3M7 21v-7h10v7',
 		takeControl: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0m-4 7v3'
 	} as const;
@@ -29,11 +25,11 @@
 	let {
 		label,
 		icon,
+		modes,
 		symbol,
 		disabled,
 		pressed,
 		expanded,
-		emphasized,
 		onclick,
 		options,
 		value,
@@ -41,11 +37,11 @@
 	}: {
 		label: string;
 		icon?: keyof typeof paths;
+		modes?: { icon: keyof typeof paths; current: boolean }[];
 		symbol?: string;
 		disabled?: boolean;
 		pressed?: boolean;
 		expanded?: boolean;
-		emphasized?: boolean;
 		onclick?: () => void;
 		options?: Option[];
 		value?: string;
@@ -60,11 +56,18 @@
 	}
 </script>
 
+{#snippet drawing(name: keyof typeof paths)}
+	<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+		<path d={paths[name]} />
+	</svg>
+{/snippet}
 {#snippet art()}
-	{#if icon}
-		<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
-			<path d={paths[icon]} />
-		</svg>
+	{#if modes}
+		{#each modes as mode (mode.icon)}
+			<span class:current={mode.current}>{@render drawing(mode.icon)}</span>
+		{/each}
+	{:else if icon}
+		{@render drawing(icon)}
 	{:else}
 		<span class="symbol" class:italic={symbol === 'I'} aria-hidden="true">{symbol}</span>
 	{/if}
@@ -94,7 +97,7 @@
 			aria-label={label}
 			aria-pressed={pressed}
 			aria-expanded={expanded}
-			class:emphasized
+			class:modes
 			{disabled}
 			{onclick}
 		>
@@ -131,8 +134,19 @@
 	.control:has(select:disabled) .select-icon {
 		opacity: 0.55;
 	}
-	.emphasized {
+	.modes {
+		padding: 2px;
 		border: 1px solid var(--line);
+	}
+	.modes span {
+		display: flex;
+		padding: 3px 6px;
+		border-radius: 3px;
+		color: var(--muted);
+	}
+	.modes .current {
+		background: var(--accent);
+		color: white;
 	}
 	.symbol {
 		font-size: 15px;

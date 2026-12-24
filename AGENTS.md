@@ -225,6 +225,8 @@ while Typst resolves native heading, figure and equation numbering in PDF.
 
 ### Preview
 
+A toolbar toggle switches between the editor and preview. During preview, the
+right pane holds labeled controls for returning, the template and exports.
 Preview temporarily replaces the editor. Restore the selection and scroll
 position when the author returns. Offer a default style and a LaTeX-inspired
 preprint style. Save publication choices with the manuscript. Keep personal

@@ -10,9 +10,11 @@
 	import type { Section } from '#lib/components/editor/extensions.js';
 	let sections = $state<Section[]>([]);
 	let counts = $state({ words: 0, characters: 0 });
+	let previewing = $state.raw<ComponentProps<typeof PreviewControls>>();
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, type ComponentProps } from 'svelte';
+	import PreviewControls from '#lib/components/editor/PreviewControls.svelte';
 	import Manuscript from '#lib/components/editor/Manuscript.svelte';
 	import ImagePreview from '#lib/components/files/ImagePreview.svelte';
 	import SourceEditor from '#lib/components/files/SourceEditor.svelte';
@@ -164,7 +166,13 @@
 </script>
 
 <svelte:head><title>TypstDocs</title></svelte:head>
-<AppShell workspace={data.workspace}>
+{#snippet previewPane()}
+	{#if previewing}<PreviewControls {...previewing} />{/if}
+{/snippet}
+<AppShell
+	workspace={data.workspace}
+	preview={previewing && (secondary ? split : active).endsWith('.typdoc') ? previewPane : undefined}
+>
 	{#snippet metrics()}
 		{#if (secondary ? split : active).endsWith('.typdoc')}
 			<span aria-label="Manuscript counts">
@@ -302,6 +310,7 @@
 						onfileschange={() => explorer.refresh()}
 						onoutline={(items: Section[]) => (sections = items)}
 						oncounts={(value: typeof counts) => (counts = value)}
+						onpreview={(value?: typeof previewing) => (previewing = value)}
 						{path}
 						bind:this={editors[path]}
 					/>
@@ -325,6 +334,7 @@
 						active={secondary}
 						onoutline={(items: Section[]) => (sections = items)}
 						oncounts={(value: typeof counts) => (counts = value)}
+						onpreview={(value?: typeof previewing) => (previewing = value)}
 						onrefs={(value: string) => (bibs = value)}
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}

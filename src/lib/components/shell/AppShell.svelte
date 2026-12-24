@@ -7,12 +7,14 @@
 		children,
 		left,
 		right,
+		preview,
 		metrics
 	}: {
 		workspace: string;
 		children: Snippet;
 		left: Snippet<[number]>;
 		right: Snippet<[number]>;
+		preview?: Snippet;
 		metrics?: Snippet;
 	} = $props();
 	const key = 'typstdocs.layout.v1';
@@ -139,13 +141,25 @@
 				children={left}
 			/>{/if}
 		<main>{@render children()}</main>
-		{#if visible('right')}<Sidebar
-				side="right"
-				tabs={tabs.right}
-				bind:width={layout.right.width}
-				bind:selected={layout.right.tab}
-				children={right}
-			/>{/if}
+		{#if visible('right')}
+			{#if preview}
+				<Sidebar
+					side="right"
+					tabs={['Preview']}
+					bind:width={layout.right.width}
+					selected={0}
+					children={preview}
+				/>
+			{:else}
+				<Sidebar
+					side="right"
+					tabs={tabs.right}
+					bind:width={layout.right.width}
+					bind:selected={layout.right.tab}
+					children={right}
+				/>
+			{/if}
+		{/if}
 	</div>
 	<footer>
 		<span><i></i>Local workspace</span>

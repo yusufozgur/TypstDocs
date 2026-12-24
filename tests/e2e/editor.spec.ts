@@ -45,9 +45,9 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await page.locator('aside').getByRole('button', { name: path }).click();
 		await expect(body.getByRole('heading', { name: 'Introduction' })).toBeVisible();
 		await expect(titles).toHaveText(['Light & λ', 'Second title']);
-		const previewButton = page.getByRole('button', { name: 'Preview', exact: true });
+		const previewButton = page.getByRole('button', { name: 'Switch to preview' });
 		await expect(previewButton).toBeVisible();
-		const previewTooltip = page.getByText('Preview', { exact: true });
+		const previewTooltip = page.getByText('Switch to preview', { exact: true });
 		await expect(previewTooltip).toBeHidden();
 		await previewButton.hover();
 		await expect(previewTooltip).toBeInViewport();
@@ -56,18 +56,24 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await expect(back).toBeInViewport();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
 		await page.getByLabel('Template').selectOption('preprint');
-		for (const label of ['Download PDF', 'Typst', 'HTML']) {
+		for (const format of ['pdf', 'typ', 'html']) {
+			await page.getByLabel('Export format').selectOption(format);
 			const waiting = page.waitForEvent('download', { timeout: 8000 });
-			await page.getByRole('button', { name: label, exact: true }).click();
+			await page.getByRole('button', { name: 'Download', exact: true }).click();
 			const file = await waiting;
 			expect(await file.failure()).toBeNull();
 			const bytes = await readFile(await file.path());
-			if (label === 'Download PDF') expect(bytes.toString('ascii', 0, 4)).toBe('%PDF');
+			if (format === 'pdf') expect(bytes.toString('ascii', 0, 4)).toBe('%PDF');
 			else {
 				expect(bytes.toString()).toContain('Introduction');
 				expect(bytes.toString()).toContain('Second title');
 			}
 		}
+		const outline = page.getByRole('tab', { name: 'Outline' });
+		await expect(outline).toHaveCount(0);
+		await page.getByRole('button', { name: 'Switch to editor' }).click();
+		await expect(outline).toBeVisible();
+		await previewButton.click();
 		await back.click();
 		await expect(page.getByTitle('PDF preview')).toHaveCount(0);
 		await expect(titles).toHaveText(['Light & λ', 'Second title']);
@@ -153,7 +159,7 @@ test('inserts a rendered equation, reopens it and typesets the result', async ({
 		await page.getByRole('tab', { name: 'Files' }).click();
 		await page.locator('aside').getByRole('button', { name: path }).click();
 		await expect(page.getByAltText('x^2 + y^2')).toBeVisible();
-		await page.getByRole('button', { name: 'Preview', exact: true }).click();
+		await page.getByRole('button', { name: 'Switch to preview' }).click();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
 		await page.getByLabel('Close ' + path).click();
 		await expect(page.getByTitle('PDF preview')).toHaveCount(0);
@@ -219,9 +225,10 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(body.locator('[data-kind="bibliography"]')).toHaveCount(1);
 		await expect(figure).toBeVisible();
 		await expect(page.getByRole('status')).toHaveText('Saved');
-		await page.getByRole('button', { name: 'Preview', exact: true }).click();
+		await page.getByRole('button', { name: 'Switch to preview' }).click();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
 		await file.click();
+		await expect(page.getByRole('tab', { name: 'Outline' })).toBeVisible();
 		const imagePreview = page
 			.locator('article:not([aria-label="Right pane"])')
 			.getByRole('img', { name: image, exact: true });
@@ -353,10 +360,11 @@ test('edits lists, quotes, code, tables and inline math, then saves and exports'
 		await expect(body.locator('ol li')).toHaveCount(2);
 		await expect(body.locator('blockquote')).toHaveCount(1);
 		await expect(body.locator('th').first()).toHaveText('Measurement');
-		await page.getByRole('button', { name: 'Preview', exact: true }).click();
+		await page.getByRole('button', { name: 'Switch to preview' }).click();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
 		const waiting = page.waitForEvent('download');
-		await page.getByRole('button', { name: 'HTML', exact: true }).click();
+		await page.getByLabel('Export format').selectOption('html');
+		await page.getByRole('button', { name: 'Download', exact: true }).click();
 		const file = await waiting;
 		expect(await readFile(await file.path(), 'utf8')).toContain('Measurement');
 		await page.getByLabel('Close ' + path).click();

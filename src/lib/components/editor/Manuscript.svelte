@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, untrack, type ComponentProps } from 'svelte';
 	import { Editor } from '@tiptap/core';
 	import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 	import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -17,6 +17,7 @@
 	import EditorInspectors from './EditorInspectors.svelte';
 	import EditorStatus from './EditorStatus.svelte';
 	import Preview from './Preview.svelte';
+	import type PreviewControls from './PreviewControls.svelte';
 	import FindReplace from './FindReplace.svelte';
 
 	let {
@@ -24,6 +25,7 @@
 		path: documentPath,
 		active,
 		oncounts,
+		onpreview,
 		onoutline,
 		onrefs,
 		onbibchange,
@@ -33,6 +35,7 @@
 		path: string;
 		active: boolean;
 		oncounts: (counts: { words: number; characters: number }) => void;
+		onpreview: (controls?: ComponentProps<typeof PreviewControls>) => void;
 		onrefs: (bibs: string) => void;
 		onbibchange: () => void;
 		onfileschange: () => void;
@@ -315,6 +318,8 @@
 		if (active) onoutline(sections);
 		if (active) onrefs(session.bibs);
 		if (active) oncounts({ words, characters });
+		if (active)
+			onpreview(publishing.preview ? { session, publishing, exit: togglePreview } : undefined);
 	});
 	export function jump(pos: number) {
 		if (editor?.state.doc.nodeAt(pos)?.isAtom && editor?.state.doc.nodeAt(pos)?.isBlock) {
