@@ -250,7 +250,12 @@
 							event.dataTransfer?.setData('application/x-typstdocs-ref', section.id)}
 						onclick={() => (secondary ? second : editors[active])?.jump(section.position)}
 					>
-						{section.title}
+						{#if section.detail !== undefined}
+							<span class="outline-label">{section.title}</span>
+							{section.detail}
+						{:else}
+							{section.title}
+						{/if}
 					</button>
 					<button
 						type="button"
@@ -467,6 +472,11 @@
 	}
 	.outline-target {
 		overflow-wrap: anywhere;
+	}
+	.outline-label {
+		color: var(--muted);
+		font-size: 12px;
+		font-weight: 600;
 	}
 	.insert-reference {
 		padding: 4px;

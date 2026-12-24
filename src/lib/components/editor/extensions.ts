@@ -9,7 +9,7 @@ import { preparePaste } from './clipboard.js';
 import { structureShortcuts } from './structure-commands.js';
 import { history, undo, redo } from '@tiptap/pm/history';
 
-export function referenceTitle(node: Node) {
+function referenceTitle(node: Node) {
 	if (node.type.name === 'heading') return node.textContent || 'Untitled section';
 	if (node.type.name === 'figure') return String(node.attrs.caption || 'Figure');
 	return 'Equation';
@@ -101,7 +101,39 @@ export const editing = Extension.create({
 	}
 });
 
-export type Section = { id: string; level: number; title: string; position: number };
+export type Section = {
+	id: string;
+	level: number;
+	title: string;
+	// The caption of a figure or the source of an equation.
+	detail?: string;
+	position: number;
+};
+
+// Lists what a cross-reference can point to. Figures and equations sit below their section and
+// are counted in document order, as Typst numbers them.
+export function listSections(doc: Node) {
+	const sections: Section[] = [];
+	const counts = { figure: 0, equation: 0 };
+	let level = 0;
+	doc.descendants((node, pos) => {
+		const kind = node.type.name;
+		const id = node.attrs.id as string;
+		if (kind === 'heading') {
+			level = Number(node.attrs.level);
+			sections.push({ id, level, title: referenceTitle(node), position: pos + 1 });
+		} else if (kind === 'figure' || kind === 'equation') {
+			sections.push({
+				id,
+				level: level + 1,
+				title: (kind === 'figure' ? 'Figure ' : 'Equation ') + ++counts[kind],
+				detail: String((kind === 'figure' ? node.attrs.caption : node.attrs.source) ?? ''),
+				position: pos
+			});
+		}
+	});
+	return sections;
+}
 
 export const styles = [
 	['bold', 'B'],

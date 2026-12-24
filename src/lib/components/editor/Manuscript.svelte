@@ -5,11 +5,11 @@
 	import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 	import { closeHistory } from '@tiptap/pm/history';
 	import { dropPoint } from '@tiptap/pm/transform';
-	import { blocks, singletons, referenceable } from '#lib/document/academic.js';
+	import { blocks, singletons } from '#lib/document/academic.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
 	import type { Panel } from '#lib/document/typdoc.generated.js';
-	import { editing, referenceTitle, styles, type Section } from './extensions.js';
+	import { editing, listSections, styles, type Section } from './extensions.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
 	import { figureView, stackFigures } from './margin-figures.svelte.js';
@@ -325,19 +325,11 @@
 		inTable = e.isActive('table');
 	}
 	function describe(e: Editor) {
-		const next: Section[] = [];
 		const groups: string[] = [];
-		e.state.doc.descendants((node, pos) => {
+		e.state.doc.descendants((node) => {
 			if (node.type.name === 'bibliography') groups.push((node.attrs.files as string[]).join('\n'));
-			if (referenceable.includes(node.type.name))
-				next.push({
-					id: node.attrs.id as string,
-					level: Number(node.attrs.level ?? 1),
-					title: referenceTitle(node),
-					position: pos + (node.type.name === 'heading' ? 1 : 0)
-				});
 		});
-		sections = next;
+		sections = listSections(e.state.doc);
 		bibs = [...new Set(groups.filter(Boolean))];
 		queueMicrotask(decorate);
 		currentDocument = e.state.doc;

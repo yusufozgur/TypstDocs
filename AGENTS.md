@@ -248,7 +248,8 @@ BibTeX writes reuse atomic file replacement with a short-lived sidecar lock.
 The References pane lists the citation keys of one references block. A dropdown
 chooses between blocks with different files. Authors add references blocks from
 the Elements pane or by dropping a BibTeX file into the manuscript. The
-outline inserts references to stable IDs. The editor displays target names,
+outline lists figures and equations by number below their section and inserts
+references to stable IDs. The editor displays target names,
 while Typst resolves native heading, figure and equation numbering in PDF.
 
 ### Preview
