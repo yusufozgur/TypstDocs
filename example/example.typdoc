@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "metadata": {
     "authors": [
       "You"
@@ -150,7 +150,7 @@
           "panels": [
             {
               "src": "frog.svg",
-              "width": 20,
+              "width": 17,
               "breakBefore": false
             }
           ],
@@ -175,7 +175,7 @@
         "content": [
           {
             "type": "text",
-            "text": "The Outline lists every section, figure and equation. Click the arrow beside one to refer to it, as in "
+            "text": "The Outline lists every section, figure, table and equation. Click the arrow beside one to refer to it, as in "
           },
           {
             "type": "crossReference",
@@ -217,7 +217,17 @@
         "content": [
           {
             "type": "text",
-            "text": "Use the table button in the toolbar to insert a basic table, then add or remove rows and columns with the table actions. Here is an example:"
+            "text": "The table button in the toolbar inserts a table, and the table actions change its rows and columns. Type a caption above it, as in "
+          },
+          {
+            "type": "crossReference",
+            "attrs": {
+              "target": "stock"
+            }
+          },
+          {
+            "type": "text",
+            "text": "."
           }
         ]
       },
@@ -353,7 +363,11 @@
               }
             ]
           }
-        ]
+        ],
+        "attrs": {
+          "id": "stock",
+          "caption": "Items in stock."
+        }
       },
       {
         "type": "heading",
@@ -540,7 +554,7 @@
         "type": "equation",
         "attrs": {
           "id": "mean",
-          "source": "S_n = (X_1 + X_2 + dots.c + X_n) / n = 1/n sum_(i=1)^n X_i"
+          "source": "S_n &= (X_1 + X_2 + dots.c + X_n) / n \\\n&= 1/n sum_(i=1)^n X_i"
         }
       },
       {
@@ -588,7 +602,7 @@
           },
           {
             "type": "text",
-            "text": ". Click an equation to edit its source."
+            "text": ". Click an equation to edit its source. Shift+Enter starts a new line."
           }
         ]
       },
@@ -623,7 +637,7 @@
           },
           {
             "type": "text",
-            "text": " template. The page size, margins and fonts follow from that choice, while the font size is set in the Document tab. You can export a PDF, a web page or the Typst source."
+            "text": " template. The page size, margins and fonts follow from that choice. You can export a PDF, a web page or the Typst source."
           }
         ]
       },
@@ -694,12 +708,26 @@
           {
             "type": "citation",
             "attrs": {
-              "key": "maedje2022"
+              "key": "maedje2022",
+              "form": "parenthetical",
+              "supplement": ""
             }
           },
           {
             "type": "text",
-            "text": ". The block lists the works you cite, wherever you place it."
+            "text": ". Click a citation to add a page or name its authors: "
+          },
+          {
+            "type": "citation",
+            "attrs": {
+              "key": "maedje2022",
+              "form": "prose",
+              "supplement": ""
+            }
+          },
+          {
+            "type": "text",
+            "text": " describes the design of Typst."
           }
         ]
       },

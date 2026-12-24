@@ -1,6 +1,22 @@
 # TypstDocs
 
-TypstDocs is a 
+TypstDocs is a visual academic writing editor. It runs locally on
+your browser. It supports figures, tables, equations, bibliographies, and more.
+It allows you to easily export nice-looking documents in PDF or HTML format,
+with couple well designed templates out of the box. The exports are powered by
+the new typesetting language called Typst, which keeps the outputs much easily
+customizable. If one wishes to customize their exports even further, there is an
+option to export a Typst project directly.
+
+<img src="docs/typstdocs-editor.png" alt="TypstDocs editor showing the first and second halves of the example manuscript" width="840">
+
+Figure 1: TypstDocs, editor mode.
+
+<img src="docs/typstdocs-preview.png" alt="TypstDocs preview showing both PDF pages of the example in the Preprint template" width="840">
+
+Figure 2: TypstDocs, preview mode.
+
+## Motivation
 
 As a computational researcher, I have found most typesetting options available
 to be inconvenient. Word and google docs are the most used typesetters, but
@@ -21,17 +37,9 @@ writing experience, and an easier way to produce the final typesetted paper.
 
 <img src="docs/overleaf-screenshot.png" alt="Overleaf editor with LaTeX source and a PDF preview" width="360">
 
-Figure 1: Example of classical two-pane setup in code-based typesetters. ([Image
+Figure 3: Example of classical two-pane setup in code-based typesetters. ([Image
 Source and
 license](https://commons.wikimedia.org/wiki/File:Screenshot_of_Overleaf.png))
-
-<img src="docs/typstdocs-editor.png" alt="TypstDocs editor showing the first and second halves of the example manuscript" width="840">
-
-Figure 2: TypstDocs, editor mode.
-
-<img src="docs/typstdocs-preview.png" alt="TypstDocs preview showing both PDF pages of the example in the Preprint template" width="840">
-
-Figure 3: TypstDocs, preview mode.
 
 
 ## Building
@@ -40,7 +48,7 @@ Make sure nix is available.
 
 ```sh
 nix develop -c pnpm install --frozen-lockfile
-nix develop -c pnpm build:standaloneV
+nix develop -c pnpm build:standalone
 ```
 
 The executable is `dist/typstdocs-linux-x64`. Copy it to a compatible Linux
@@ -55,5 +63,41 @@ glibc runtime(in debian, ubuntu, nixos, not in alpine) and a browser.
 
 If you want a hot-reloaded server during development:
 ```sh
-nix develop -c pnpm dev
+TYPSTDOCS_WORKSPACE=TARGET_PATH nix develop -c pnpm dev
 ```
+
+## Features
+
+**Writing**
+
+- Edit the paper as a formatted page, with headings, lists, block quotes, code
+  blocks and footnotes.
+- Drag figures, tables, equations and reference lists into place.
+- Put several images in one figure, arrange them in rows, and resize them by
+  dragging.
+- Write inline or block equations in Typst math notation. They render as you
+  type, and syntax errors are shown next to the equation.
+- Find and replace text, move around with the outline, and open two files side
+  by side.
+
+**Citations and cross-references**
+
+- Cite from your own BibTeX files, as "(Smith, 2020, p. 12)" or
+  "Smith (2020)".
+- See the reference list in APA style while you write.
+- Refer to sections, figures, tables and equations by number. The numbers
+  update when the document changes.
+- See where each source, figure or section is cited.
+
+**Export**
+
+- Preview and download the paper as PDF, HTML or Typst source.
+- Choose between the Default and Preprint templates for PDF and Typst exports.
+- Export a Typst project as a `.zip` with its images and BibTeX files, ready to
+  compile or customize.
+
+**Files**
+
+- Manuscripts are JSON files (`.typdoc`) in a folder on your computer.
+- Changes save automatically, and unsaved work is also kept in the browser as a
+  backup.
