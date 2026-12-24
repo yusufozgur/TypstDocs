@@ -11,6 +11,7 @@
 	import { editing, referenceTitle, styles, type Section } from './extensions.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
+	import { figureView, stackFigures } from './margin-figures.svelte.js';
 	import { renderEquations } from './equations.js';
 	import EditorToolbar from './EditorToolbar.svelte';
 	import { BibSources } from './bib-sources.svelte.js';
@@ -299,6 +300,9 @@
 	$effect(() => {
 		if (editor && currentDocument) return renderEquations(editor);
 	});
+	$effect(() => {
+		if (editor && currentDocument && figureView.aside) return stackFigures(editor.view.dom);
+	});
 	function selection(e: Editor) {
 		selectBlock(e);
 		format = String(e.getAttributes('heading').level ?? 0);
@@ -352,6 +356,7 @@
 	}
 
 	onMount(() => {
+		figureView.load();
 		const stop = session.start();
 		return () => {
 			stop();
@@ -382,22 +387,19 @@
 	onpagehide={() => session.pageHide()}
 />
 <EditorStatus {session} />
-<EditorToolbar
-	{editor}
-	{session}
-	{publishing}
-	{format}
-	{marks}
-	{inTable}
-	insertMath={() => insert('inlineEquation')}
-	toggleFind={() => (findOpen = !findOpen)}
-	{togglePreview}
-/>
-{#if session.problem}<p role="alert">{session.problem}</p>{/if}
-{#if publishing.preview}
-	<Preview {publishing} />
-{:else if editor && currentDocument}
-	{#if findOpen}
+<div class="top">
+	<EditorToolbar
+		{editor}
+		{session}
+		{publishing}
+		{format}
+		{marks}
+		{inTable}
+		insertMath={() => insert('inlineEquation')}
+		toggleFind={() => (findOpen = !findOpen)}
+		{togglePreview}
+	/>
+	{#if findOpen && editor && currentDocument && !publishing.preview}
 		<FindReplace
 			{editor}
 			document={currentDocument}
@@ -408,13 +410,31 @@
 			}}
 		/>
 	{/if}
+</div>
+{#if session.problem}<p role="alert">{session.problem}</p>{/if}
+{#if publishing.preview}
+	<Preview {publishing} />
+{:else if editor && currentDocument}
 	<EditorInspectors {session} {chosen} {source} {caption} {panels} {update} />
 {/if}
-<div class="sheet" hidden={!editor || publishing.preview}>
-	<div bind:this={host}></div>
+<div class={['page', { aside: figureView.aside }]} hidden={!editor || publishing.preview}>
+	<div class="sheet"><div bind:this={host}></div></div>
 </div>
 
 <style>
+	.top {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		margin: 0 -18px 18px;
+	}
+	.sheet :global(.match) {
+		background: #ffe9a8;
+	}
+	.sheet :global(.current-match) {
+		background: #ffb84d;
+		outline: 1px solid #b36b00;
+	}
 	.sheet :global([data-kind]:not([data-kind='title'])) {
 		padding: 8px;
 		border: 1px solid var(--line);
@@ -447,11 +467,54 @@
 	}
 	.sheet {
 		max-width: 740px;
+		width: 100%;
 		margin: 8px auto 0;
 		background: white;
 		border: 1px solid var(--line);
 		padding: clamp(20px, 5vw, 72px);
+	}
+	.page {
+		container-type: inline-size;
+		display: grid;
 		min-height: calc(100% - 65px);
+	}
+	/* Narrow panes keep figures inline because the text would become unreadable. */
+	@container (min-width: 640px) {
+		.aside .sheet {
+			--side: clamp(190px, 30cqi, 340px);
+			--gap: 24px;
+			--pad: clamp(20px, 5cqi, 64px);
+			--sheet: min(740px, 100cqi - var(--side) - var(--gap));
+			width: var(--sheet);
+			padding: var(--pad);
+			margin-left: calc((100cqi - var(--sheet) - var(--side) - var(--gap)) / 2);
+			margin-right: auto;
+		}
+		.aside .sheet :global(figure[data-kind='figure']) {
+			position: absolute;
+			left: calc(100% + var(--pad) + var(--gap));
+			width: var(--side);
+			margin: var(--shift, 0px) 0 0;
+			background: white;
+			font-size: 14px;
+		}
+		/* A line across the text marks the figure's position. */
+		.aside .sheet :global(figure[data-kind='figure']::before),
+		.aside .sheet :global(figure[data-kind='figure']::after) {
+			content: '';
+			position: absolute;
+			top: calc(-1px - var(--shift, 0px));
+			right: 100%;
+			pointer-events: none;
+		}
+		.aside .sheet :global(figure[data-kind='figure']::before) {
+			width: calc(var(--sheet) - var(--pad) + var(--gap));
+			border-top: 1px solid #aaa;
+		}
+		.aside .sheet :global(figure[data-kind='figure']::after) {
+			height: calc(var(--shift, 0px) + 1px);
+			border-left: 1px solid #aaa;
+		}
 	}
 	.sheet :global(.tiptap) {
 		outline: none;

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import type { Editor } from '@tiptap/core';
 	import type { Node } from '@tiptap/pm/model';
-	import { findMatches } from './find.js';
+	import { findMatches, highlightKey } from './find.js';
 
 	let {
 		editor,
@@ -19,36 +19,66 @@
 	let query = $state('');
 	let replacement = $state('');
 	let message = $state('');
+	let index = $state(0);
 	const matches = $derived(findMatches(document, query));
+	const current = $derived(matches[Math.min(index, matches.length - 1)]);
 
-	onMount(() => input.focus());
+	onMount(() => {
+		input.focus();
+		return () => {
+			if (!editor.isDestroyed) highlight([]);
+		};
+	});
 
-	function next() {
-		const { from, to } = editor.state.selection;
-		return (
-			matches.find((match) => match.from >= to && (from === to || match.from !== from)) ??
-			matches[0]
+	function highlight(found: typeof matches, active?: (typeof matches)[number]) {
+		editor.view.dispatch(
+			editor.state.tr.setMeta(highlightKey, { matches: found, current: active })
 		);
 	}
 
-	function navigate(backward = false) {
-		const match = backward
-			? (matches.findLast(({ to }) => to <= editor.state.selection.from) ?? matches.at(-1))
-			: next();
-		if (match) editor.chain().setTextSelection(match).scrollIntoView().run();
+	$effect(() => {
+		const found = matches;
+		const active = current;
+		untrack(() => highlight(found, active));
+	});
+
+	function go(to: number) {
+		if (!matches.length) return;
+		index = (to + matches.length) % matches.length;
+		const match = matches[index];
+		editor.commands.setTextSelection(match);
+		highlight(matches, match);
+		// The editor only scrolls to its selection while focused.
+		editor.view.dom.querySelector('.current-match')?.scrollIntoView({ block: 'center' });
+	}
+
+	function search() {
+		message = '';
+		const { from } = editor.state.selection;
+		go(
+			Math.max(
+				0,
+				matches.findIndex((match) => match.from >= from)
+			)
+		);
 	}
 
 	function replace(all: boolean) {
-		if (!writable || !editor.isEditable) return;
-		const { from, to } = editor.state.selection;
-		const match = matches.find((range) => range.from === from && range.to === to) ?? next();
-		const targets = all ? matches : match ? [match] : [];
-		if (!targets.length) return;
+		if (!writable || !editor.isEditable || !current) return;
+		const targets = all ? matches : [current];
+		const after = current.from + replacement.length;
 		const transaction = editor.state.tr;
 		for (const range of targets.toReversed())
 			transaction.insertText(replacement, range.from, range.to);
-		editor.view.dispatch(transaction.scrollIntoView());
+		editor.view.dispatch(transaction);
 		message = 'Replaced ' + targets.length;
+		if (all) return;
+		go(
+			Math.max(
+				0,
+				matches.findIndex((match) => match.from >= after)
+			)
+		);
 	}
 </script>
 
@@ -58,17 +88,17 @@
 		bind:value={query}
 		aria-label="Find text"
 		placeholder="Find in manuscript"
-		oninput={() => (message = '')}
+		oninput={search}
 		onkeydown={(event) => {
 			if (event.key === 'Enter') {
 				event.preventDefault();
-				navigate(event.shiftKey);
+				go(index + (event.shiftKey ? -1 : 1));
 			}
 			if (event.key === 'Escape') close();
 		}}
 	/>
-	<button type="button" onclick={() => navigate(true)} disabled={!matches.length}>Previous</button>
-	<button type="button" onclick={() => navigate()} disabled={!matches.length}>Next</button>
+	<button type="button" onclick={() => go(index - 1)} disabled={!matches.length}>Previous</button>
+	<button type="button" onclick={() => go(index + 1)} disabled={!matches.length}>Next</button>
 	{#if writable}
 		<input bind:value={replacement} aria-label="Replacement text" placeholder="Replace with" />
 		<button type="button" onclick={() => replace(false)} disabled={!matches.length}>Replace</button>
@@ -77,7 +107,12 @@
 		</button>
 	{/if}
 	<button type="button" onclick={close}>Close find</button>
-	<span aria-live="polite">{message || (query ? matches.length + ' matches' : '')}</span>
+	<span aria-live="polite">
+		{message ||
+			(matches.length
+				? Math.min(index, matches.length - 1) + 1 + ' of ' + matches.length
+				: query && 'No matches')}
+	</span>
 </div>
 
 <style>
@@ -86,9 +121,10 @@
 		align-items: center;
 		flex-wrap: wrap;
 		gap: 8px;
-		padding: 8px;
-		margin-bottom: 12px;
+		padding: 6px 8px;
 		background: white;
+		border: 1px solid var(--line);
+		border-top: 0;
 		font-size: 13px;
 	}
 	input {

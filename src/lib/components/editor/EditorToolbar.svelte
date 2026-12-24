@@ -2,6 +2,7 @@
 	import type { Editor } from '@tiptap/core';
 	import ToolbarControl from './ToolbarControl.svelte';
 	import type { Level } from '@tiptap/extension-heading';
+	import { figureView } from './margin-figures.svelte.js';
 	import { undo, redo } from '@tiptap/pm/history';
 	import { styles } from './extensions.js';
 	import type { ManuscriptSession } from './session.svelte.js';
@@ -159,6 +160,12 @@
 			</div>
 		</fieldset>
 		<div class="group">
+			<ToolbarControl
+				label="Show figures in the margin"
+				icon="figures"
+				pressed={figureView.aside}
+				onclick={() => figureView.toggle()}
+			/>
 			<ToolbarControl label="Find" icon="find" onclick={toggleFind} />
 		</div>
 	{/if}
@@ -194,14 +201,10 @@
 		flex-wrap: wrap;
 	}
 	.tools {
-		position: sticky;
-		top: 0;
-		z-index: 1;
 		padding: 6px 8px;
 		background: var(--panel);
 		border: 1px solid var(--line);
 		font-size: 13px;
-		margin: 0 -18px 18px;
 	}
 	fieldset {
 		min-width: 0;
