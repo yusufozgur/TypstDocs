@@ -9,6 +9,7 @@
 	const explorer = new Explorer();
 	import type { Section } from '#lib/components/editor/extensions.js';
 	let sections = $state<Section[]>([]);
+	let counts = $state({ words: 0, characters: 0 });
 	import { onMount, tick } from 'svelte';
 	import Manuscript from '#lib/components/editor/Manuscript.svelte';
 	import ImagePreview from '#lib/components/files/ImagePreview.svelte';
@@ -26,6 +27,7 @@
 	let splitMenu = $state<{ path: string; x: number; y: number; trigger: HTMLButtonElement }>();
 	let splitAction = $state<HTMLButtonElement>();
 	const elements = Object.entries({
+		title: 'Title',
 		h1: 'Heading 1',
 		h2: 'Heading 2',
 		paragraph: 'Paragraph',
@@ -148,6 +150,16 @@
 
 <svelte:head><title>TypstDocs</title></svelte:head>
 <AppShell workspace={data.workspace}>
+	{#snippet metrics()}
+		{#if (secondary ? split : active).endsWith('.typdoc')}
+			<span aria-label="Manuscript counts">
+				{counts.words}
+				{counts.words === 1 ? 'word' : 'words'} ·
+				{counts.characters}
+				{counts.characters === 1 ? 'character' : 'characters'}
+			</span>
+		{/if}
+	{/snippet}
 	{#snippet left()}
 		<FileExplorer
 			workspace={data.workspace}
@@ -167,7 +179,8 @@
 						ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-kind', kind)}
 						onclick={() => (secondary ? second : editors[active])?.insert(kind)}
 					>
-						{#if kind === 'h1'}<strong>{label}</strong>{:else if kind === 'h2'}<b>
+						{#if kind === 'title'}<strong class="title-sample">{label}</strong>
+						{:else if kind === 'h1'}<strong>{label}</strong>{:else if kind === 'h2'}<b>
 								{label}
 							</b>{:else}{label}{/if}
 					</button>{/each}
@@ -273,6 +286,7 @@
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}
 						onoutline={(items: Section[]) => (sections = items)}
+						oncounts={(value: typeof counts) => (counts = value)}
 						{path}
 						bind:this={editors[path]}
 					/>
@@ -295,6 +309,7 @@
 						path={split}
 						active={secondary}
 						onoutline={(items: Section[]) => (sections = items)}
+						oncounts={(value: typeof counts) => (counts = value)}
 						onrefs={(value: string) => (bibs = value)}
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}
@@ -409,6 +424,9 @@
 	}
 	strong {
 		font-size: 24px;
+	}
+	.title-sample {
+		font-size: 28px;
 	}
 	b {
 		font-size: 20px;

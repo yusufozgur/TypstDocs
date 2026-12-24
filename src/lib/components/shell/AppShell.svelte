@@ -6,9 +6,15 @@
 		workspace,
 		children,
 		left,
-		right
-	}: { workspace: string; children: Snippet; left: Snippet<[number]>; right: Snippet<[number]> } =
-		$props();
+		right,
+		metrics
+	}: {
+		workspace: string;
+		children: Snippet;
+		left: Snippet<[number]>;
+		right: Snippet<[number]>;
+		metrics?: Snippet;
+	} = $props();
 	const key = 'typstdocs.layout.v1';
 	const tabs = { left: ['Files'], right: ['Outline', 'References', 'Elements'] };
 	const defaults = {
@@ -142,7 +148,9 @@
 			/>{/if}
 	</div>
 	<footer>
-		<span><i></i>Local workspace</span><span class="hints">
+		<span><i></i>Local workspace</span>
+		{@render metrics?.()}
+		<span class="hints">
 			Left sidebar <kbd>Alt 1</kbd> Right sidebar <kbd>Alt 2</kbd>
 		</span>
 	</footer>

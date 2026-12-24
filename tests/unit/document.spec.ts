@@ -20,10 +20,10 @@ const text = { type: 'text', text: 'λ' } as const;
 
 test('round trips Unicode metadata, relative paths, overrides and formatted text', () => {
 	const doc = createDocument();
-	doc.metadata.title = 'H₂O at λ = 532 nm';
 	doc.bibliographies = ['../shared/references.bib'];
 	doc.publication.options = { columns: 2 };
 	doc.content.content = [
+		{ type: 'title', content: [{ type: 'text', text: 'H₂O at λ = 532 nm' }] },
 		{ ...heading, content: [text] },
 		{
 			type: 'paragraph',
@@ -39,7 +39,7 @@ test('round trips Unicode metadata, relative paths, overrides and formatted text
 	expect(parseDocument(serializeDocument(doc))).toEqual(doc);
 });
 
-test.each([0, 4])(
+test.each([0, 5])(
 	'rejects version %i before validating the rest of the document',
 	(schemaVersion) => {
 		expect(() => validateDocument({ schemaVersion })).toThrow(
@@ -67,6 +67,7 @@ test.each([
 	[{ ...heading, attrs: { level: 7, id: 'x' } }],
 	[{ ...heading, attrs: { ...heading.attrs, custom: true } }],
 	[{ type: 'figure' }],
+	[{ type: 'title', content: [{ ...text, marks: [{ type: 'bold' }] }] }],
 	[{ type: 'paragraph', content: [{ ...text, marks: [{ type: 'custom' }] }] }],
 	[{ type: 'paragraph', content: [{ ...text, extra: 'preserve me' }] }]
 ])('rejects invalid blocks %j without repairing them', (...content) => {

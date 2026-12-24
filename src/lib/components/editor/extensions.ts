@@ -1,7 +1,7 @@
 import { referenceable } from '#lib/document/academic.js';
 import { Extension } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
-import { Plugin } from '@tiptap/pm/state';
+import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { tableEditing } from '@tiptap/pm/tables';
 import { preparePaste } from './clipboard.js';
@@ -75,8 +75,23 @@ export const editing = Extension.create({
 	},
 	addKeyboardShortcuts() {
 		const run = (command: typeof undo) => command(this.editor.state, this.editor.view.dispatch);
+		const structure = structureShortcuts(this.editor);
+		const exitTitle = () =>
+			this.editor.commands.command(({ tr, state, dispatch }) => {
+				const { $from } = state.selection;
+				if (!this.editor.isEditable || $from.parent.type.name !== 'title') return false;
+				const after = $from.after();
+				if (dispatch) {
+					if (tr.doc.nodeAt(after)?.type.name !== 'paragraph')
+						tr.insert(after, state.schema.nodes.paragraph.create());
+					tr.setSelection(TextSelection.create(tr.doc, after + 1)).scrollIntoView();
+				}
+				return true;
+			});
 		return {
-			...structureShortcuts(this.editor),
+			...structure,
+			Enter: () => exitTitle() || structure.Enter(),
+			'Shift-Enter': exitTitle,
 			'Mod-z': () => run(undo),
 			'Mod-Shift-z': () => run(redo),
 			'Mod-y': () => run(redo)

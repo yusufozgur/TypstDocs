@@ -35,7 +35,7 @@ test('creates and replaces a manuscript, preserving permissions and returning it
 	const { token } = await store.edit(path);
 	expect(await store.load(path)).toEqual(blank);
 	await chmod(file, 0o640);
-	blank.document.metadata.title = 'Işık λ';
+	blank.document.metadata.authors = ['Işık λ'];
 	const revision = await store.save(path, blank.document, blank.revision, token);
 	expect(revision).not.toBe(blank.revision);
 	expect(await store.load(path)).toEqual({ document: blank.document, revision });
@@ -66,14 +66,14 @@ test('only one competing change based on the same revision can succeed', async (
 	const results = await Promise.allSettled(
 		[store, other].map((s, i) => {
 			const copy = structuredClone(document);
-			copy.metadata.title = String(i);
+			copy.metadata.authors = [String(i)];
 			return s.save(path, copy, revision, token);
 		})
 	);
 	await store.close(token);
 	expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
 	expect(results.find((r) => r.status === 'rejected')?.reason).toBeInstanceOf(RevisionConflict);
-	expect((await store.load(path)).document.metadata.title).toBe(
+	expect((await store.load(path)).document.metadata.authors[0]).toBe(
 		String(results.findIndex((r) => r.status === 'fulfilled'))
 	);
 });
@@ -117,11 +117,11 @@ test('takeover waits for pending writes and fences stale saves', async () => {
 	await store.create(path);
 	const a = await store.edit(path);
 	await expect(store.edit(path)).rejects.toThrow(/Another editor/);
-	a.document.metadata.title = 'pending';
+	a.document.metadata.authors = ['pending'];
 	const saved = store.save(path, a.document, a.revision, a.token);
 	const b = await store.edit(path, { takeover: true });
 	expect(b.revision).toBe(await saved);
-	expect(b.document.metadata.title).toBe('pending');
+	expect(b.document.metadata.authors[0]).toBe('pending');
 	await expect(store.save(path, a.document, b.revision, a.token)).rejects.toThrow(/expired/);
 	await expect(store.close(a.token)).rejects.toThrow(/expired/);
 	await store.renew(b.token);
@@ -172,7 +172,7 @@ test.each(['SIGTERM', 'SIGKILL'] as const)(
 			await Promise.race([once(owner.stdout, 'data').then(() => true), exit.then(() => false)])
 		).toBe(true);
 		await expect(store.edit(path, { takeover: true })).rejects.toThrow(/Another editor/);
-		expect((await store.load(path)).document.schemaVersion).toBe(3);
+		expect((await store.load(path)).document.schemaVersion).toBe(4);
 		owner.kill(signal);
 		await exit;
 		expect((await readdir(folder)).includes('.one.typdoc.lock')).toBe(signal === 'SIGKILL');
@@ -200,15 +200,24 @@ test('heartbeat renews ownership and an idle lease expires', async () => {
 	}
 });
 
-test.each([1, 2])(
+test.each([1, 2, 3])(
 	'loads v%i in memory and backs up exact bytes before the first upgrade',
 	async (version) => {
 		const { store, file, folder } = await setup();
 		const blank = await store.create(path);
-		const old = JSON.stringify({ ...blank.document, schemaVersion: version });
+		const old = JSON.stringify({
+			...blank.document,
+			schemaVersion: version,
+			metadata: { ...blank.document.metadata, title: 'Existing title λ' }
+		});
 		await writeFile(file, old);
 		const edit = await store.edit(path);
-		expect(edit.document.schemaVersion).toBe(3);
+		expect(edit.document.schemaVersion).toBe(4);
+		expect(edit.document.content.content[0]).toEqual({
+			type: 'title',
+			content: [{ type: 'text', text: 'Existing title λ' }]
+		});
+		expect(edit.document.metadata).not.toHaveProperty('title');
 		expect(await readFile(file, 'utf8')).toBe(old);
 		await store.save(path, edit.document, edit.revision, edit.token);
 		await store.close(edit.token);

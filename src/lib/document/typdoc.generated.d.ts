@@ -34,9 +34,8 @@ export type Inline = (
 )[];
 
 export interface TypDoc {
-	schemaVersion: 3;
+	schemaVersion: 4;
 	metadata: {
-		title: string;
 		/**
 		 * @minItems 0
 		 */
@@ -57,6 +56,7 @@ export interface TypDoc {
 		 * @minItems 1
 		 */
 		content: (
+			| Title
 			| Heading
 			| Paragraph
 			| Abstract
@@ -75,6 +75,20 @@ export interface TypDoc {
 }
 export interface Options {
 	[k: string]: Value;
+}
+/**
+ * A plain-text title displayed at this position in the manuscript.
+ */
+export interface Title {
+	type: 'title';
+	/**
+	 * @minItems 1
+	 * @maxItems 1
+	 */
+	content?: {
+		type: 'text';
+		text: string;
+	}[];
 }
 /**
  * IDs must be unique within a manuscript.

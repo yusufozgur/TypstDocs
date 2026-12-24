@@ -20,17 +20,31 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await page.goto('/');
 		await createManuscript(page, path);
 		const body = page.getByLabel('Manuscript body');
-		await expect(body).toBeVisible();
-		await page.getByLabel('Manuscript title').fill('Light & λ');
-		await body.click();
+		await expect(body).toBeEditable();
+		const titles = body.locator('[data-kind="title"]');
+		const counts = page.getByRole('contentinfo').getByLabel('Manuscript counts');
+		await expect(counts).toHaveText('0 words · 0 characters');
+		await expect(titles).toHaveCount(0);
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		const titleElement = page.getByRole('button', { name: 'Title', exact: true });
+		await titleElement.dragTo(body, { targetPosition: { x: 10, y: 10 } });
+		await expect(titles).toHaveCount(1);
+		await page.keyboard.insertText('Light & λ');
+		await expect(titles.first()).toHaveText('Light & λ');
+		await expect(counts).toContainText('3 words');
+		await page.keyboard.press('Enter');
 		await page.keyboard.type('Introduction');
 		await page.getByLabel('Block style').selectOption('1');
-		await page.getByRole('button', { name: 'Introduction', exact: true }).click();
+		await titleElement.dragTo(body.getByRole('heading', { name: 'Introduction' }));
+		await expect(titles).toHaveCount(2);
+		await page.keyboard.insertText('Second title');
+		await expect(titles).toHaveText(['Light & λ', 'Second title']);
 		await page.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await page.getByLabel('Close ' + path).click();
 		await page.locator('aside').getByRole('button', { name: path }).click();
-		await expect(body.locator('h1')).toHaveText('Introduction');
+		await expect(body.getByRole('heading', { name: 'Introduction' })).toBeVisible();
+		await expect(titles).toHaveText(['Light & λ', 'Second title']);
 		await page.getByRole('button', { name: 'Preview', exact: true }).click();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
 		await page.getByLabel('Template').selectOption('preprint');
@@ -41,10 +55,13 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 			expect(await file.failure()).toBeNull();
 			const bytes = await readFile(await file.path());
 			if (label === 'Download PDF') expect(bytes.toString('ascii', 0, 4)).toBe('%PDF');
-			else expect(bytes.toString()).toContain('Introduction');
+			else {
+				expect(bytes.toString()).toContain('Introduction');
+				expect(bytes.toString()).toContain('Second title');
+			}
 		}
 		await page.getByRole('button', { name: 'Write', exact: true }).click();
-		await expect(page.getByLabel('Manuscript title')).toHaveValue('Light & λ');
+		await expect(titles).toHaveText(['Light & λ', 'Second title']);
 		await page.getByLabel('Close ' + path).click();
 		await expect(body).toHaveCount(0);
 	} finally {
@@ -58,22 +75,26 @@ test('autosaves and fences the prior writer after takeover', async ({ page, cont
 	try {
 		await page.goto('/');
 		await createManuscript(page, path);
-		await page.getByLabel('Manuscript title').fill('Saved via debounce');
+		await expect(page.getByLabel('Manuscript body')).toBeEditable();
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Title', exact: true }).click();
+		await page.keyboard.insertText('Saved via debounce');
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await second.goto('/');
 		await second.locator('aside').getByRole('button', { name: path }).click();
-		await expect(second.getByLabel('Manuscript title')).toHaveValue('Saved via debounce');
+		const recoveredTitle = second.locator('[data-kind="title"]');
+		await expect(recoveredTitle).toHaveText('Saved via debounce');
 		await second.getByText('Take control').click();
 		await expect(second.getByRole('status')).toHaveText('Saved');
-		await page.getByLabel('Manuscript title').fill('Recovered title');
+		await page.locator('[data-kind="title"]').fill('Recovered title');
 		await expect(page.getByText('Download unsaved copy')).toBeVisible();
 		await second.getByLabel('Close ' + path).click();
 		await second.locator('aside').getByRole('button', { name: path }).click();
 		await expect(second.getByText('Restore draft')).toBeVisible();
 		await second.getByText('Restore draft').click();
-		await expect(second.getByLabel('Manuscript title')).toHaveValue('Recovered title');
+		await expect(recoveredTitle).toHaveText('Recovered title');
 		await second.getByLabel('Close ' + path).click();
-		await expect(second.getByLabel('Manuscript title')).toHaveCount(0);
+		await expect(recoveredTitle).toHaveCount(0);
 	} finally {
 		await second.close();
 		await rm(path, { force: true });

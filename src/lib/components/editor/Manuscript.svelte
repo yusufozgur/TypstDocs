@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { Editor } from '@tiptap/core';
-	import { NodeSelection } from '@tiptap/pm/state';
+	import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 	import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 	import { dropPoint } from '@tiptap/pm/transform';
 	import { blocks, singletons, referenceable } from '#lib/document/academic.js';
@@ -23,6 +23,7 @@
 		workspaceId: workspace,
 		path: documentPath,
 		active,
+		oncounts,
 		onoutline,
 		onrefs,
 		onbibchange,
@@ -31,6 +32,7 @@
 		workspaceId: string;
 		path: string;
 		active: boolean;
+		oncounts: (counts: { words: number; characters: number }) => void;
 		onrefs: (bibs: string) => void;
 		onbibchange: () => void;
 		onfileschange: () => void;
@@ -147,6 +149,10 @@
 	export function insert(name: string, value?: string) {
 		if (!editor || !session.token || publishing.preview) return;
 		const e = editor;
+		if (name === 'title') {
+			placeTitle(e.state.selection.from);
+			return;
+		}
 		if (name === 'crossReference' && !sections.some((section) => section.id === value)) return;
 		if (singletons.includes(name)) {
 			let existing: number | undefined;
@@ -213,6 +219,17 @@
 			}
 		});
 	}
+	function placeTitle(hit: number) {
+		if (!editor || !session.token || publishing.preview) return;
+		const title = editor.schema.nodes.title.create();
+		const tr = editor.state.tr;
+		const position = dropPoint(tr.doc, hit, new Slice(Fragment.from(title), 0, 0));
+		if (position === null) return;
+		tr.insert(position, title).setSelection(TextSelection.create(tr.doc, position + 1));
+		editor.view.dispatch(tr.scrollIntoView());
+		editor.view.focus();
+	}
+
 	function drop(event: DragEvent) {
 		const asset = event.dataTransfer?.getData('application/x-typstdocs-file');
 		const kind = event.dataTransfer?.getData('application/x-typstdocs-kind');
@@ -237,6 +254,10 @@
 			}
 		}
 		const hit = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
+		if (kind === 'title' && hit) {
+			placeTitle(hit.pos);
+			return true;
+		}
 		if (kind === 'bibliography' && hit) {
 			const e = editor;
 			const tr = e.state.tr;
@@ -293,6 +314,7 @@
 	$effect(() => {
 		if (active) onoutline(sections);
 		if (active) onrefs(session.bibs);
+		if (active) oncounts({ words, characters });
 	});
 	export function jump(pos: number) {
 		if (editor?.state.doc.nodeAt(pos)?.isAtom && editor?.state.doc.nodeAt(pos)?.isBlock) {
@@ -386,23 +408,11 @@
 	<EditorInspectors {session} {chosen} {source} {caption} {panels} {update} />
 {/if}
 <div class="sheet" hidden={!editor || publishing.preview}>
-	<input
-		aria-label="Manuscript title"
-		placeholder="Untitled manuscript"
-		bind:value={session.title}
-		oninput={() => session.changed()}
-		readonly={!session.token}
-	/>
 	<div bind:this={host}></div>
-	<small>
-		{words}
-		{words === 1 ? 'word' : 'words'} · {characters}
-		{characters === 1 ? 'character' : 'characters'}
-	</small>
 </div>
 
 <style>
-	.sheet :global([data-kind]) {
+	.sheet :global([data-kind]:not([data-kind='title'])) {
 		padding: 8px;
 		border: 1px solid var(--line);
 		margin: 10px 0;
@@ -432,11 +442,6 @@
 	.sheet :global([data-reference-title]::after) {
 		content: attr(data-reference-title);
 	}
-	small {
-		color: var(--muted);
-		font-size: 12px;
-		margin-left: auto;
-	}
 	.sheet {
 		max-width: 740px;
 		margin: 8px auto 0;
@@ -444,17 +449,6 @@
 		border: 1px solid var(--line);
 		padding: clamp(20px, 5vw, 72px);
 		min-height: calc(100% - 65px);
-	}
-	input {
-		width: 100%;
-		font:
-			bold 30px Georgia,
-			serif;
-		margin-bottom: 24px;
-	}
-	input:focus {
-		outline: none;
-		border-bottom: 1px solid var(--accent);
 	}
 	.sheet :global(.tiptap) {
 		outline: none;
@@ -474,6 +468,18 @@
 	}
 	.sheet :global(.tiptap h1) {
 		font-size: 1.55em;
+	}
+	.sheet :global(.tiptap h1[data-kind='title']) {
+		font-size: 1.85em;
+		line-height: 1.25;
+		margin: 0.75em 0;
+	}
+	.sheet :global(.tiptap h1[data-kind='title']:has(> .ProseMirror-trailingBreak)::before) {
+		content: attr(data-placeholder);
+		color: var(--muted);
+		pointer-events: none;
+		float: left;
+		height: 0;
 	}
 	.sheet :global(.tiptap h2) {
 		font-size: 1.3em;

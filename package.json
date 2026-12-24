@@ -11,7 +11,7 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
-		"schema:generate": "json2ts -i schemas/typdoc-v3.schema.json -o src/lib/document/typdoc.generated.d.ts --ignoreMinAndMaxItems && prettier --write src/lib/document/typdoc.generated.d.ts",
+		"schema:generate": "json2ts -i schemas/typdoc-v4.schema.json -o src/lib/document/typdoc.generated.d.ts --ignoreMinAndMaxItems && prettier --write src/lib/document/typdoc.generated.d.ts",
 		"dev": "vite dev",
 		"build": "vite build && tsc -p src/cli/tsconfig.json",
 		"build:standalone": "bash scripts/build-standalone.sh",

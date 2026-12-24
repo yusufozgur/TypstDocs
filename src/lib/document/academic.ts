@@ -40,6 +40,14 @@ function parsePanels(element: HTMLElement): Panel[] {
 
 export const academic = [
 	Node.create({
+		name: 'title',
+		content: 'text*',
+		marks: '',
+		defining: true,
+		parseHTML: () => [{ tag: 'h1[data-kind="title"]', preserveWhitespace: 'full' }],
+		renderHTML: () => ['h1', { 'data-kind': 'title', 'data-placeholder': 'Untitled manuscript' }, 0]
+	}),
+	Node.create({
 		name: 'abstract',
 		group: 'block',
 		content: 'inline*',

@@ -12,7 +12,6 @@ interface EditorContent {
 
 export class ManuscriptSession {
 	token = $state('');
-	title = $state('');
 	authors = $state('');
 	bibs = $state('');
 	template = $state('');
@@ -68,7 +67,6 @@ export class ManuscriptSession {
 			}
 			this.snapshot = result;
 			this.token = result.token ?? '';
-			this.title = result.document.metadata.title;
 			this.authors = result.document.metadata.authors.join('\n');
 			this.bibs = result.document.bibliographies.join('\n');
 			this.template = result.document.publication.template;
@@ -89,7 +87,6 @@ export class ManuscriptSession {
 			...document,
 			metadata: {
 				...document.metadata,
-				title: this.title,
 				authors: this.authors.split('\n').filter(Boolean)
 			},
 			bibliographies: this.bibs.split('\n').filter(Boolean),
@@ -124,7 +121,6 @@ export class ManuscriptSession {
 			return;
 		}
 		if (!this.canRestore(draft)) return;
-		this.title = document.metadata.title;
 		this.authors = document.metadata.authors.join('\n');
 		this.bibs = document.bibliographies.join('\n');
 		this.template = document.publication.template;

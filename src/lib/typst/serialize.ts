@@ -84,6 +84,10 @@ function figure(panels: Panel[]) {
 
 type Block = TypDoc['content']['content'][number];
 
+function titleText(block: Extract<Block, { type: 'title' }>) {
+	return block.content?.map((node) => node.text).join('') ?? '';
+}
+
 function basicBlock(
 	block: Extract<
 		Block,
@@ -128,9 +132,13 @@ function hasCrossReference(node: ContentNode): boolean {
 }
 
 export function serializeTypst(doc: TypDoc) {
-	const { title, authors } = doc.metadata;
+	const { authors } = doc.metadata;
 	const preprint = doc.publication.template === 'preprint';
 	const blocks = doc.content.content;
+	const firstTitle = blocks.find((block) => block.type === 'title');
+	const metadataTitle = blocks.find((block) => block.type === 'title' && titleText(block).trim());
+	const title = metadataTitle?.type === 'title' ? titleText(metadataTitle) : '';
+	const hasAuthorsBlock = blocks.some((block) => block.type === 'authors');
 	const authorLine = authors.length ? '#align(center, authors.join(", "))' : '';
 	const refs = doc.bibliographies.length
 		? '#bibliography((' + doc.bibliographies.map((b) => quote(b) + ',').join(' ') + '))'
@@ -138,6 +146,17 @@ export function serializeTypst(doc: TypDoc) {
 	const body = blocks.map((block) => {
 		const label = 'attrs' in block ? '#label(' + quote(block.attrs.id) + ')' : '';
 		switch (block.type) {
+			case 'title':
+				return [
+					titleText(block)
+						? '#title(text(size: 20pt, weight: "bold", ' +
+							(block === metadataTitle ? 'manuscript-title' : quote(titleText(block))) +
+							'))'
+						: '',
+					block === firstTitle && !hasAuthorsBlock ? authorLine : ''
+				]
+					.filter(Boolean)
+					.join('\n');
 			case 'paragraph':
 			case 'blockquote':
 			case 'codeBlock':
@@ -170,9 +189,9 @@ export function serializeTypst(doc: TypDoc) {
 		}
 	});
 	return [
-		'#let title = ' + quote(title),
+		'#let manuscript-title = ' + quote(title),
 		'#let authors = (' + authors.map((author) => quote(author) + ',').join(' ') + ')',
-		'#set document(title: title, author: authors)',
+		'#set document(title: manuscript-title, author: authors)',
 		'#set page(paper: "a4", numbering: "1")',
 		preprint
 			? '#set text(font: ("New Computer Modern", "Libertinus Serif"), size: 11pt)'
@@ -180,8 +199,7 @@ export function serializeTypst(doc: TypDoc) {
 		'#set par(justify: ' + String(preprint) + ')',
 		'#set math.equation(numbering: "(1)")',
 		preprint || blocks.some(hasCrossReference) ? '#set heading(numbering: "1.")' : '',
-		title ? '#align(center, text(size: 20pt, weight: "bold", title))' : '',
-		blocks.some((b) => b.type === 'authors') ? '' : authorLine,
+		!firstTitle && !hasAuthorsBlock ? authorLine : '',
 		'',
 		body.join('\n\n'),
 		blocks.some((b) => b.type === 'bibliography') ? '' : refs,

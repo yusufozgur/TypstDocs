@@ -13,7 +13,7 @@ import Superscript from '@tiptap/extension-superscript';
 import Subscript from '@tiptap/extension-subscript';
 
 export const documentExtensions = [
-	Document,
+	Document.extend({ content: '(block | title)+' }),
 	Paragraph,
 	Text,
 	HardBreak,

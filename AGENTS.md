@@ -57,10 +57,11 @@ The decisions below include planned behavior. The editor supports split views,
 autosave, draft recovery, academic elements and on-demand Typst preview.
 The current Typst download contains source only. Keep its dependencies in place.
 
-The authoritative format is `schemas/typdoc-v3.schema.json`. Run
+The authoritative format is `schemas/typdoc-v4.schema.json`. Run
 `pnpm schema:generate` after schema changes. Keep previous schema versions
-for validating inputs before migration. Opening a v1 or v2 document migrates it in
-memory. Its first save preserves a backup of the original bytes.
+for validating inputs before migration. Opening an older document migrates it
+in memory. A legacy metadata title becomes a title block at the top of the
+manuscript. Its first save preserves a backup of the original bytes.
 
 ## 1. Workspace and application boundaries
 
@@ -125,7 +126,9 @@ does not break references.
 Author details live in metadata. A draggable author block specifies where to
 display them. Generated blocks such as the table of contents and bibliography
 also record placement. Keep document structure flexible while rejecting invalid
-nesting and duplicate singleton blocks such as the title.
+nesting and duplicate singleton blocks such as the bibliography. Multiple
+plain-text title blocks are allowed. The first nonempty title supplies the
+exported document metadata title.
 
 ### Portability
 
