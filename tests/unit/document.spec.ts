@@ -149,3 +149,14 @@ test('HTML export avoids layout functions that discard their contents', () => {
 	expect(serializeTypst(doc)).toContain('A Preprint');
 	expect(serializeTypst(doc, true)).not.toMatch(/align\(|pad\(|grid\(/);
 });
+
+test('exports inline math within its paragraph and display math as a block', () => {
+	const doc = createDocument();
+	doc.content.content = [
+		{ type: 'paragraph', content: [text, { type: 'inlineEquation', attrs: { source: ' x^2 ' } }] },
+		{ type: 'equation', attrs: { id: 'e', source: 'y^2' } }
+	];
+	const source = serializeTypst(doc);
+	expect(source).toContain('#($x^2$)');
+	expect(source).toContain('$ y^2 $');
+});

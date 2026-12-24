@@ -14,7 +14,7 @@ function quote(value: string) {
 	);
 }
 
-export function math(source: string) {
+export function math(source: string, block = true) {
 	// Accept math notation only. Never evaluate arbitrary Typst code.
 	if (
 		!source.trim() ||
@@ -22,7 +22,8 @@ export function math(source: string) {
 		/[#$\\]|\/\/|\/\*|\*\//u.test(source)
 	)
 		throw new Error('Use math notation without code, comments or dollar signs.');
-	return '$ ' + source + ' $';
+	// Typst treats spaces inside the dollar signs as a request for a display equation.
+	return block ? '$ ' + source + ' $' : '$' + source.trim() + '$';
 }
 
 function inline(nodes: Inline = []) {
@@ -46,7 +47,7 @@ function inline(nodes: Inline = []) {
 					expr = 'ref(label(' + quote(node.attrs.target) + '))';
 					break;
 				case 'inlineEquation':
-					expr = '(' + math(node.attrs.source) + ')';
+					expr = '(' + math(node.attrs.source, false) + ')';
 					break;
 			}
 			const functions = { bold: 'strong', italic: 'emph', superscript: 'super', subscript: 'sub' };
