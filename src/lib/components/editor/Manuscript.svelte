@@ -112,7 +112,12 @@
 					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }
 				},
 				onTransaction: ({ editor: e, transaction }) => {
-					session.authors = changedAuthors(transaction) ?? session.authors;
+					const authors = changedAuthors(transaction);
+					if (authors !== undefined) {
+						session.authors = authors;
+						// The page's content stays the same, so onUpdate does not run.
+						session.changed();
+					}
 					selection(e);
 				},
 				onUpdate: ({ editor: e }) => {

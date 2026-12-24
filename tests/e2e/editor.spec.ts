@@ -146,6 +146,15 @@ test('undoes author names together with other edits', async ({ page }) => {
 		await expect(authors).toHaveValue('Ada');
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		expect(await readFile(path, 'utf8')).toContain('"Ada"');
+
+		// Names are saved without any other edit.
+		await page.reload();
+		await expect(authors).toHaveValue('Ada');
+		await authors.fill('Grace');
+		await expect.poll(() => readFile(path, 'utf8')).toContain('"Grace"');
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		await authors.press('Control+z');
+		await expect.poll(() => readFile(path, 'utf8')).toContain('"Ada"');
 	} finally {
 		await rm(path, { force: true });
 	}
