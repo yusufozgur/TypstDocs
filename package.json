@@ -2,6 +2,9 @@
 	"name": "typstdocs",
 	"version": "0.0.1",
 	"private": true,
+	"bin": {
+		"typstdocs": "./build/cli/index.js"
+	},
 	"type": "module",
 	"imports": {
 		"#lib": "./src/lib/index.js",
@@ -9,7 +12,8 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"build": "vite build",
+		"build": "vite build && tsc -p src/cli/tsconfig.json",
+		"start": "node build/cli/index.js",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",

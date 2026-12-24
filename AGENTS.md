@@ -18,7 +18,7 @@ Open the local URL printed by Vite.
 ```sh
 pnpm check
 pnpm build
-HOST=127.0.0.1 node build
+pnpm start . --no-open
 ```
 
 ## Tooling

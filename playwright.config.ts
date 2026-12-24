@@ -4,7 +4,7 @@ const baseURL = 'http://127.0.0.1:4173';
 
 export default defineConfig({
 	webServer: {
-		command: 'pnpm build && pnpm preview --host 127.0.0.1 --port 4173 --strictPort',
+		command: 'pnpm build && node build/cli/index.js --no-open --port 4173',
 		url: baseURL
 	},
 	use: {
