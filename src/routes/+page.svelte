@@ -10,10 +10,12 @@
 	import type { Section } from '#lib/components/editor/extensions.js';
 	let sections = $state<Section[]>([]);
 	let counts = $state({ words: 0, characters: 0 });
+	let settings = $state.raw<ComponentProps<typeof DocumentSettings>>();
 	let previewing = $state.raw<ComponentProps<typeof PreviewControls>>();
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount, tick, type ComponentProps } from 'svelte';
+	import DocumentSettings from '#lib/components/editor/DocumentSettings.svelte';
 	import PreviewControls from '#lib/components/editor/PreviewControls.svelte';
 	import Manuscript from '#lib/components/editor/Manuscript.svelte';
 	import ImagePreview from '#lib/components/files/ImagePreview.svelte';
@@ -179,8 +181,15 @@
 </script>
 
 <svelte:head><title>TypstDocs</title></svelte:head>
-{#snippet previewPane()}
-	{#if previewing}<PreviewControls {...previewing} />{/if}
+{#snippet settingsPane()}
+	{#if settings && (secondary ? split : active).endsWith('.typdoc')}
+		<DocumentSettings {...settings} />
+	{:else}<p>Open a manuscript to change its settings.</p>{/if}
+{/snippet}
+{#snippet previewPane(tab: number)}
+	{#if tab === 1}{@render settingsPane()}{:else if previewing}<PreviewControls
+			{...previewing}
+		/>{/if}
 {/snippet}
 <AppShell
 	workspace={data.workspace}
@@ -206,7 +215,9 @@
 		/>
 	{/snippet}
 	{#snippet right(tab)}
-		{#if tab === 2}
+		{#if tab === 3}
+			{@render settingsPane()}
+		{:else if tab === 2}
 			<div class="samples">
 				{#each elements as [kind, label] (kind)}<button
 						type="button"
@@ -327,6 +338,7 @@
 						onoutline={(items: Section[]) => (sections = items)}
 						oncounts={(value: typeof counts) => (counts = value)}
 						onpreview={(value?: typeof previewing) => (previewing = value)}
+						onsettings={(value: typeof settings) => (settings = value)}
 						{path}
 						bind:this={editors[path]}
 					/>
@@ -357,6 +369,7 @@
 						onoutline={(items: Section[]) => (sections = items)}
 						oncounts={(value: typeof counts) => (counts = value)}
 						onpreview={(value?: typeof previewing) => (previewing = value)}
+						onsettings={(value: typeof settings) => (settings = value)}
 						onrefs={(value: string[]) => (bibs = value)}
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}

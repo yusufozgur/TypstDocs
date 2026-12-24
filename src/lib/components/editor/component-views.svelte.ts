@@ -3,6 +3,7 @@ import { Plugin } from '@tiptap/pm/state';
 import type { NodeViewConstructor } from '@tiptap/pm/view';
 import { mount, unmount } from 'svelte';
 import AuthorsBlock from './AuthorsBlock.svelte';
+import { equationView } from './equations.svelte.js';
 import ReferencesBlock from './ReferencesBlock.svelte';
 import type { BibSources } from './bib-sources.svelte.js';
 import type { ManuscriptSession } from './session.svelte.js';
@@ -51,6 +52,8 @@ export function componentViews(
 	filesChanged: () => void
 ) {
 	const nodeViews = {
+		equation: equationView,
+		inlineEquation: equationView,
 		authors: componentView((target) => mount(AuthorsBlock, { target, props: { session } })),
 		bibliography: componentView((target, { files, choose }) =>
 			mount(ReferencesBlock, {

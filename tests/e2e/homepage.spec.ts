@@ -10,7 +10,8 @@ test('remembers resizing, active tabs and collapsed panels', async ({ page }) =>
 	const splitter = page.getByRole('separator', { name: 'Resize left sidebar' });
 	const right = page.getByRole('complementary', { name: 'Right sidebar' });
 	const elements = right.getByRole('tab', { name: 'Elements' });
-	await right.getByRole('tab', { name: 'Outline' }).press('ArrowLeft');
+	await right.getByRole('tab', { name: 'Outline' }).press('End');
+	await right.getByRole('tab', { name: 'Document' }).press('ArrowLeft');
 	await expect(page.getByText('Element preview')).toBeVisible();
 	await splitter.press('ArrowRight');
 	await expect(splitter).toHaveAttribute('aria-valuenow', '256');

@@ -37,7 +37,23 @@
 					"minLength": 1
 				},
 				"options": {
-					"$ref": "#/definitions/options"
+					"type": "object",
+					"propertyNames": {
+						"not": {
+							"const": "__proto__"
+						}
+					},
+					"properties": {
+						"fontSize": {
+							"description": "Body text size in points.",
+							"type": "number",
+							"minimum": 6,
+							"maximum": 32
+						}
+					},
+					"additionalProperties": {
+						"$ref": "#/definitions/value"
+					}
 				}
 			}
 		},

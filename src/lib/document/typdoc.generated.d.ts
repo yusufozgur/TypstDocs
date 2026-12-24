@@ -44,7 +44,13 @@ export interface TypDoc {
 	};
 	publication: {
 		template: string;
-		options: Options;
+		options: {
+			/**
+			 * Body text size in points.
+			 */
+			fontSize?: number;
+			[k: string]: Value | number | undefined;
+		};
 	};
 	content: {
 		type: 'doc';

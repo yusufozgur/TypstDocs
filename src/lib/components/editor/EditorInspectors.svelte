@@ -5,32 +5,19 @@
 	let {
 		session,
 		chosen,
-		source,
 		caption,
 		panels,
 		update
 	}: {
 		session: ManuscriptSession;
 		chosen: string;
-		source: string;
 		caption: string;
 		panels: Panel[];
 		update: (attrs: Record<string, unknown>) => void;
 	} = $props();
 </script>
 
-{#if chosen === 'equation' || chosen === 'inlineEquation'}
-	<div class="properties">
-		<label>
-			Typst math<input
-				readonly={!session.token}
-				aria-label="Typst math"
-				value={source}
-				oninput={(event) => update({ source: event.currentTarget.value })}
-			/>
-		</label>
-	</div>
-{:else if chosen === 'figure'}
+{#if chosen === 'figure'}
 	<div class="properties">
 		<label>
 			Figure caption<input

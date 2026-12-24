@@ -43,10 +43,17 @@ export const POST: RequestHandler = async ({ request, url }) => {
 		return new Response(null, { status: 400 });
 	let source: string;
 	let doc: TypDoc | undefined;
+	let systemFonts = true;
 	try {
 		if (format === 'svg') {
-			const body = (await request.json()) as { source: string };
-			source = '#set page(width:auto,height:auto,margin:5pt)\n' + math(body.source);
+			const body = (await request.json()) as { source: string; block?: boolean };
+			const block = body.block !== false;
+			// Subscripts extend below the measured height of inline math.
+			const margin = block ? '5pt' : '(x: 1pt, y: 5pt)';
+			source =
+				'#set page(width: auto, height: auto, margin: ' + margin + ')\n' + math(body.source, block);
+			// Typst embeds its math font. Scanning system fonts takes most of the compile time.
+			systemFonts = /\P{ASCII}/u.test(body.source);
 		} else {
 			doc = validateDocument(await request.json());
 			source = serializeTypst(doc, format === 'html');
@@ -77,6 +84,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 				'compile',
 				'--root',
 				'.',
+				...(systemFonts ? [] : ['--ignore-system-fonts']),
 				...(format === 'html' ? ['--features', 'html'] : []),
 				'main.typ',
 				name

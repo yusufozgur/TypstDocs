@@ -3,12 +3,14 @@
 	let {
 		side,
 		tabs,
+		minimum = 196,
 		width = $bindable(),
 		selected = $bindable(),
 		children
 	}: {
 		side: 'left' | 'right';
 		tabs: string[];
+		minimum?: number;
 		width: number;
 		selected: number;
 		children: Snippet<[number]>;
@@ -17,10 +19,10 @@
 	const label = $derived(side === 'left' ? 'Left' : 'Right');
 	let drag = $state<{ start: number; width: number } | null>(null);
 	function resize(value: number) {
-		width = Math.min(420, Math.max(196, Math.round(value)));
+		width = Math.min(420, Math.max(minimum, Math.round(value)));
 	}
 	function keys(e: KeyboardEvent) {
-		if (e.key === 'Home') resize(196);
+		if (e.key === 'Home') resize(minimum);
 		else if (e.key === 'End') resize(420);
 		else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight')
 			resize(width + direction * (e.key === 'ArrowLeft' ? -12 : 12));
@@ -71,7 +73,7 @@
 		role="separator"
 		aria-label={'Resize ' + side + ' sidebar'}
 		aria-orientation="vertical"
-		aria-valuemin="196"
+		aria-valuemin={minimum}
 		aria-valuemax="420"
 		aria-valuenow={width}
 		tabindex="0"
@@ -105,10 +107,11 @@
 	}
 	.tabs {
 		display: flex;
-		gap: 8px;
+		flex-wrap: wrap;
+		gap: 0 8px;
 		padding: 0 12px;
 		border-bottom: 1px solid var(--line);
-		height: 45px;
+		min-height: 45px;
 		flex: none;
 	}
 	button {

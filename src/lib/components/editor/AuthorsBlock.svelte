@@ -4,7 +4,7 @@
 </script>
 
 <label>
-	Authors
+	<span>Authors</span>
 	<textarea
 		placeholder="One author per line"
 		rows={session.authors.split('\n').length}
@@ -16,6 +16,9 @@
 <style>
 	label {
 		display: block;
+	}
+	span {
+		display: block;
 		font: 12px system-ui;
 		color: var(--muted);
 	}
@@ -23,13 +26,10 @@
 		display: block;
 		width: 100%;
 		margin-top: 4px;
-		padding: 4px 6px;
+		padding: 4px 0;
 		border-radius: 4px;
-		font:
-			16px/1.6 Georgia,
-			serif;
-		text-align: center;
-		color: #262626;
+		font: inherit;
+		line-height: 1.6;
 		resize: none;
 	}
 	textarea:hover:not(:read-only) {

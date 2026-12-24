@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack, type ComponentProps } from 'svelte';
+	import { onMount, tick, untrack, type ComponentProps } from 'svelte';
 	import { Editor } from '@tiptap/core';
 	import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 	import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -13,7 +13,7 @@
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
 	import { figureView, stackFigures } from './margin-figures.svelte.js';
-	import { renderEquations } from './equations.js';
+	import EquationEditor from './EquationEditor.svelte';
 	import EditorToolbar from './EditorToolbar.svelte';
 	import { BibSources } from './bib-sources.svelte.js';
 	import { componentViews } from './component-views.svelte.js';
@@ -21,6 +21,8 @@
 	import EditorStatus from './EditorStatus.svelte';
 	import Preview from './Preview.svelte';
 	import type PreviewControls from './PreviewControls.svelte';
+	import type DocumentSettings from './DocumentSettings.svelte';
+	import { textScale } from '#lib/document/typography.js';
 	import FindReplace from './FindReplace.svelte';
 
 	let {
@@ -29,6 +31,7 @@
 		active,
 		oncounts,
 		onpreview,
+		onsettings,
 		onoutline,
 		onrefs,
 		onbibchange,
@@ -39,6 +42,7 @@
 		active: boolean;
 		oncounts: (counts: { words: number; characters: number }) => void;
 		onpreview: (controls?: ComponentProps<typeof PreviewControls>) => void;
+		onsettings: (settings: ComponentProps<typeof DocumentSettings>) => void;
 		onrefs: (bibs: string[]) => void;
 		onbibchange: () => void;
 		onfileschange: () => void;
@@ -55,6 +59,7 @@
 	let format = $state('0');
 	let marks = $state<string[]>([]);
 	let chosen = $state('');
+	let chosenAt = $state(0);
 	let source = $state('');
 	let caption = $state('');
 	let panels = $state.raw<Panel[]>([]);
@@ -92,6 +97,7 @@
 		makeReadOnly: () => editor?.setEditable(false, false)
 	});
 	const publishing = new Publishing(path);
+	const scale = $derived(textScale(session.template));
 	const bibSources = new BibSources(path, () => onbibchange());
 
 	function togglePreview() {
@@ -137,6 +143,7 @@
 		const selected = e.state.selection;
 		const node = selected instanceof NodeSelection ? selected.node : null;
 		chosen = node?.type.name ?? '';
+		chosenAt = selected.from;
 		if (chosen === 'equation' || chosen === 'inlineEquation') {
 			source = String(node?.attrs.source);
 		}
@@ -198,6 +205,7 @@
 			if (e.chain().focus().insertContent({ type: name }).run()) {
 				const pos = e.state.selection.from - 1;
 				if (e.state.doc.nodeAt(pos)?.type.name === name) e.commands.setNodeSelection(pos);
+				void editEquation();
 			}
 			return;
 		}
@@ -228,7 +236,14 @@
 				else e.commands.setNodeSelection(pos);
 			}
 		});
+		if (name === 'equation') void editEquation();
 	}
+	async function editEquation() {
+		await tick();
+		const field = host.closest('.page')?.querySelector('textarea[aria-label="Typst math"]');
+		if (field instanceof HTMLTextAreaElement) field.select();
+	}
+
 	function placeTitle(hit: number) {
 		if (!editor || !session.token || publishing.preview) return;
 		const title = editor.schema.nodes.title.create();
@@ -301,9 +316,6 @@
 		return true;
 	}
 	$effect(() => {
-		if (editor && currentDocument) return renderEquations(editor);
-	});
-	$effect(() => {
 		if (editor && currentDocument && figureView.aside) return stackFigures(editor.view.dom);
 	});
 	function selection(e: Editor) {
@@ -335,6 +347,7 @@
 	}
 	$effect(() => {
 		if (active) onoutline(sections);
+		if (active) onsettings({ session, publishing });
 		if (active) onrefs(bibs);
 		if (active) oncounts({ words, characters });
 		if (active)
@@ -419,10 +432,30 @@
 {#if publishing.preview}
 	<Preview {publishing} />
 {:else if editor && currentDocument}
-	<EditorInspectors {session} {chosen} {source} {caption} {panels} {update} />
+	<EditorInspectors {session} {chosen} {caption} {panels} {update} />
 {/if}
 <div class={['page', { aside: figureView.aside }]} hidden={!editor || publishing.preview}>
-	<div class="sheet"><div bind:this={host}></div></div>
+	<div
+		class="sheet"
+		style:--font-size={session.fontSize + 'pt'}
+		style:--title={scale.title + 'em'}
+		style:--h1={scale.h1 + 'em'}
+		style:--h2={scale.h2 + 'em'}
+		style:--small={scale.small + 'em'}
+	>
+		<div bind:this={host}></div>
+	</div>
+	{#if editor && currentDocument && (chosen === 'equation' || chosen === 'inlineEquation')}
+		<EquationEditor
+			{editor}
+			document={currentDocument}
+			position={chosenAt}
+			{source}
+			block={chosen === 'equation'}
+			writable={!!session.token}
+			{update}
+		/>
+	{/if}
 </div>
 
 <style>
@@ -463,6 +496,21 @@
 		padding: 1px 3px;
 		font-size: 0.85em;
 	}
+	.sheet :global(.tiptap span[data-kind='inlineEquation']) {
+		padding: 0;
+		border: 0;
+		font-size: 1em;
+		cursor: pointer;
+	}
+	.sheet :global(.tiptap span[data-kind='inlineEquation']:hover) {
+		outline: 1px solid var(--line);
+	}
+	.sheet :global(.tiptap [data-kind][data-invalid]) {
+		outline: 1px dashed #b36b00;
+	}
+	.sheet :global(figcaption) {
+		font-size: var(--small);
+	}
 	.sheet :global([data-reference-title] > span) {
 		display: none;
 	}
@@ -478,6 +526,7 @@
 		padding: clamp(20px, 5vw, 72px);
 	}
 	.page {
+		position: relative;
 		container-type: inline-size;
 		display: grid;
 		min-height: calc(100% - 65px);
@@ -500,7 +549,6 @@
 			width: var(--side);
 			margin: var(--shift, 0px) 0 0;
 			background: white;
-			font-size: 14px;
 		}
 		/* A line across the text marks the figure's position. */
 		.aside .sheet :global(figure[data-kind='figure']::before),
@@ -524,7 +572,7 @@
 		outline: none;
 		min-height: 47vh;
 		font:
-			18px/1.75 Georgia,
+			var(--font-size) / 1.75 Georgia,
 			serif;
 		overflow-wrap: anywhere;
 	}
@@ -537,10 +585,10 @@
 		scroll-margin-top: 90px;
 	}
 	.sheet :global(.tiptap h1) {
-		font-size: 1.55em;
+		font-size: var(--h1);
 	}
 	.sheet :global(.tiptap h1[data-kind='title']) {
-		font-size: 1.85em;
+		font-size: var(--title);
 		line-height: 1.25;
 		margin: 0.75em 0;
 	}
@@ -552,19 +600,7 @@
 		height: 0;
 	}
 	.sheet :global(.tiptap h2) {
-		font-size: 1.3em;
-	}
-	.sheet :global(.tiptap h3) {
-		font-size: 1.15em;
-	}
-	.sheet :global(.tiptap h4) {
-		font-size: 1.05em;
-	}
-	.sheet :global(.tiptap h5) {
-		font-size: 1em;
-	}
-	.sheet :global(.tiptap h6) {
-		font-size: 0.95em;
+		font-size: var(--h2);
 	}
 	.sheet :global(.tiptap ul) {
 		list-style: disc;
@@ -582,6 +618,7 @@
 		padding-inline-start: 1em;
 	}
 	.sheet :global(.tiptap pre) {
+		font-size: 0.8em;
 		background: var(--hover);
 		padding: 10px;
 		overflow-x: auto;
@@ -606,6 +643,9 @@
 	.sheet :global(.tiptap [data-kind='inlineEquation'] img) {
 		display: inline-block;
 		vertical-align: middle;
+		/* CSS centers on the x-height, but Typst measures up to the cap height. */
+		position: relative;
+		top: -0.1em;
 	}
 	[role='alert'] {
 		padding: 12px;

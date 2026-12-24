@@ -1,4 +1,5 @@
 import type { TypDoc } from '#lib/document/schema.js';
+import { fontSizes } from '#lib/document/typography.js';
 import { requestDocument, type Snapshot } from './api.js';
 import { changeDraft, drafts, type Draft } from './drafts.js';
 import { download } from './download.js';
@@ -14,6 +15,7 @@ export class ManuscriptSession {
 	token = $state('');
 	authors = $state('');
 	template = $state('');
+	fontSize = $state(fontSizes.default);
 	status = $state('Opening…');
 	problem = $state('');
 	dirty = $state(false);
@@ -67,8 +69,7 @@ export class ManuscriptSession {
 			}
 			this.snapshot = result;
 			this.token = result.token ?? '';
-			this.authors = result.document.metadata.authors.join('\n');
-			this.template = result.document.publication.template;
+			this.loadSettings(result.document);
 			this.content.load(result.document.content, !!this.token);
 			this.status = this.token ? 'Saved' : 'Read-only';
 			this.problem = '';
@@ -88,7 +89,10 @@ export class ManuscriptSession {
 				...document.metadata,
 				authors: this.authors.split('\n').filter(Boolean)
 			},
-			publication: { ...document.publication, template: this.template },
+			publication: {
+				template: this.template,
+				options: { ...document.publication.options, fontSize: this.fontSize }
+			},
 			content: this.content.read()
 		};
 	}
@@ -119,8 +123,7 @@ export class ManuscriptSession {
 			return;
 		}
 		if (!this.canRestore(draft)) return;
-		this.authors = document.metadata.authors.join('\n');
-		this.template = document.publication.template;
+		this.loadSettings(document);
 		this.content.restore(document.content);
 		this.changed();
 		this.available = this.available.filter((item) => item.id !== draft.id);
@@ -174,6 +177,12 @@ export class ManuscriptSession {
 		this.disposed = true;
 		await this.release();
 		return true;
+	}
+
+	private loadSettings(document: TypDoc) {
+		this.authors = document.metadata.authors.join('\n');
+		this.template = document.publication.template;
+		this.fontSize = document.publication.options.fontSize ?? fontSizes.default;
 	}
 
 	private storageFailed() {

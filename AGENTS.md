@@ -205,18 +205,30 @@ other pane is editing.
 ### Decision
 
 Use a narrow, continuous writing column. The left pane offers files.
-The right pane contains draggable elements, references and an outline for
-navigating to headings and referenceable elements. A formula appears rendered in the manuscript while its Typst math
-source can be edited in the margin.
+The right pane contains draggable elements, references, document settings and an
+outline for navigating to headings and referenceable elements. A formula appears rendered in the manuscript while its Typst math
+source can be edited in the margin. Selecting an equation opens its source beside
+it, or below it in narrow panes. Edits render without a debounce, and the last valid
+rendering stays visible until the next one is ready. The same card switches between
+inline and block layout. Switching to a block splits a top-level paragraph.
+Switching to inline joins the preceding paragraph, and the following one when it
+continues the sentence. A cross-referenced equation stays a block.
 
 Show figures inline by default. Dropping an image between paragraphs creates
 a figure. Dropping it into a figure adds a panel. Store relative sizes and
 explicit row breaks so authors can split a row using a subtle break control.
 Generate panel labels in reading order and keep captions editable.
 
-A toolbar toggle moves figures into the margin beside the text. A thin line marks
+A toggle in the toolbar and the Document tab moves figures into the margin beside the text. A thin line marks
 each figure's position. Panes narrower than 640 pixels keep figures inline. This is
 a personal view setting stored in the browser.
+
+The Document tab in the right pane sets the body font size in points. It stays
+available during preview. The manuscript stores the size in
+`publication.options.fontSize`, with 12 pt as the default. The editor and PDF
+use the same size and the same relative heading sizes from
+`src/lib/document/typography.ts`. Current templates scale from this size and must
+not replace it. HTML exports leave text size to the browser.
 
 ### Bibliography and cross-references
 

@@ -182,6 +182,30 @@ test('inserts a rendered equation, reopens it and typesets the result', async ({
 		await page.getByRole('button', { name: 'Equation', exact: true }).click();
 		await page.getByLabel('Typst math').fill('x^2 + y^2');
 		await expect(page.getByAltText('x^2 + y^2')).toBeVisible();
+		const body = page.getByLabel('Manuscript body');
+		const equation = body.locator('[data-kind="equation"]');
+		const card = page.getByRole('group', { name: 'Equation', exact: true });
+		const math = page.getByLabel('Typst math');
+		await math.fill('x^2 + y^2 +* ^');
+		await expect(card.getByRole('status')).toHaveText('Check the syntax');
+		await expect(page.getByAltText('x^2 + y^2')).toBeVisible();
+		await math.fill('x^2 + y^2');
+		await expect(card.getByRole('status')).toHaveCount(0);
+		await page.setViewportSize({ width: 1700, height: 800 });
+		await expect
+			.poll(async () => {
+				const [text, side, node] = [body, card, equation].map((item) => item.boundingBox());
+				return (
+					(await side)!.x > (await text)!.x + (await text)!.width &&
+					Math.abs((await side)!.y - (await node)!.y) < 2
+				);
+			})
+			.toBe(true);
+		await card.getByRole('button', { name: 'Inline' }).click();
+		await expect(equation).toHaveCount(0);
+		await expect(body.locator('p > [data-kind="inlineEquation"] img')).toBeVisible();
+		await card.getByRole('button', { name: 'Block' }).click();
+		await expect(equation.locator('img')).toBeVisible();
 		await page.getByLabel('Close ' + path).click();
 		await page.getByRole('tab', { name: 'Files' }).click();
 		await page.locator('aside').getByRole('button', { name: path }).click();
@@ -538,6 +562,11 @@ test('scrolls to search matches and moves figures into the margin', async ({ pag
 		expect((await box('one')).x).toBeGreaterThan(column.x + column.width);
 		await page.reload();
 		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+		await page.getByRole('tab', { name: 'Document' }).click();
+		const setting = page.getByRole('checkbox', { name: 'Show figures in the margin' });
+		await expect(setting).toBeChecked();
+		await setting.uncheck();
+		await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
 		const needle = body.locator('.current-match');
 		await expect(body.getByText('Needle')).not.toBeInViewport();
@@ -551,6 +580,43 @@ test('scrolls to search matches and moves figures into the margin', async ({ pag
 	} finally {
 		await rm(path, { force: true });
 		await rm(image, { force: true });
+	}
+});
+
+test('sets the font size of the editor and the preview from the Document pane', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await expect(body).toHaveCSS('font-size', '16px');
+		const size = page.getByLabel('Font size');
+		await page.getByRole('tab', { name: 'Document' }).click();
+		await size.fill('9');
+		await size.press('Enter');
+		await expect(body).toHaveCSS('font-size', '12px');
+		await size.fill('900');
+		await size.press('Enter');
+		await expect(size).toHaveValue('9');
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		await page.reload();
+		await expect(body).toHaveCSS('font-size', '12px');
+		await page.getByRole('button', { name: 'Switch to preview' }).click();
+		await page.getByRole('tab', { name: 'Document' }).click();
+		const publishing = page.waitForRequest((request) => request.url().includes('format=pdf'));
+		await size.fill('18');
+		await size.press('Enter');
+		expect((await publishing).postDataJSON()).toMatchObject({
+			publication: { options: { fontSize: 18 } }
+		});
+		await page.getByRole('button', { name: 'Switch to editor' }).click();
+		await expect(body).toHaveCSS('font-size', '24px');
+	} finally {
+		await page.goto('about:blank');
+		await rm(path, { force: true });
 	}
 });
 

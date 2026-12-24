@@ -134,6 +134,18 @@ test('exports each references block and only displayed authors', () => {
 	expect(serializeTypst(doc)).toContain('Ada');
 });
 
+test.each(['default', 'preprint'])('the %s template uses the document font size', (template) => {
+	const doc = createDocument();
+	doc.publication.template = template;
+	expect(serializeTypst(doc)).toContain('#let font-size = 12pt');
+	doc.publication.options = { fontSize: 10.5 };
+	const source = serializeTypst(validateDocument(doc));
+	expect(source).toContain('#let font-size = 10.5pt');
+	expect(source).not.toMatch(/size: [\d.]+pt/);
+	doc.publication.options = { fontSize: 100 };
+	expect(() => validateDocument(doc)).toThrow(/fontSize/);
+});
+
 test('HTML export avoids layout functions that discard their contents', () => {
 	const doc = createDocument();
 	doc.publication.template = 'preprint';

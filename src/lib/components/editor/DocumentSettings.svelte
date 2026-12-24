@@ -1,0 +1,72 @@
+<script lang="ts">
+	import { fontSizes } from '#lib/document/typography.js';
+	import { figureView } from './margin-figures.svelte.js';
+	import type { ManuscriptSession } from './session.svelte.js';
+	import type { Publishing } from './publishing.svelte.js';
+
+	let { session, publishing }: { session: ManuscriptSession; publishing: Publishing } = $props();
+
+	function resize(input: HTMLInputElement) {
+		if (!input.value || !input.checkValidity()) {
+			input.value = String(session.fontSize);
+			return;
+		}
+		session.fontSize = input.valueAsNumber;
+		session.changed();
+		if (publishing.preview) void publishing.publish('pdf', session.contents());
+	}
+</script>
+
+<label>
+	Font size (pt)
+	<input
+		type="number"
+		min={fontSizes.minimum}
+		max={fontSizes.maximum}
+		step="0.5"
+		disabled={!session.token}
+		value={session.fontSize}
+		onchange={(event) => resize(event.currentTarget)}
+	/>
+</label>
+<p>Applies to the editor and the preview. Headings scale with it.</p>
+{#if !publishing.preview}
+	<label class="toggle">
+		<input type="checkbox" checked={figureView.aside} onchange={() => figureView.toggle()} />
+		Show figures in the margin
+	</label>
+	<p>Changes the editor view only, for all manuscripts in this browser.</p>
+{/if}
+
+<style>
+	label {
+		display: grid;
+		gap: 6px;
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.toggle {
+		display: flex;
+		align-items: center;
+		margin-top: 20px;
+		padding-top: 20px;
+		border-top: 1px solid var(--line);
+	}
+	[type='number'] {
+		width: 100%;
+		padding: 7px 9px;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+		background: var(--panel);
+		color: var(--accent);
+	}
+	input:disabled {
+		opacity: 0.55;
+	}
+	p {
+		margin-top: 8px;
+		font-size: 12px;
+		line-height: 1.5;
+		color: var(--muted);
+	}
+</style>
