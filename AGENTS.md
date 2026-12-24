@@ -54,7 +54,7 @@ stay within that root, including when resolving symbolic links.
 - Svelte owns the interface, navigation and pane-specific view state.
 - Tiptap owns the live document, selections and undo history. Avoid mirroring
   the manuscript in a reactive store.
-- Shared TypeScript modules validate documents with Zod, derive the outline and
+- Shared TypeScript modules validate documents with Ajv against the authoritative JSON Schema, derive the outline and
   serialize content. They must run without a browser or filesystem.
 - SvelteKit routes delegate to server modules for filesystem access, editing
   rights, saves and Typst compilation.
@@ -100,8 +100,8 @@ an unreadable file with a blank document. Back up originals before migration.
 
 ### Open questions
 
-Agree on the exact version-one fields and minimal node set before implementing
-the schema. Define how copied nodes receive fresh identifiers and how references
+Run `pnpm schema:generate` after editing `schemas/typdoc-v1.schema.json` to refresh
+the TypeScript types. Define how copied nodes receive fresh identifiers and how references
 within copied sections behave.
 
 ## 3. Editing rights, autosave and recovery

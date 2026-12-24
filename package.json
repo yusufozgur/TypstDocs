@@ -11,6 +11,7 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
+		"schema:generate": "json2ts -i schemas/typdoc-v1.schema.json -o src/lib/document/typdoc.generated.d.ts --ignoreMinAndMaxItems && prettier --write src/lib/document/typdoc.generated.d.ts",
 		"dev": "vite dev",
 		"build": "vite build && tsc -p src/cli/tsconfig.json",
 		"start": "node build/cli/index.js",
@@ -36,6 +37,7 @@
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-svelte": "^3.24.1",
 		"globals": "^17.14.0",
+		"json-schema-to-typescript": "^16.0.0",
 		"prettier": "^3.10.1",
 		"prettier-plugin-svelte": "^4.1.1",
 		"prettier-plugin-tailwindcss": "^0.8.1",
@@ -46,5 +48,19 @@
 		"typescript-eslint": "^8.72.2",
 		"vite": "^8.3.8",
 		"vitest": "^5.1.0"
+	},
+	"dependencies": {
+		"@tiptap/core": "^3.35.3",
+		"@tiptap/extension-bold": "^3.35.3",
+		"@tiptap/extension-document": "^3.35.3",
+		"@tiptap/extension-hard-break": "^3.35.3",
+		"@tiptap/extension-heading": "^3.35.3",
+		"@tiptap/extension-italic": "^3.35.3",
+		"@tiptap/extension-paragraph": "^3.35.3",
+		"@tiptap/extension-subscript": "^3.35.3",
+		"@tiptap/extension-superscript": "^3.35.3",
+		"@tiptap/extension-text": "^3.35.3",
+		"@tiptap/pm": "^3.35.3",
+		"ajv": "^8.20.0"
 	}
 }
