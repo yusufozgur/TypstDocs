@@ -31,6 +31,23 @@ pnpm start . --no-open
 The Linux Nix shell supplies Chromium. Elsewhere, run `pnpm exec playwright install chromium`
 once or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to a local Chromium executable.
 
+## Dependency review
+
+Before adopting or running any new or updated dependency, review the exact
+versions introduced, including development tools and transitive dependencies.
+Prefer existing dependencies or built-ins when they meet the need.
+
+1. Resolve candidates in isolation with lifecycle scripts disabled. Review the
+   lockfile diff, publisher, source repository, release history and advisories.
+2. Verify registry signatures, provenance attestations where available and
+   artifact integrity against the lockfile. Compare installed files with the
+   verified artifacts. Use equivalent source and hash checks for Nix inputs.
+3. Inspect install scripts, native binaries and loaders before execution.
+   Flag missing provenance and distinguish verified downloads from independently
+   reproduced builds. Stop on integrity mismatches or suspicious changes.
+4. Report findings and verification gaps to the user. Preserve the reviewed
+   versions in the lockfile and use frozen installs.
+
 ## Architecture decisions
 
 These records describe the planned application. The current scaffold implements only the development environment and placeholder page.
@@ -138,12 +155,13 @@ another process owns the lock.
 Surface conflicts and failed saves. Fast autosave reduces the amount of pending
 work but cannot guarantee recovery. External tools can ignore advisory locks.
 
-### Open question before implementation
+### Sidecar lifecycle
 
-Choose and test a race-safe cleanup protocol. If a process unlinks a sidecar
-while another process holds or is waiting on its old file handle, a third
-process can create a new sidecar and lock a different file. Test concurrent
-open, shutdown, crash recovery and delayed writes from a displaced pane.
+Hold an exclusive advisory lock on the open sidecar descriptor. After acquiring it,
+verify the pathname still points to the same device and inode. Unlink the matching
+sidecar before closing the descriptor. Never treat existence alone as ownership.
+Takeover applies within one server. A second process must wait for release.
+The server expires idle editing tokens after 30 seconds without a heartbeat or save.
 
 ## 4. Writing, preview and export
 

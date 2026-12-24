@@ -1,3 +1,6 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { vi } from 'vitest';
 import {
 	mkdir,
 	mkdtemp,
@@ -28,37 +31,45 @@ async function setup() {
 test('creates and replaces a manuscript, preserving permissions and returning its disk revision', async () => {
 	const { store, file, folder } = await setup();
 	const blank = await store.create(path);
+	const { token } = await store.edit(path);
 	expect(await store.load(path)).toEqual(blank);
 	await chmod(file, 0o640);
 	blank.document.metadata.title = 'Işık λ';
-	const revision = await store.save(path, blank.document, blank.revision);
+	const revision = await store.save(path, blank.document, blank.revision, token);
 	expect(revision).not.toBe(blank.revision);
 	expect(await store.load(path)).toEqual({ document: blank.document, revision });
 	expect((await stat(file)).mode & 0o777).toBe(0o640);
+	await store.close(token);
 	expect(await readdir(folder)).toEqual(['one.typdoc']);
 });
 
 test('creation never clobbers existing files and failed saves leave no temporary files', async () => {
 	const { store, file, folder } = await setup();
-	const { document, revision } = await store.create(path);
+	await store.create(path);
+	const { document, revision, token } = await store.edit(path);
 	await writeFile(file, 'external edit');
 	await expect(store.create(path)).rejects.toMatchObject({ code: 'EEXIST' });
-	await expect(store.save(path, document, revision)).rejects.toBeInstanceOf(RevisionConflict);
+	await expect(store.save(path, document, revision, token)).rejects.toBeInstanceOf(
+		RevisionConflict
+	);
 	expect(await readFile(file, 'utf8')).toBe('external edit');
+	await store.close(token);
 	expect(await readdir(folder)).toEqual(['one.typdoc']);
 });
 
 test('only one competing change based on the same revision can succeed', async () => {
 	const { store, root } = await setup();
 	const other = documents(await openWorkspace(root));
-	const { document, revision } = await store.create(path);
+	await store.create(path);
+	const { document, revision, token } = await store.edit(path);
 	const results = await Promise.allSettled(
 		[store, other].map((s, i) => {
 			const copy = structuredClone(document);
 			copy.metadata.title = String(i);
-			return s.save(path, copy, revision);
+			return s.save(path, copy, revision, token);
 		})
 	);
+	await store.close(token);
 	expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
 	expect(results.find((r) => r.status === 'rejected')?.reason).toBeInstanceOf(RevisionConflict);
 	expect((await store.load(path)).document.metadata.title).toBe(
@@ -69,14 +80,18 @@ test('only one competing change based on the same revision can succeed', async (
 test('rejects invalid changes and never recreates a deleted manuscript', async () => {
 	const { store, file } = await setup();
 	const original = await store.create(path);
+	const { token } = await store.edit(path);
 	const changed = structuredClone(original.document);
 	changed.content.content = [];
-	await expect(store.save(path, changed, original.revision)).rejects.toThrow();
+	await expect(store.save(path, changed, original.revision, token)).rejects.toThrow();
 	expect(await store.load(path)).toEqual(original);
+	onTestFinished(() => store.close(token));
 	await rm(file);
-	await expect(store.save(path, original.document, original.revision)).rejects.toMatchObject({
-		code: 'ENOENT'
-	});
+	await expect(store.save(path, original.document, original.revision, token)).rejects.toMatchObject(
+		{
+			code: 'ENOENT'
+		}
+	);
 });
 
 test('does not repair malformed, unsupported or invalid UTF-8 files on load', async () => {
@@ -93,5 +108,93 @@ test('rejects escaping paths and incorrect extensions', async () => {
 	await symlink('..', join(root, 'escape'), 'dir');
 	for (const invalid of ['../a.typdoc', 'escape/a.typdoc', join(root, 'a.typdoc'), 'other.txt']) {
 		await expect(store.create(invalid)).rejects.toThrow();
+	}
+});
+
+test('takeover waits for pending writes and fences stale saves', async () => {
+	const { store } = await setup();
+	await store.create(path);
+	const a = await store.edit(path);
+	await expect(store.edit(path)).rejects.toThrow(/Another editor/);
+	a.document.metadata.title = 'pending';
+	const saved = store.save(path, a.document, a.revision, a.token);
+	const b = await store.edit(path, { takeover: true });
+	expect(b.revision).toBe(await saved);
+	expect(b.document.metadata.title).toBe('pending');
+	await expect(store.save(path, a.document, b.revision, a.token)).rejects.toThrow(/expired/);
+	await expect(store.close(a.token)).rejects.toThrow(/expired/);
+	await store.renew(b.token);
+	await store.close(b.token);
+});
+
+test('rejects a symbolic sidecar and leaves a replacement untouched', async () => {
+	const { store, file, folder } = await setup();
+	await store.create(path);
+	const lock = join(folder, '.one.typdoc.lock');
+	await symlink(file, lock);
+	await expect(store.edit(path)).rejects.toThrow();
+	await rm(lock);
+	const a = await store.edit(path);
+	await rm(lock);
+	await writeFile(lock, '');
+	await expect(store.renew(a.token)).rejects.toThrow(/expired/);
+	await store.close(a.token);
+	expect(await readdir(folder)).toContain('.one.typdoc.lock');
+});
+
+test.each(['SIGTERM', 'SIGKILL'] as const)(
+	'another server excludes writers until %s',
+	async (signal) => {
+		const { store, file, folder } = await setup();
+		await store.create(path);
+		const owner = spawn(
+			process.execPath,
+			[
+				'--input-type=module',
+				'-e',
+				`
+ import {acquire} from './src/lib/server/locks.ts';
+ await acquire(process.argv[1],false,async()=>({}));
+ const keepAlive=setInterval(()=>{},1000);
+ process.once('SIGTERM',()=>clearInterval(keepAlive));
+ console.log('locked');
+ `,
+				file
+			],
+			{ stdio: ['ignore', 'pipe', 'inherit'] }
+		);
+		onTestFinished(() => {
+			if (owner.exitCode === null && !owner.signalCode) owner.kill('SIGKILL');
+		});
+		const exit = once(owner, 'exit');
+		expect(
+			await Promise.race([once(owner.stdout, 'data').then(() => true), exit.then(() => false)])
+		).toBe(true);
+		await expect(store.edit(path, { takeover: true })).rejects.toThrow(/Another editor/);
+		expect((await store.load(path)).document.schemaVersion).toBe(1);
+		owner.kill(signal);
+		await exit;
+		expect((await readdir(folder)).includes('.one.typdoc.lock')).toBe(signal === 'SIGKILL');
+		const next = await store.edit(path);
+		await store.close(next.token);
+		expect(await readdir(folder)).toEqual(['one.typdoc']);
+	}
+);
+
+test('heartbeat renews ownership and an idle lease expires', async () => {
+	const { store, folder } = await setup();
+	await store.create(path);
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	try {
+		const { token } = await store.edit(path);
+		await vi.advanceTimersByTimeAsync(20000);
+		await store.renew(token);
+		await vi.advanceTimersByTimeAsync(20000);
+		await expect(store.edit(path)).rejects.toThrow(/Another editor/);
+		await vi.advanceTimersByTimeAsync(11000);
+		await expect(store.renew(token)).rejects.toThrow(/expired/);
+		expect(await readdir(folder)).toEqual(['one.typdoc']);
+	} finally {
+		vi.useRealTimers();
 	}
 });

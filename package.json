@@ -61,6 +61,7 @@
 		"@tiptap/extension-superscript": "^3.35.3",
 		"@tiptap/extension-text": "^3.35.3",
 		"@tiptap/pm": "^3.35.3",
-		"ajv": "^8.20.0"
+		"ajv": "^8.20.0",
+		"fs-native-extensions": "^1.6.0"
 	}
 }

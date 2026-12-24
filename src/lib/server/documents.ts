@@ -1,3 +1,4 @@
+import { acquire, exclusive, fileFor, release, withLease } from './locks.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { link, lstat, open, readFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -12,19 +13,6 @@ function revision(bytes: Buffer) {
 export class RevisionConflict extends Error {
 	constructor() {
 		super('Document changed on disk. Reload before saving.');
-	}
-}
-
-// Serialize the revision check and replacement across all workspaces in this process.
-const writes = new Map<string, Promise<void>>();
-async function exclusive(file: string, write: () => Promise<void>) {
-	const previous = writes.get(file) ?? Promise.resolve();
-	const current = previous.then(write, write);
-	writes.set(file, current);
-	try {
-		await current;
-	} finally {
-		if (writes.get(file) === current) writes.delete(file);
 	}
 }
 
@@ -73,17 +61,33 @@ export function documents(workspace: Awaited<ReturnType<typeof openWorkspace>>) 
 		await exclusive(file, () => publish(file, bytes));
 		return { document, revision: revision(bytes) };
 	}
-	async function load(path: string) {
-		const bytes = await readFile(await existing(path));
+	async function snapshot(file: string) {
+		const bytes = await readFile(file);
 		const document = parseDocument(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
 		return { document, revision: revision(bytes) };
 	}
-	async function save(path: string, document: TypDoc, expectedRevision: string) {
+	async function save(path: string, document: TypDoc, expectedRevision: string, token: string) {
 		if (!expectedRevision) throw new Error('A revision is required to save.');
 		const bytes = Buffer.from(serializeDocument(document));
-		const file = await existing(path);
-		await exclusive(file, () => publish(file, bytes, expectedRevision));
+		const file = fileFor(token);
+		await withLease(file, token, async () => {
+			if ((await existing(path)) !== file) throw new Error('Document path changed.');
+			await publish(file, bytes, expectedRevision);
+		});
 		return revision(bytes);
 	}
-	return { create, load, save };
+	async function load(path: string) {
+		return snapshot(await existing(path));
+	}
+	async function edit(path: string, { takeover = false } = {}) {
+		const file = await existing(path);
+		return acquire(file, takeover, () => snapshot(file));
+	}
+	async function renew(token: string) {
+		return withLease(fileFor(token), token, () => {});
+	}
+	async function close(token: string) {
+		return release(fileFor(token), token);
+	}
+	return { create, load, edit, renew, close, save };
 }
