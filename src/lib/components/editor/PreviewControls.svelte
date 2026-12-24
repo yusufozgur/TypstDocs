@@ -1,21 +1,13 @@
 <script lang="ts">
 	import type { ManuscriptSession } from './session.svelte.js';
-	import type { Publishing } from './publishing.svelte.js';
+	import type { Format, Publishing } from './publishing.svelte.js';
 
 	let {
 		session,
 		publishing,
 		exit
 	}: { session: ManuscriptSession; publishing: Publishing; exit: () => void } = $props();
-	let format = $state<'pdf' | 'html' | 'typ'>('pdf');
-	const unavailable = $derived(
-		publishing.busy || (format === 'pdf' && (!publishing.pdfUrl || !!publishing.error))
-	);
-
-	function save() {
-		if (format === 'pdf') publishing.downloadPdf();
-		else void publishing.publish(format, session.contents());
-	}
+	const unavailable = $derived(publishing.busy || !publishing.artifact || !!publishing.error);
 </script>
 
 <div class="controls">
@@ -28,7 +20,7 @@
 			onchange={(event) => {
 				session.template = event.currentTarget.value;
 				session.changed();
-				void publishing.publish('pdf', session.contents());
+				void publishing.publish(session.contents());
 			}}
 		>
 			<option value="default">Default</option>
@@ -38,13 +30,19 @@
 	<div class="export">
 		<label>
 			Export format
-			<select bind:value={format}>
+			<select
+				value={publishing.format}
+				onchange={(event) =>
+					publishing.show(event.currentTarget.value as Format, session.contents())}
+			>
 				<option value="pdf">PDF</option>
 				<option value="html">HTML</option>
 				<option value="typ">Typst source (.typ)</option>
 			</select>
 		</label>
-		<button type="button" disabled={unavailable} onclick={save}>Download</button>
+		<button type="button" disabled={unavailable} onclick={() => publishing.download()}>
+			Download
+		</button>
 	</div>
 </div>
 

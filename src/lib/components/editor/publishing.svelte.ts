@@ -1,14 +1,16 @@
 import type { TypDoc } from '#lib/document/schema.js';
 import { download } from './download.js';
 
-type Format = 'pdf' | 'typ' | 'html';
+export type Format = 'pdf' | 'typ' | 'html';
 
 export class Publishing {
 	preview = $state(false);
+	format = $state<Format>('pdf');
+	artifact = $state.raw<Blob>();
 	pdfUrl = $state('');
+	text = $state.raw('');
 	error = $state('');
 	busy = $state(false);
-	private pdf: Blob | undefined;
 	private generation = 0;
 	private request: AbortController | undefined;
 
@@ -16,8 +18,13 @@ export class Publishing {
 
 	enter(document: TypDoc) {
 		this.preview = true;
-		this.clearPdf();
-		void this.publish('pdf', document);
+		this.show(this.format, document);
+	}
+
+	show(format: Format, document: TypDoc) {
+		this.format = format;
+		this.clear();
+		void this.publish(document);
 	}
 
 	exit() {
@@ -25,16 +32,18 @@ export class Publishing {
 		this.generation++;
 		this.busy = false;
 		this.preview = false;
-		this.clearPdf();
+		this.clear();
 	}
 
-	private clearPdf() {
+	private clear() {
 		URL.revokeObjectURL(this.pdfUrl);
-		this.pdf = undefined;
+		this.artifact = undefined;
 		this.pdfUrl = '';
+		this.text = '';
 	}
 
-	async publish(format: Format, document: TypDoc) {
+	async publish(document: TypDoc) {
+		const format = this.format;
 		const id = ++this.generation;
 		this.request?.abort();
 		const request = (this.request = new AbortController());
@@ -51,15 +60,13 @@ export class Publishing {
 				}
 			);
 			if (!response.ok) throw new Error(await response.text());
-			const blob = await response.blob();
+			const artifact = await response.blob();
+			const text = format === 'pdf' ? '' : await artifact.text();
 			if (id !== this.generation) return;
-			if (format === 'pdf') {
-				this.clearPdf();
-				this.pdf = blob;
-				this.pdfUrl = URL.createObjectURL(blob);
-			} else {
-				download(this.filename(format), blob);
-			}
+			this.clear();
+			this.artifact = artifact;
+			if (format === 'pdf') this.pdfUrl = URL.createObjectURL(artifact);
+			else this.text = text;
 		} catch (error) {
 			if (id === this.generation) this.error = String(error);
 		} finally {
@@ -67,14 +74,8 @@ export class Publishing {
 		}
 	}
 
-	downloadPdf() {
-		if (this.pdf) download(this.filename('pdf'), this.pdf);
-	}
-
-	private filename(format: Format) {
-		return this.path
-			.split('/')
-			.at(-1)!
-			.replace(/typdoc$/, format);
+	download() {
+		const name = this.path.split('/').at(-1)!;
+		if (this.artifact) download(name.replace(/typdoc$/, this.format), this.artifact);
 	}
 }

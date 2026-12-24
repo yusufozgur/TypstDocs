@@ -257,11 +257,13 @@ view settings such as sidebar width separate.
 Serialize a consistent snapshot deterministically, escaping ordinary text.
 Run the Typst CLI on the server with isolated inputs and resource limits.
 Discard outdated results. A compilation error must leave saving available
-and identify any displayed PDF as the previous successful build.
+and identify any displayed output as the previous successful build.
 
 ### Outputs
 
-- PDF download uses the exact artifact displayed in preview.
+- The export format chooses what the preview shows: the PDF, the HTML page in a
+  sandboxed frame or the read-only Typst source. Downloads use the exact artifact
+  displayed.
 - Editable Typst export uses readable native constructs, named variables for
   metadata and reusable template functions. Include dependencies with relative
   paths so the exported project compiles independently of TypstDocs.

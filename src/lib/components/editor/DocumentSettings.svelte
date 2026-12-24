@@ -13,7 +13,7 @@
 		}
 		session.fontSize = input.valueAsNumber;
 		session.changed();
-		if (publishing.preview) void publishing.publish('pdf', session.contents());
+		if (publishing.preview) void publishing.publish(session.contents());
 	}
 </script>
 

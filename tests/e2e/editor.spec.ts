@@ -58,6 +58,15 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await page.getByLabel('Template').selectOption('preprint');
 		for (const format of ['pdf', 'typ', 'html']) {
 			await page.getByLabel('Export format').selectOption(format);
+			await expect(page.getByTitle('PDF preview')).toHaveCount(format === 'pdf' ? 1 : 0);
+			if (format === 'typ')
+				await expect(page.getByRole('region', { name: 'Typst source' })).toContainText(
+					'#let manuscript-title = "Light & λ"'
+				);
+			if (format === 'html')
+				await expect(
+					page.frameLocator('[title="HTML preview"]').getByRole('heading', { name: 'Introduction' })
+				).toBeVisible();
 			const waiting = page.waitForEvent('download', { timeout: 8000 });
 			await page.getByRole('button', { name: 'Download', exact: true }).click();
 			const file = await waiting;
