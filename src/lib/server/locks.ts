@@ -9,8 +9,33 @@ export class DocumentBusy extends Error {
 	}
 }
 
+export function isSidecar(name: string) {
+	return name.startsWith('.') && /\.(typdoc|bib)\.lock$|^\.typstdocs-source-.*\.lock$/i.test(name);
+}
+
+export function lockPath(file: string) {
+	const name = basename(file);
+	const prefix = /\.(typdoc|bib)$/i.test(name) ? '.' : '.typstdocs-source-';
+	return join(dirname(file), prefix + name + '.lock');
+}
+
+export function assertSidecarIdle(path: string) {
+	let fd: number;
+	try {
+		fd = openSync(path, constants.O_RDWR | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+	} catch (error) {
+		if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return;
+		throw error;
+	}
+	try {
+		if (!fstatSync(fd).isFile() || !tryLock(fd)) throw new DocumentBusy();
+	} finally {
+		closeSync(fd);
+	}
+}
+
 function sidecar(file: string) {
-	const path = join(dirname(file), '.' + basename(file) + '.lock');
+	const path = lockPath(file);
 	const fd = openSync(
 		path,
 		constants.O_CREAT | constants.O_RDWR | constants.O_NOFOLLOW | constants.O_NONBLOCK,
@@ -62,7 +87,7 @@ export async function exclusive<T>(file: string, action: () => Promise<T> | T) {
 	}
 }
 
-export function withFileLock<T>(file: string, action: () => Promise<T>) {
+export function withFileLock<T>(file: string, action: () => Promise<T> | T) {
 	return exclusive(file, async () => {
 		const lock = sidecar(file);
 		try {

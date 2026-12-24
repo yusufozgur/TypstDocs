@@ -9,9 +9,11 @@
 	const explorer = new Explorer();
 	import type { Section } from '#lib/components/editor/extensions.js';
 	let sections = $state<Section[]>([]);
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import Manuscript from '#lib/components/editor/Manuscript.svelte';
 	import ImagePreview from '#lib/components/files/ImagePreview.svelte';
+	import SourceEditor from '#lib/components/files/SourceEditor.svelte';
+	import { requestFile } from '#lib/components/files/api.js';
 	import { requestDocument } from '#lib/components/editor/api.js';
 	let paths = $state<string[]>([]);
 	let active = $state('');
@@ -19,6 +21,8 @@
 	let secondary = $state(false);
 	let bibs = $state('');
 	let bibVersion = $state(0);
+	let sourceImages = $state<string[]>([]);
+	let moving = '';
 	const elements = Object.entries({
 		h1: 'Heading 1',
 		h2: 'Heading 2',
@@ -27,29 +31,41 @@
 		footnote: 'Footnote'
 	}).filter(([kind]) => kind !== 'bibliography');
 	let second = $state.raw<EditorHandle>();
-	async function unsplit() {
-		if (second && !(await second.close())) return;
+	async function unsplit(prepared = false) {
+		if (!prepared && second && !(await second.close())) return false;
 		split = '';
 		secondary = false;
+		return true;
 	}
 	type EditorHandle = {
 		insert: (name: string, value?: string) => void;
 		close: () => Promise<boolean>;
+		prepareMove: () => Promise<boolean>;
 		jump: (position: number) => void;
 	};
 	let editors: Record<string, EditorHandle | undefined> = Object.create(null) as Record<
 		string,
 		EditorHandle | undefined
 	>;
-	function openFile(path: string) {
-		if (!/\.(typdoc|png|jpe?g|webp|gif|svg)$/i.test(path)) return;
+	type SourceHandle = { close: () => boolean; save: () => Promise<boolean> };
+	let sources: Record<string, SourceHandle | undefined> = Object.create(null) as Record<
+		string,
+		SourceHandle | undefined
+	>;
+	function isImage(path: string) {
+		return /\.(png|jpe?g|webp|gif|svg)$/i.test(path);
+	}
+	function openFile(path: string, asSource = false) {
+		if (moving && (path === moving || path.startsWith(moving + '/'))) return;
+		if (asSource && isImage(path) && !sourceImages.includes(path)) sourceImages.push(path);
 		if (!paths.includes(path)) paths.push(path);
 		active = path;
 		secondary = false;
 		explorer.selected = path;
 	}
-	async function close(path: string) {
-		if (editors[path] && !(await editors[path].close())) return;
+	async function close(path: string, prepared = false) {
+		if (!prepared && editors[path] && !(await editors[path].close())) return;
+		if (!prepared && sources[path] && !sources[path].close()) return;
 		const index = paths.indexOf(path);
 		paths = paths.filter((p) => p !== path);
 		if (active === path) {
@@ -57,9 +73,54 @@
 			explorer.selected = active || null;
 		}
 	}
-	async function create(path: string) {
-		await requestDocument('create', path);
-		openFile(path);
+	async function create(path: string, manuscript: boolean) {
+		if (manuscript) await requestDocument('create', path);
+		else await requestFile('create', path);
+		openFile(path, !manuscript);
+	}
+
+	async function mutate(path: string, name?: string) {
+		const contains = (file: string) => file === path || file.startsWith(path + '/');
+		const originalActive = active;
+		const originalSplit = split;
+		const closed: string[] = [];
+		let closedSplit = false;
+		let moved = false;
+		moving = path;
+		try {
+			for (const file of paths.filter(contains)) {
+				if (sources[file] && !(await sources[file].save()))
+					throw new Error('Save or close the source editor before changing this entry.');
+			}
+			if (split && contains(split)) {
+				if (second && !(await second.prepareMove()))
+					throw new Error('Save pending manuscript and BibTeX edits before changing this entry.');
+				await unsplit(true);
+				closedSplit = true;
+			}
+			for (const file of paths.filter(contains)) {
+				if (editors[file] && !(await editors[file].prepareMove()))
+					throw new Error('Save pending manuscript and BibTeX edits before changing this entry.');
+				await close(file, true);
+				closed.push(file);
+			}
+			await requestFile(name === undefined ? 'delete' : 'rename', path, { name });
+			moved = true;
+			bibVersion += 1;
+		} finally {
+			moving = '';
+			await tick();
+			if (!moved || name !== undefined) {
+				const destination = moved ? path.slice(0, path.lastIndexOf('/') + 1) + name : path;
+				const updated = (file: string) =>
+					contains(file) ? destination + file.slice(path.length) : file;
+				for (const file of closed) openFile(updated(file), sourceImages.includes(file));
+				if (closedSplit && !sourceImages.includes(updated(originalSplit)))
+					split = updated(originalSplit);
+				if (paths.includes(updated(originalActive))) openFile(updated(originalActive));
+			}
+			if (moved) sourceImages = sourceImages.filter((file) => !contains(file));
+		}
 	}
 	onMount(() => {
 		if (data.document) openFile(data.document);
@@ -69,7 +130,13 @@
 <svelte:head><title>TypstDocs</title></svelte:head>
 <AppShell workspace={data.workspace}>
 	{#snippet left()}
-		<FileExplorer workspace={data.workspace} {explorer} onfile={openFile} oncreate={create} />
+		<FileExplorer
+			workspace={data.workspace}
+			{explorer}
+			onfile={openFile}
+			oncreate={create}
+			onmutate={mutate}
+		/>
 	{/snippet}
 	{#snippet right(tab)}
 		{#if tab === 2}
@@ -137,7 +204,10 @@
 			{/each}
 			{#if split}<button type="button" onclick={() => void unsplit()}>
 					Close split
-				</button>{:else if active}<button type="button" onclick={() => (split = active)}>
+				</button>{:else if active.endsWith('.typdoc') || (isImage(active) && !sourceImages.includes(active))}<button
+					type="button"
+					onclick={() => (split = active)}
+				>
 					Split right
 				</button>{/if}
 		</nav>
@@ -159,7 +229,12 @@
 						{path}
 						bind:this={editors[path]}
 					/>
-				{:else}<ImagePreview {path} />{/if}
+				{:else if isImage(path) && !sourceImages.includes(path)}<ImagePreview {path} />
+				{:else}<SourceEditor
+						{path}
+						onchange={() => (bibVersion += 1)}
+						bind:this={sources[path]}
+					/>{/if}
 			</article>
 		{/each}
 		{#if split}<article
@@ -177,7 +252,7 @@
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}
 						bind:this={second}
-					/>{:else}<ImagePreview path={split} />{/if}
+					/>{:else if isImage(split)}<ImagePreview path={split} />{/if}
 			</article>{/if}
 	</div>
 	{#if !active && !split}

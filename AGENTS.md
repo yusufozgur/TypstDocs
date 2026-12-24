@@ -76,6 +76,14 @@ bibliographies and image folders together without creating a project manifest.
 The file browser starts at the workspace root. Server-side file operations must
 stay within that root, including when resolving symbolic links.
 
+The Files pane creates UTF-8 text files and opens them in a source editor.
+Source edits use explicit, revision-checked saves. Rename preserves the entry's
+parent directory and never replaces an existing name. Delete moves the entry
+into a private folder under the workspace's hidden `.typstdocs-trash` directory.
+The file browser saves open edits before moving entries and reports conflicts.
+Manuscript dependency paths are relative to each manuscript and are not
+rewritten by individual file renames.
+
 ### Responsibilities
 
 - Svelte owns the interface, navigation and pane-specific view state.

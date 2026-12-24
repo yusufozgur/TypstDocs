@@ -8,19 +8,23 @@
 		explorer,
 		onfile,
 		oncreate,
+		onmutate,
 		extension
 	}: {
 		workspace: string;
 		explorer: Explorer;
 		onfile: (path: string) => void;
-		oncreate?: (path: string) => Promise<void>;
+		oncreate?: (path: string, manuscript: boolean) => Promise<void>;
+		onmutate?: (path: string, name?: string) => Promise<void>;
 		extension?: string;
 	} = $props();
 	let tree: HTMLDivElement;
-	let draft = $state<{ folder: string; name: string; error: string }>();
+	type Action = 'manuscript' | 'file' | 'rename';
+	let draft = $state<{ anchor: string; action: Action; name: string; error: string }>();
+	let operationError = $state<{ path: string; message: string }>();
 	let creating = $state(false);
 	let menu = $state<string>();
-	let menuAction = $state<HTMLButtonElement>();
+	let menuPanel = $state<HTMLDivElement>();
 	let filename = $state<HTMLInputElement>();
 
 	function entryButton(path: string) {
@@ -32,50 +36,107 @@
 		if (creating) return;
 		menu = path;
 		await tick();
-		menuAction?.focus();
+		menuPanel?.querySelector('button')?.focus();
 	}
 
-	async function begin(path: string) {
+	function menuEscape(event: KeyboardEvent, path: string) {
+		if (event.key !== 'Escape') return;
+		event.stopPropagation();
+		menu = undefined;
+		entryButton(path)?.focus();
+	}
+
+	async function begin(item: WorkspaceEntry, action: Action) {
 		if (creating) return;
 		menu = undefined;
-		draft = { folder: path, name: draft?.folder === path ? draft.name : '', error: '' };
-		if (!explorer.folders.has(path)) void explorer.expand(path);
+		operationError = undefined;
+		if (draft?.anchor !== item.path || draft.action !== action)
+			draft = { anchor: item.path, action, name: action === 'rename' ? item.name : '', error: '' };
+		if (action !== 'rename' && !explorer.folders.has(item.path)) void explorer.expand(item.path);
 		await tick();
 		filename?.focus();
+		if (action === 'rename') filename?.select();
 	}
 
 	function cancel() {
 		if (!draft || creating) return;
-		const folder = draft.folder;
+		const anchor = draft.anchor;
 		draft = undefined;
-		entryButton(folder)?.focus();
+		entryButton(anchor)?.focus();
 	}
 
-	async function create() {
+	function parentOf(path: string) {
+		return path.slice(0, Math.max(0, path.lastIndexOf('/'))) || '.';
+	}
+
+	function childOf(folder: string, name: string) {
+		return folder === '.' ? name : folder + '/' + name;
+	}
+
+	async function submitName() {
 		const current = draft;
-		if (!current || !oncreate || creating) return;
+		if (!current || creating) return;
 		const name = current.name.trim();
-		if (!name || name === '.typdoc' || /[\\/]/u.test(name) || name.includes('\0')) {
+		if (
+			!name ||
+			name === '.' ||
+			name === '..' ||
+			name === '.typdoc' ||
+			/[\\/]/u.test(name) ||
+			name.includes('\0')
+		) {
 			current.error = 'Enter a filename without folders.';
 			return;
 		}
-		const folder = current.folder;
-		const file = name.endsWith('.typdoc') ? name : name + '.typdoc';
-		const path = folder === '.' ? file : folder + '/' + file;
+		const { action, anchor } = current;
+		const manuscript = action === 'manuscript';
+		const folder = action === 'rename' ? parentOf(anchor) : anchor;
+		const file = manuscript && !name.endsWith('.typdoc') ? name + '.typdoc' : name;
+		const path = childOf(folder, file);
+		const wasExpanded = action === 'rename' && explorer.folders.has(anchor);
 		creating = true;
 		current.error = '';
 		try {
-			await oncreate(path);
+			if (action === 'rename' && path !== anchor) {
+				await onmutate?.(anchor, name);
+				explorer.forget(anchor);
+			} else if (action !== 'rename') await oncreate?.(path, manuscript);
 			draft = undefined;
 			await explorer.expand(folder);
+			if (wasExpanded && path !== anchor) await explorer.expand(path);
 		} catch (error) {
-			current.error = error instanceof Error ? error.message : 'Cannot create manuscript.';
+			current.error = error instanceof Error ? error.message : 'Cannot change workspace entry.';
 		} finally {
 			creating = false;
 		}
 		await tick();
 		if (draft) filename?.focus();
 		else entryButton(path)?.focus();
+	}
+
+	async function remove(item: WorkspaceEntry) {
+		if (!onmutate || creating) return;
+		menu = undefined;
+		if (!confirm('Move “' + item.name + '” to the workspace trash?')) return;
+		creating = true;
+		operationError = undefined;
+		try {
+			await onmutate(item.path);
+			if (draft && (draft.anchor === item.path || draft.anchor.startsWith(item.path + '/')))
+				draft = undefined;
+			explorer.forget(item.path);
+			await explorer.expand(parentOf(item.path));
+			await tick();
+			entryButton(parentOf(item.path))?.focus();
+		} catch (error) {
+			operationError = {
+				path: item.path,
+				message: error instanceof Error ? error.message : 'Cannot delete workspace entry.'
+			};
+			entryButton(item.path)?.focus();
+		} finally {
+			creating = false;
+		}
 	}
 
 	onMount(() => {
@@ -88,8 +149,7 @@
 		const i = rows.indexOf(button);
 		const expanded = explorer.folders.has(item.path);
 		if (
-			oncreate &&
-			item.kind === 'directory' &&
+			((oncreate && item.kind === 'directory') || (onmutate && parent !== null)) &&
 			(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
 		) {
 			void showMenu(event, item.path);
@@ -142,7 +202,9 @@
 			aria-pressed={folder ? undefined : explorer.selected === item.path}
 			title={item.path}
 			onkeydown={(e) => navigate(e, item, parent)}
-			oncontextmenu={folder && oncreate ? (event) => void showMenu(event, item.path) : undefined}
+			oncontextmenu={(folder && oncreate) || (onmutate && parent !== null)
+				? (event) => void showMenu(event, item.path)
+				: undefined}
 			onclick={() => {
 				if (!folder) {
 					explorer.selected = item.path;
@@ -181,71 +243,70 @@
 				aria-label={'New manuscript in ' + item.name}
 				title="New manuscript"
 				disabled={creating}
-				onclick={() => void begin(item.path)}
+				onclick={() => void begin(item, 'manuscript')}
 			>
 				<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
 					<path d="M5 2h9l5 5v15H5ZM14 2v6h5M9 15h6m-3-3v6" />
 				</svg>
 			</button>
-			{#if menu === item.path}
-				<div class="folder-menu">
+			<button
+				class="add"
+				type="button"
+				aria-label={'New file in ' + item.name}
+				title="New file"
+				disabled={creating}
+				onclick={() => void begin(item, 'file')}
+			>
+				<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M5 2h9l5 5v15H5ZM14 2v6h5M11 12l-3 3 3 3m2-6 3 3-3 3" />
+				</svg>
+			</button>
+		{/if}
+		{#if menu === item.path}
+			<div class="folder-menu" bind:this={menuPanel}>
+				{#if folder && oncreate}
 					<button
 						type="button"
-						bind:this={menuAction}
-						onclick={() => void begin(item.path)}
-						onkeydown={(event) => {
-							if (event.key !== 'Escape') return;
-							event.stopPropagation();
-							menu = undefined;
-							entryButton(item.path)?.focus();
-						}}
+						onclick={() => void begin(item, 'manuscript')}
+						onkeydown={(event) => menuEscape(event, item.path)}
 					>
 						New manuscript
 					</button>
-				</div>
-			{/if}
-		{/if}
-	</div>
-	{#if folder && (info || draft?.folder === item.path)}
-		<div class="branch">
-			{#if draft?.folder === item.path}
-				<form
-					onsubmit={(event) => {
-						event.preventDefault();
-						void create();
-					}}
-				>
-					<input
-						aria-label="Manuscript filename"
-						placeholder="paper.typdoc"
-						bind:this={filename}
-						bind:value={draft.name}
-						onkeydown={(event) => {
-							if (event.key !== 'Escape') return;
-							event.stopPropagation();
-							cancel();
-						}}
-						readonly={creating}
-					/>
 					<button
-						type="submit"
-						aria-label="Create manuscript"
-						title="Create manuscript"
-						disabled={creating}
+						type="button"
+						onclick={() => void begin(item, 'file')}
+						onkeydown={(event) => menuEscape(event, item.path)}
 					>
-						✓
+						New file
+					</button>
+				{/if}
+				{#if parent !== null && onmutate}
+					<button
+						type="button"
+						onclick={() => void begin(item, 'rename')}
+						onkeydown={(event) => menuEscape(event, item.path)}
+					>
+						Rename
 					</button>
 					<button
 						type="button"
-						aria-label="Cancel manuscript creation"
-						title="Cancel"
-						disabled={creating}
-						onclick={cancel}
+						onclick={() => void remove(item)}
+						onkeydown={(event) => menuEscape(event, item.path)}
 					>
-						×
+						Delete
 					</button>
-				</form>
-				{#if draft.error}<p role="alert">{draft.error}</p>{/if}
+				{/if}
+			</div>
+		{/if}
+	</div>
+	{#if draft?.anchor === item.path && draft.action === 'rename'}
+		{@render nameEditor(draft)}
+	{/if}
+	{#if operationError?.path === item.path}<p role="alert">{operationError.message}</p>{/if}
+	{#if folder && (info || draft?.anchor === item.path)}
+		<div class="branch">
+			{#if draft?.anchor === item.path && draft.action !== 'rename'}
+				{@render nameEditor(draft)}
 			{/if}
 			{#if !info || info.state === 'loading'}<p role="status">Loading…</p>
 			{:else if info.state === 'error'}<p role="alert">
@@ -254,7 +315,7 @@
 					</button>
 				</p>
 			{:else if !info.entries.length}
-				{#if draft?.folder !== item.path}<p>Empty folder</p>{/if}
+				{#if draft?.anchor !== item.path}<p>Empty folder</p>{/if}
 			{:else}
 				{#each info.entries.filter((entry) => !extension || entry.kind === 'directory' || entry.name
 							.toLowerCase()
@@ -264,6 +325,47 @@
 			{/if}
 		</div>
 	{/if}
+{/snippet}
+
+{#snippet nameEditor(current: NonNullable<typeof draft>)}
+	<form
+		onsubmit={(event) => {
+			event.preventDefault();
+			void submitName();
+		}}
+	>
+		<input
+			aria-label={current.action === 'rename'
+				? 'New name'
+				: current.action === 'file'
+					? 'Filename'
+					: 'Manuscript filename'}
+			placeholder={current.action === 'file' ? 'notes.txt' : 'paper.typdoc'}
+			bind:this={filename}
+			bind:value={current.name}
+			onkeydown={(event) => {
+				if (event.key !== 'Escape') return;
+				event.stopPropagation();
+				cancel();
+			}}
+			readonly={creating}
+		/>
+		<button
+			type="submit"
+			aria-label={current.action === 'rename'
+				? 'Confirm rename'
+				: current.action === 'file'
+					? 'Create file'
+					: 'Create manuscript'}
+			disabled={creating}
+		>
+			✓
+		</button>
+		<button type="button" aria-label="Cancel" title="Cancel" disabled={creating} onclick={cancel}>
+			×
+		</button>
+	</form>
+	{#if current.error}<p role="alert">{current.error}</p>{/if}
 {/snippet}
 
 <svelte:window onclick={() => (menu = undefined)} />
@@ -352,6 +454,9 @@
 		box-shadow: 0 2px 8px #0002;
 	}
 	.folder-menu button {
+		display: block;
+		width: 100%;
+		text-align: left;
 		padding: 6px 8px;
 		white-space: nowrap;
 	}

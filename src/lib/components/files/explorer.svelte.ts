@@ -21,6 +21,13 @@ export class Explorer {
 		}
 	}
 
+	forget(path: string) {
+		for (const folder of this.folders.keys()) {
+			if (folder === path || folder.startsWith(path + '/')) this.folders.delete(folder);
+		}
+		if (this.selected === path || this.selected?.startsWith(path + '/')) this.selected = null;
+	}
+
 	refresh() {
 		const paths = [...this.folders.keys()];
 		for (const path of paths.length ? paths : ['.']) void this.expand(path);

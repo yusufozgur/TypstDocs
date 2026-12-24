@@ -1,9 +1,11 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { openWorkspace } from '../../src/lib/server/workspace.js';
 
+import { workspaceFiles } from '../../src/lib/server/workspace-files.js';
+import { acquire, release, withFileLock } from '../../src/lib/server/locks.js';
 beforeEach(async () => {
 	const base = await mkdtemp(join(tmpdir(), 'typstdocs-'));
 	const root = join(base, 'paper');
@@ -57,4 +59,70 @@ test('permits internal links and skips broken or escaping links', async () => {
 	expect(await ws.read('images/a.png')).toEqual(Buffer.from([0, 255]));
 	await expect(ws.read('outside/paper-other')).rejects.toThrow('outside');
 	await expect(ws.list('outside')).rejects.toThrow('outside');
+});
+
+test('renames entries without replacing them and moves deleted folders to hidden trash', async () => {
+	const ws = await openWorkspace();
+	const files = workspaceFiles(ws);
+	await files.create('figures/notes.typ');
+	await files.create('figures/other.typ');
+	await expect(files.mutate('figures/notes.typ', 'other.typ')).rejects.toMatchObject({
+		code: 'EEXIST'
+	});
+	await expect(files.mutate('figures/notes.typ', '../escape.typ')).rejects.toThrow(
+		'without folders'
+	);
+	await files.mutate('figures/notes.typ', 'renamed.typ');
+	await expect(ws.read('figures/notes.typ')).rejects.toMatchObject({ code: 'ENOENT' });
+	await expect(ws.read('figures/renamed.typ')).resolves.toEqual(Buffer.alloc(0));
+	await files.mutate('figures/other.typ');
+	await expect(ws.read('figures/other.typ')).rejects.toMatchObject({ code: 'ENOENT' });
+	await files.mutate('figures', 'assets');
+	await expect(ws.metadata('assets')).resolves.toMatchObject({ kind: 'directory' });
+	await files.mutate('assets');
+	expect((await ws.list()).map((entry) => entry.name)).toEqual(['article.typdoc']);
+	const trash = join(ws.root, '.typstdocs-trash');
+	const deleted = await Promise.all(
+		(await readdir(trash)).map(async (item) => ({
+			item,
+			entries: await readdir(join(trash, item))
+		}))
+	);
+	const folder = deleted.find(({ entries }) => entries.includes('assets'));
+	const file = deleted.find(({ entries }) => entries.includes('other.typ'));
+	expect(await readFile(join(trash, folder!.item, 'assets', 'a.png'))).toEqual(
+		Buffer.from([0, 255])
+	);
+	expect(await readFile(join(trash, file!.item, 'other.typ'))).toEqual(Buffer.alloc(0));
+	await expect(ws.list('.typstdocs-trash')).rejects.toThrow('Reserved');
+	await expect(files.mutate('.')).rejects.toThrow('Invalid');
+});
+
+test('protects workspace boundaries, text revisions and files locked by an editor', async () => {
+	const ws = await openWorkspace();
+	const files = workspaceFiles(ws);
+	await symlink('..', join(ws.root, 'outside'), 'dir');
+	await expect(files.create('outside/new.txt')).rejects.toThrow('outside');
+	await expect(files.mutate('outside/paper-other')).rejects.toThrow('outside');
+	await expect(files.read('figures/a.png')).rejects.toThrow('UTF-8');
+	await expect(files.read('article.typdoc')).rejects.toThrow('manuscript');
+
+	await files.create('figures/notes.txt');
+	const snapshot = await files.read('figures/notes.txt');
+	await files.save('figures/notes.txt', 'Saved', snapshot.revision);
+	await expect(files.save('figures/notes.txt', 'Stale', snapshot.revision)).rejects.toThrow(
+		'changed on disk'
+	);
+	expect((await files.read('figures/notes.txt')).text).toBe('Saved');
+	const file = await ws.locate('figures/notes.txt');
+	await withFileLock(file, async () => {
+		await expect(files.mutate('figures')).rejects.toThrow('editor holds');
+	});
+	const manuscript = await ws.locate('article.typdoc');
+	const lease = await acquire(manuscript, false, async () => Promise.resolve({}));
+	try {
+		await expect(files.mutate('article.typdoc', 'other.typdoc')).rejects.toThrow('editor holds');
+	} finally {
+		await release(manuscript, lease.token);
+	}
 });

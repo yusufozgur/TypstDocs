@@ -308,6 +308,10 @@
 		return session.close();
 	}
 
+	export async function prepareMove() {
+		return !bibDirty && (await session.close(false));
+	}
+
 	onMount(() => {
 		const stop = session.start();
 		return () => {

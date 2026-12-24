@@ -1,5 +1,6 @@
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { isSidecar } from './locks.js';
 
 export type WorkspaceEntry = {
 	name: string;
@@ -7,8 +8,12 @@ export type WorkspaceEntry = {
 	kind: 'directory' | 'file';
 };
 
-function isLock(name: string) {
-	return name.startsWith('.') && /\.(typdoc|bib)\.lock$/i.test(name);
+function reserved(name: string) {
+	return name === '.typstdocs-trash' || isSidecar(name) || /^\.typstdocs-.*\.tmp$/u.test(name);
+}
+
+export function validEntryName(name: string) {
+	return !!name && name !== '.' && name !== '..' && !/[\\/\0\r\n]/u.test(name) && !reserved(name);
 }
 
 // Reject both lexical escapes and links that resolve outside the workspace.
@@ -28,10 +33,10 @@ export async function openWorkspace(directory = process.env.TYPSTDOCS_WORKSPACE 
 		if (isAbsolute(path) || path.includes('\0')) throw new Error('Invalid workspace path.');
 		const target = resolve(root, path);
 		const local = within(root, target);
-		if (local.split(sep).some(isLock)) throw new Error('Reserved lock path.');
+		if (local.split(sep).some(reserved)) throw new Error('Reserved workspace path.');
 		const canonical = await realpath(target);
 		const resolved = within(root, canonical);
-		if (resolved.split(sep).some(isLock)) throw new Error('Reserved lock path.');
+		if (resolved.split(sep).some(reserved)) throw new Error('Reserved workspace path.');
 		return canonical;
 	}
 
@@ -39,7 +44,7 @@ export async function openWorkspace(directory = process.env.TYPSTDOCS_WORKSPACE 
 		const directory = await locate(path);
 		const entries: WorkspaceEntry[] = [];
 		for (const item of await readdir(directory, { withFileTypes: true })) {
-			if (isLock(item.name)) continue;
+			if (reserved(item.name)) continue;
 			const child = join(path, item.name);
 			// Resolve only links. A dangling or inaccessible link must not break its siblings.
 			let info;
@@ -76,5 +81,11 @@ export async function openWorkspace(directory = process.env.TYPSTDOCS_WORKSPACE 
 		return readFile(file);
 	}
 
-	return { list, metadata, read, locate };
+	async function entry(path: string) {
+		if (isAbsolute(path) || !validEntryName(basename(path))) throw new Error('Invalid file path.');
+		const parent = await locate(dirname(path));
+		return join(parent, basename(path));
+	}
+
+	return { root, list, metadata, read, locate, entry };
 }

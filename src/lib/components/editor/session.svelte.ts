@@ -155,12 +155,13 @@ export class ManuscriptSession {
 		void this.release();
 	}
 
-	async close() {
+	async close(allowDiscard = true) {
 		if (this.loading) return false;
 		await this.save();
 		if (
 			this.dirty &&
-			!confirm('Close without saving to disk? Download a copy first to keep your edits.')
+			(!allowDiscard ||
+				!confirm('Close without saving to disk? Download a copy first to keep your edits.'))
 		)
 			return false;
 		this.disposed = true;

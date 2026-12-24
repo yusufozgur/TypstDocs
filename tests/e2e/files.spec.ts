@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
 
 test('loads folders on demand and keeps the selection when the sidebar is reopened', async ({
 	page
@@ -8,7 +8,8 @@ test('loads folders on demand and keeps the selection when the sidebar is reopen
 	const requests: string[] = [];
 	page.on('request', (request) => {
 		const url = new URL(request.url());
-		if (url.pathname === '/api/files') requests.push(url.searchParams.get('path') ?? '');
+		if (url.pathname === '/api/files' && request.method() === 'GET')
+			requests.push(url.searchParams.get('path') ?? '');
 	});
 	await page.goto('/');
 	const src = page.getByRole('button', { name: 'src', exact: true });
@@ -21,7 +22,9 @@ test('loads folders on demand and keeps the selection when the sidebar is reopen
 	await expect(firstChild).toBeFocused();
 	await firstChild.press('ArrowLeft');
 	await expect(src).toBeFocused();
-	const file = page.getByRole('button', { name: 'app.html', exact: true });
+	const file = page
+		.getByRole('tabpanel', { name: 'Files' })
+		.getByRole('button', { name: 'app.html', exact: true });
 	await file.click();
 	const sidebar = page.getByRole('button', { name: 'Toggle left sidebar' });
 	await sidebar.click();
@@ -95,5 +98,70 @@ test('creates manuscripts inline through both folder actions', async ({ page }) 
 		await expect(directory).toBeFocused();
 	} finally {
 		await rm(folder, { recursive: true, force: true });
+	}
+});
+
+test('creates and edits source files, renames open entries and sends deleted folders to trash', async ({
+	page
+}) => {
+	const folder = 'test-' + randomUUID();
+	const renamed = folder + '-renamed';
+	await mkdir(folder);
+	try {
+		await page.goto('/');
+		const files = page.getByRole('complementary', { name: 'Left sidebar' });
+		const directory = files.getByRole('button', { name: folder, exact: true });
+		await directory.hover();
+		await files.getByRole('button', { name: 'New file in ' + folder }).click();
+		await files.getByLabel('Filename', { exact: true }).fill('notes.typ');
+		await files.getByLabel('Filename', { exact: true }).press('Enter');
+
+		const source = page.getByLabel('File source');
+		await source.fill('= Notes\nSome text.');
+		await source.press('Control+s');
+		await expect.poll(() => readFile(folder + '/notes.typ', 'utf8')).toBe('= Notes\nSome text.');
+		await source.fill('= Updated');
+		await files.getByRole('button', { name: 'notes.typ', exact: true }).click({ button: 'right' });
+		await files.getByRole('button', { name: 'Rename', exact: true }).click();
+		await files.getByLabel('New name').fill('updated.typ');
+		await files.getByLabel('New name').press('Enter');
+		await expect(source).toHaveValue('= Updated');
+
+		await directory.click({ button: 'right' });
+		await files.getByRole('button', { name: 'Rename', exact: true }).click();
+		await files.getByLabel('New name').fill(renamed);
+		await files.getByLabel('New name').press('Enter');
+		await expect(
+			page.getByRole('navigation', { name: 'Open files' }).getByTitle(renamed + '/updated.typ')
+		).toBeVisible();
+		await expect(source).toHaveValue('= Updated');
+
+		await files
+			.getByRole('button', { name: 'updated.typ', exact: true })
+			.click({ button: 'right' });
+		page.once('dialog', (dialog) => dialog.dismiss());
+		await files.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(source).toBeVisible();
+
+		await files.getByRole('button', { name: renamed, exact: true }).click({ button: 'right' });
+		page.once('dialog', (dialog) => dialog.accept());
+		await files.getByRole('button', { name: 'Delete', exact: true }).click();
+		await expect(source).toHaveCount(0);
+		await expect(files.getByRole('button', { name: renamed, exact: true })).toHaveCount(0);
+		const trash = await readdir('.typstdocs-trash');
+		const contents = await Promise.all(
+			trash.map((item) =>
+				readFile('.typstdocs-trash/' + item + '/' + renamed + '/updated.typ', 'utf8').catch(
+					() => null
+				)
+			)
+		);
+		expect(contents).toContain('= Updated');
+	} finally {
+		for (const path of [folder, renamed]) await rm(path, { recursive: true, force: true });
+		for (const item of await readdir('.typstdocs-trash').catch(() => [])) {
+			const contents = await readdir('.typstdocs-trash/' + item).catch((): string[] => []);
+			if (contents.includes(renamed)) await rm('.typstdocs-trash/' + item, { recursive: true });
+		}
 	}
 });
