@@ -8,8 +8,9 @@ test('opens the TypstDocs home page', async ({ page }) => {
 test('remembers resizing, active tabs and collapsed panels', async ({ page }) => {
 	await page.goto('/');
 	const splitter = page.getByRole('separator', { name: 'Resize left sidebar' });
-	const tabs = page.getByRole('tab', { name: 'Files' });
-	await tabs.press('ArrowRight');
+	const right = page.getByRole('complementary', { name: 'Right sidebar' });
+	const elements = right.getByRole('tab', { name: 'Elements' });
+	await right.getByRole('tab', { name: 'Outline' }).press('ArrowLeft');
 	await expect(page.getByText('Element preview')).toBeVisible();
 	await splitter.press('ArrowRight');
 	await expect(splitter).toHaveAttribute('aria-valuenow', '256');
@@ -23,16 +24,12 @@ test('remembers resizing, active tabs and collapsed panels', async ({ page }) =>
 	await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
 	await page.reload();
 	await expect(splitter).toHaveAttribute('aria-valuenow', '296');
-	await expect(page.getByRole('tab', { name: 'Elements' })).toHaveAttribute(
-		'aria-selected',
-		'true'
-	);
 	await expect(page.getByRole('button', { name: 'Toggle right sidebar' })).toHaveAttribute(
 		'aria-expanded',
 		'false'
 	);
 	await page.keyboard.press('Alt+2');
-	await expect(page.getByRole('tab', { name: 'Outline' })).toBeVisible();
+	await expect(elements).toHaveAttribute('aria-selected', 'true');
 });
 
 test('small screens show one sidebar at a time', async ({ page }) => {

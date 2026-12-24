@@ -80,7 +80,7 @@
 			{#if folder}
 				<path
 					stroke="var(--accent)"
-					fill="#d7edff"
+					fill="#fff"
 					d="M2 7V5a1 1 0 011-1h6l3 3h9a1 1 0 011 1v11a1 1 0 01-1 1H3a1 1 0 01-1-1ZM2 9h20"
 				/>
 			{:else if image}
@@ -166,11 +166,10 @@
 		color: var(--muted);
 	}
 	button:hover {
-		background: #e8f3ff;
+		background: var(--hover);
 	}
 	button[aria-pressed='true'] {
-		background: #dceeff;
-		color: #155a94;
+		background: var(--selected);
 	}
 	span {
 		overflow: hidden;

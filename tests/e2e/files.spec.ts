@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
-test('loads folders on demand and keeps the selection across tabs', async ({ page }) => {
+test('loads folders on demand and keeps the selection when the sidebar is reopened', async ({
+	page
+}) => {
 	const requests: string[] = [];
 	page.on('request', (request) => {
 		const url = new URL(request.url());
@@ -19,8 +21,9 @@ test('loads folders on demand and keeps the selection across tabs', async ({ pag
 	await expect(src).toBeFocused();
 	const file = page.getByRole('button', { name: 'app.html', exact: true });
 	await file.click();
-	await page.getByRole('tab', { name: 'Elements' }).click();
-	await page.getByRole('tab', { name: 'Files' }).click();
+	const sidebar = page.getByRole('button', { name: 'Toggle left sidebar' });
+	await sidebar.click();
+	await sidebar.click();
 	await expect(file).toHaveAttribute('aria-pressed', 'true');
 	expect(requests).toEqual(['.', 'src']);
 	await src.press('ArrowLeft');

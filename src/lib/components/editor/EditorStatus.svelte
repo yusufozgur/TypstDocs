@@ -29,7 +29,7 @@
 		border-radius: 4px;
 	}
 	button:hover {
-		background: #d8edff;
+		background: var(--hover);
 		color: var(--accent);
 	}
 	[role='alert'] {

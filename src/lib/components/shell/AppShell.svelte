@@ -10,6 +10,7 @@
 	}: { workspace: string; children: Snippet; left: Snippet<[number]>; right: Snippet<[number]> } =
 		$props();
 	const key = 'typstdocs.layout.v1';
+	const tabs = { left: ['Files'], right: ['Outline', 'References', 'Elements'] };
 	const defaults = {
 		left: { open: true, width: 244, tab: 0 },
 		right: { open: true, width: 232, tab: 0 }
@@ -43,10 +44,13 @@
 					typeof item.open === 'boolean' &&
 					Number.isInteger(item.width) &&
 					item.width >= 196 &&
-					item.width <= 420 &&
-					(item.tab === 0 || item.tab === 1)
+					item.width <= 420
 				)
-					layout[side] = { open: item.open, width: item.width, tab: item.tab };
+					layout[side] = {
+						open: item.open,
+						width: item.width,
+						tab: Number.isInteger(item.tab) && tabs[side][item.tab] ? item.tab : 0
+					};
 			}
 		} catch {
 			/* Storage can be disabled. */
@@ -123,7 +127,7 @@
 			></button>{/if}
 		{#if visible('left')}<Sidebar
 				side="left"
-				tabs={['Files', 'Elements']}
+				tabs={tabs.left}
 				bind:width={layout.left.width}
 				bind:selected={layout.left.tab}
 				children={left}
@@ -131,7 +135,7 @@
 		<main>{@render children()}</main>
 		{#if visible('right')}<Sidebar
 				side="right"
-				tabs={['Outline', 'References']}
+				tabs={tabs.right}
 				bind:width={layout.right.width}
 				bind:selected={layout.right.tab}
 				children={right}
@@ -169,7 +173,7 @@
 		letter-spacing: -0.6px;
 	}
 	.slash {
-		color: #adb9bc;
+		color: var(--muted);
 		margin: 0 4px;
 	}
 	.workspace {
@@ -189,7 +193,7 @@
 		color: var(--muted);
 	}
 	.controls button:hover {
-		background: #e8f3ff;
+		background: var(--hover);
 	}
 	.controls button[aria-expanded='true'] {
 		color: var(--accent);
@@ -202,7 +206,7 @@
 	.shade {
 		position: absolute;
 		inset: 0;
-		background: #152b3733;
+		background: #0003;
 		z-index: 1;
 	}
 	main {
@@ -212,7 +216,7 @@
 		display: flex;
 		flex-direction: column;
 		align-items: center;
-		background: #edf4fb;
+		background: var(--panel);
 		padding: 0;
 	}
 	footer {

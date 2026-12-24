@@ -79,14 +79,15 @@
 
 <svelte:head><title>TypstDocs</title></svelte:head>
 <AppShell workspace={data.workspace}>
-	{#snippet left(tab)}
-		{#if tab === 0}
-			<FileExplorer workspace={data.workspace} {explorer} onfile={openFile} />
-		{:else}
+	{#snippet left()}
+		<FileExplorer workspace={data.workspace} {explorer} onfile={openFile} />
+	{/snippet}
+	{#snippet right(tab)}
+		{#if tab === 2}
 			<div class="samples">
 				{#each Object.entries( { h1: 'Heading 1', h2: 'Heading 2', paragraph: 'Paragraph', ...blocks, citation: 'Citation', footnote: 'Footnote' } ) as [kind, label] (kind)}<button
 						type="button"
-						class="text-left hover:text-blue-700"
+						class="text-left hover:underline"
 						draggable="true"
 						ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-kind', kind)}
 						onclick={() => (secondary ? second : editors[active])?.insert(kind)}
@@ -97,10 +98,7 @@
 					</button>{/each}
 			</div>
 			{#if !active}<p>Element preview</p>{/if}
-		{/if}
-	{/snippet}
-	{#snippet right(tab)}
-		{#if tab === 1 && (secondary ? split : active).endsWith('.typdoc')}<References
+		{:else if tab === 1 && (secondary ? split : active).endsWith('.typdoc')}<References
 				path={secondary ? split : active}
 				{bibs}
 				insert={(key: string) => (secondary ? second : editors[active])?.insert('citation', key)}
@@ -197,21 +195,21 @@
 	{#if !active && !split}
 		<section>
 			<svg width="184" height="126" viewBox="0 0 184 126" fill="none" aria-hidden="true">
-				<ellipse cx="92" cy="109" rx="79" ry="6" fill="#e2efff" />
-				<g stroke="#3976a7" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+				<ellipse cx="92" cy="109" rx="79" ry="6" fill="#f1f1f1" />
+				<g stroke="#666" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
 					<path
-						fill="#badfff"
+						fill="#e4e4e4"
 						d="M20 57Q56 52 92 68Q126 52 164 57L172 104Q133 100 92 111Q55 100 12 104Z"
 					/>
 					<path
-						fill="#fbfcff"
+						fill="#fff"
 						d="M26 49Q62 44 92 64Q120 45 158 49L165 98Q122 94 92 108Q59 94 19 98Z"
 					/>
 					<path
 						d="M92 64V108M33 61Q56 59 80 71M32 69Q57 68 80 79M31 77Q57 76 69 83M104 71Q124 60 149 61M104 79Q126 68 150 69M104 87Q123 77 138 77"
-						stroke="#85b5dc"
+						stroke="#aaa"
 					/>
-					<path fill="#559ee1" d="M125 58L128 106L134 100L140 105L136 55Z" />
+					<path fill="#929292" d="M125 58L128 106L134 100L140 105L136 55Z" />
 					<path
 						d="M90 49Q88 24 114 13Q113 33 91 39M90 45Q86 24 67 25Q70 43 90 45M91 39L105 23M90 45L78 33"
 					/>
@@ -250,7 +248,7 @@
 		flex: 1;
 		background: white;
 		border: 1px solid var(--line);
-		box-shadow: 0 2px 5px #233b4207;
+		box-shadow: 0 2px 5px #00000007;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -294,7 +292,7 @@
 		width: min(380px, 95vw);
 	}
 	dialog::backdrop {
-		background: #193b5b55;
+		background: #0005;
 	}
 	input {
 		display: block;
@@ -305,8 +303,8 @@
 		border-radius: 5px;
 	}
 	.primary {
-		background: #cce7ff;
-		color: #124e88;
+		background: var(--panel);
+		border: 1px solid var(--line);
 		padding: 9px 15px;
 		border-radius: 6px;
 		font-weight: 600;
@@ -314,7 +312,7 @@
 		margin-top: 10px;
 	}
 	.primary:hover {
-		background: #b1d9ff;
+		background: var(--hover);
 	}
 	nav,
 	nav div {
@@ -334,9 +332,7 @@
 		border-bottom: 2px solid transparent;
 	}
 	nav .current {
-		border-bottom-color: #65b5ff;
-		background: #e7f4ff;
-		color: #154f86;
+		border-bottom-color: var(--accent);
 	}
 	nav button {
 		padding: 10px;
@@ -347,7 +343,7 @@
 		overflow: hidden;
 	}
 	nav button:hover {
-		background: #dcedff;
+		background: var(--hover);
 	}
 	article {
 		width: 100%;

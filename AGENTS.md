@@ -186,9 +186,9 @@ The server expires idle editing tokens after 30 seconds without a heartbeat or s
 
 ### Decision
 
-Use a narrow, continuous writing column. The left pane offers files and
-draggable elements. The right outline navigates to headings and referenceable
-elements. A formula appears rendered in the manuscript while its Typst math
+Use a narrow, continuous writing column. The left pane offers files.
+The right pane contains draggable elements, references and an outline for
+navigating to headings and referenceable elements. A formula appears rendered in the manuscript while its Typst math
 source can be edited in the margin.
 
 Show figures inline by default. Dropping an image between paragraphs creates

@@ -355,12 +355,11 @@
 <style>
 	.sheet :global([data-kind]) {
 		padding: 8px;
-		background: #f4f9ff;
-		color: #245f91;
+		border: 1px solid var(--line);
 		margin: 10px 0;
 	}
 	.sheet :global(.ProseMirror-selectednode) {
-		outline: 2px solid #8fcaff;
+		outline: 2px solid var(--accent);
 	}
 	.sheet :global(.panels) {
 		display: flex;
@@ -385,7 +384,7 @@
 	}
 	.sheet {
 		max-width: 740px;
-		margin: auto;
+		margin: 8px auto 0;
 		background: white;
 		border: 1px solid var(--line);
 		padding: clamp(20px, 5vw, 72px);
@@ -400,7 +399,7 @@
 	}
 	input:focus {
 		outline: none;
-		border-bottom: 1px solid #8cc6fc;
+		border-bottom: 1px solid var(--accent);
 	}
 	.sheet :global(.tiptap) {
 		outline: none;
@@ -452,7 +451,7 @@
 		padding-inline-start: 1em;
 	}
 	.sheet :global(.tiptap pre) {
-		background: #f4f9ff;
+		background: var(--hover);
 		padding: 10px;
 		overflow-x: auto;
 	}
@@ -471,7 +470,7 @@
 		margin-bottom: 0;
 	}
 	.sheet :global(.tiptap .selectedCell) {
-		background: #d8edff;
+		background: var(--selected);
 	}
 	.sheet :global(.tiptap [data-kind='inlineEquation'] img) {
 		display: inline-block;

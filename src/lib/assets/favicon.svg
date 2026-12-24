@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <title>TypstDocs</title>
-  <path fill="#16334b" d="M7 1h13l8 8v18a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4Z"/>
-  <path fill="#9dd7ff" d="M20 1v6a2 2 0 0 0 2 2h6Z"/>
+  <path fill="#333" d="M7 1h13l8 8v18a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4Z"/>
+  <path fill="#ddd" d="M20 1v6a2 2 0 0 0 2 2h6Z"/>
   <path fill="#fff" d="M8 11h15v5h-2l-1-2h-3v10l2 1v1h-7v-1l2-1V14h-3l-1 2H8Z"/>
 </svg>

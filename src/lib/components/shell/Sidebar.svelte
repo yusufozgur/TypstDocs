@@ -105,14 +105,14 @@
 	}
 	.tabs {
 		display: flex;
-		gap: 18px;
-		padding: 0 16px;
+		gap: 8px;
+		padding: 0 12px;
 		border-bottom: 1px solid var(--line);
 		height: 45px;
 		flex: none;
 	}
 	button {
-		font-size: 13px;
+		font-size: 12px;
 		color: var(--muted);
 		font-weight: 500;
 		border-bottom: 2px solid transparent;
@@ -155,7 +155,7 @@
 			inset-block: 0;
 			width: min(var(--width), 90vw);
 			z-index: 2;
-			box-shadow: 0 4px 16px #162b3820;
+			box-shadow: 0 4px 16px #0002;
 		}
 		.left {
 			left: 0;

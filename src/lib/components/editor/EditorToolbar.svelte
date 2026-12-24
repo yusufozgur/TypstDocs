@@ -216,7 +216,7 @@
 		top: 0;
 		z-index: 1;
 		padding: 6px 8px;
-		background: #f8fbff;
+		background: var(--panel);
 		border: 1px solid var(--line);
 		font-size: 13px;
 		margin: 0 -18px 18px;
@@ -228,7 +228,7 @@
 	}
 	button:hover,
 	button[aria-pressed='true'] {
-		background: #d8edff;
+		background: var(--selected);
 		color: var(--accent);
 	}
 	button[aria-label='bold'] {

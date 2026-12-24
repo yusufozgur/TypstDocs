@@ -72,6 +72,6 @@
 		margin-bottom: 6px;
 	}
 	button:hover {
-		background: #dceeff;
+		background: var(--hover);
 	}
 </style>
