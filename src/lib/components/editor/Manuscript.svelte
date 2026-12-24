@@ -9,7 +9,7 @@
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
 	import type { Panel } from '#lib/document/typdoc.generated.js';
-	import { editing, listSections, styles, type Section } from './extensions.js';
+	import { editing, listSections, listUses, styles, type Section, type Use } from './extensions.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
 	import { zoom } from './zoom.svelte.js';
@@ -49,11 +49,12 @@
 		onrefs: (bibs: string[]) => void;
 		onbibchange: () => void;
 		onfileschange: () => void;
-		onoutline: (sections: Section[]) => void;
+		onoutline: (sections: Section[], uses: Record<string, Use[]>) => void;
 	} = $props();
 	let host: HTMLDivElement;
 	let editor = $state.raw<Editor>();
 	let sections = $state.raw<Section[]>([]);
+	let uses = $state.raw<Record<string, Use[]>>({});
 	let words = $state(0);
 	let characters = $state(0);
 	let currentDocument = $state.raw<ProseMirrorNode>();
@@ -335,6 +336,7 @@
 			if (node.type.name === 'bibliography') groups.push((node.attrs.files as string[]).join('\n'));
 		});
 		sections = listSections(e.state.doc);
+		uses = listUses(e.state.doc);
 		cited = [...new Set(keys)].join('\n');
 		bibs = [...new Set(groups.filter(Boolean))];
 		currentDocument = e.state.doc;
@@ -343,7 +345,7 @@
 		characters = Array.from(text).length;
 	}
 	$effect(() => {
-		if (active) onoutline(sections);
+		if (active) onoutline(sections, uses);
 		if (active) onsettings({ session, publishing });
 		if (active) onrefs(bibs);
 		if (active) oncounts({ words, characters });
@@ -351,7 +353,8 @@
 			onpreview(publishing.preview ? { session, publishing, exit: togglePreview } : undefined);
 	});
 	export function jump(pos: number) {
-		if (editor?.state.doc.nodeAt(pos)?.isAtom && editor?.state.doc.nodeAt(pos)?.isBlock) {
+		const node = editor?.state.doc.nodeAt(pos);
+		if (editor && node?.isAtom && !node.isText) {
 			editor.chain().focus().setNodeSelection(pos).scrollIntoView().run();
 			return;
 		}

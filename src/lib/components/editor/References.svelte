@@ -1,13 +1,20 @@
 <script lang="ts">
+	import UsedIn from './UsedIn.svelte';
+	import type { Use } from './extensions.js';
+
 	let {
 		path,
 		bibs,
 		bibVersion,
+		uses,
+		jump,
 		insert
 	}: {
 		path: string;
 		bibs: string[];
 		bibVersion: number;
+		uses: Record<string, Use[]>;
+		jump: (position: number) => void;
 		insert: (key: string) => void;
 	} = $props();
 	let keys = $state<string[]>([]);
@@ -66,14 +73,17 @@
 {:else}
 	<input placeholder="Search citation keys" aria-label="Search citation keys" bind:value={query} />
 	{#each keys.filter((k) => k.toLowerCase().includes(query.toLowerCase())) as key (key)}
-		<button
-			type="button"
-			draggable="true"
-			ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-cite', key)}
-			onclick={() => insert(key)}
-		>
-			{key}
-		</button>
+		<UsedIn name={key} uses={uses[key]} {jump}>
+			<button
+				type="button"
+				class="key"
+				draggable="true"
+				ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-cite', key)}
+				onclick={() => insert(key)}
+			>
+				{key}
+			</button>
+		</UsedIn>
 	{:else}<p>No matching citation keys</p>{/each}
 {/if}
 

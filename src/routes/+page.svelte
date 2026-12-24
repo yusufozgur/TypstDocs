@@ -11,8 +11,10 @@
 	import { dragElement } from '#lib/components/editor/drop-cursor.js';
 	import Icon from '#lib/components/editor/Icon.svelte';
 	import type { IconName } from '#lib/components/editor/icons.js';
-	import type { Section } from '#lib/components/editor/extensions.js';
+	import UsedIn from '#lib/components/editor/UsedIn.svelte';
+	import type { Use, Section } from '#lib/components/editor/extensions.js';
 	let sections = $state<Section[]>([]);
+	let uses = $state.raw<Record<string, Use[]>>({});
 	let counts = $state({ words: 0, characters: 0 });
 	let settings = $state.raw<ComponentProps<typeof DocumentSettings>>();
 	let previewing = $state.raw<ComponentProps<typeof PreviewControls>>();
@@ -46,6 +48,9 @@
 		footnote: 'Footnote'
 	}) as [IconName, string][];
 	let second = $state.raw<EditorHandle>();
+	function jump(position: number) {
+		(secondary ? second : editors[active])?.jump(position);
+	}
 	async function unsplit(prepared = false) {
 		if (!prepared && second && !(await second.close())) return false;
 		split = '';
@@ -245,36 +250,40 @@
 				path={secondary ? split : active}
 				{bibs}
 				{bibVersion}
+				{uses}
+				{jump}
 				insert={(key: string) => (secondary ? second : editors[active])?.insert('citation', key)}
 			/>
 		{:else if tab === 0 && (secondary ? split : active).endsWith('.typdoc') && sections.length}
 			{#each sections as section (section.id)}
-				<div class="outline-row" style:padding-left={(section.level - 1) * 10 + 'px'}>
-					<button
-						type="button"
-						class="outline-target py-2 text-left hover:underline"
-						draggable="true"
-						ondragstart={(event) =>
-							event.dataTransfer?.setData('application/x-typstdocs-ref', section.id)}
-						onclick={() => (secondary ? second : editors[active])?.jump(section.position)}
-					>
-						{#if section.detail !== undefined}
-							<span class="outline-label">{section.title}</span>
-							{section.detail}
-						{:else}
-							{section.title}
-						{/if}
-					</button>
-					<button
-						type="button"
-						class="insert-reference"
-						title={'Insert reference to ' + section.title}
-						aria-label={'Insert reference to ' + section.title}
-						onclick={() =>
-							(secondary ? second : editors[active])?.insert('crossReference', section.id)}
-					>
-						↗
-					</button>
+				<div style:padding-left={(section.level - 1) * 10 + 'px'}>
+					<UsedIn name={section.title} uses={uses[section.id]} {jump}>
+						<button
+							type="button"
+							class="outline-target py-2 text-left hover:underline"
+							draggable="true"
+							ondragstart={(event) =>
+								event.dataTransfer?.setData('application/x-typstdocs-ref', section.id)}
+							onclick={() => jump(section.position)}
+						>
+							{#if section.detail !== undefined}
+								<span class="outline-label">{section.title}</span>
+								{section.detail}
+							{:else}
+								{section.title}
+							{/if}
+						</button>
+						<button
+							type="button"
+							class="insert-reference"
+							title={'Insert reference to ' + section.title}
+							aria-label={'Insert reference to ' + section.title}
+							onclick={() =>
+								(secondary ? second : editors[active])?.insert('crossReference', section.id)}
+						>
+							↗
+						</button>
+					</UsedIn>
 				</div>
 			{/each}
 		{:else}
@@ -349,7 +358,8 @@
 						onrefs={(value: string[]) => (bibs = value)}
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}
-						onoutline={(items: Section[]) => (sections = items)}
+						onoutline={(items: Section[], cited: Record<string, Use[]>) =>
+							([sections, uses] = [items, cited])}
 						oncounts={(value: typeof counts) => (counts = value)}
 						onpreview={(value?: typeof previewing) => (previewing = value)}
 						onsettings={(value: typeof settings) => (settings = value)}
@@ -380,7 +390,8 @@
 						workspaceId={data.workspaceId}
 						path={split}
 						active={secondary}
-						onoutline={(items: Section[]) => (sections = items)}
+						onoutline={(items: Section[], cited: Record<string, Use[]>) =>
+							([sections, uses] = [items, cited])}
 						oncounts={(value: typeof counts) => (counts = value)}
 						onpreview={(value?: typeof previewing) => (previewing = value)}
 						onsettings={(value: typeof settings) => (settings = value)}
@@ -474,13 +485,8 @@
 		line-height: 1.65;
 		overflow-wrap: anywhere;
 	}
-	.outline-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 4px;
-	}
 	.outline-target {
+		flex: 1;
 		overflow-wrap: anywhere;
 	}
 	.outline-label {

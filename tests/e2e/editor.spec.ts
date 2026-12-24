@@ -263,11 +263,11 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await createManuscript(page, path);
 		const body = page.getByLabel('Manuscript body');
 		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('Some text');
 		await file.dragTo(body);
 		const figure = body.locator('figure');
 		await expect(figure).toBeVisible();
-		await body.press('Control+End');
-		await page.keyboard.type('Some text');
 		await file.hover();
 		await page.mouse.down();
 		await body.getByText('Some text').hover({ position: { x: 20, y: 8 } });
@@ -276,7 +276,8 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(cursor).toBeVisible();
 		const caret = (await cursor.boundingBox())!;
 		expect(caret.height).toBeGreaterThan(caret.width);
-		await figure.hover();
+		await figure.hover({ position: { x: 20, y: 20 } });
+		await figure.hover({ position: { x: 26, y: 26 } });
 		await expect(figure).toHaveClass(/drop-target/);
 		await expect(cursor).toBeHidden();
 		await page.mouse.up();
@@ -322,7 +323,21 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await page.getByRole('tab', { name: 'Outline' }).click();
 		await page.getByRole('button', { name: 'Figure 1 Optics' }).waitFor();
 		await page.getByRole('button', { name: 'Insert reference to Figure 1' }).click();
-		await expect(body.locator('[data-reference-title="[Figure 1]"]')).toBeVisible();
+		const reference = body.locator('[data-reference-title="[Figure 1]"]');
+		await expect(reference).toBeVisible();
+		await page.getByRole('button', { name: 'Show where Figure 1 is cited' }).click();
+		await page
+			.getByRole('list', { name: 'Places that cite Figure 1' })
+			.getByRole('button', { name: '[Figure 1]' })
+			.click();
+		await expect(reference).toHaveClass(/ProseMirror-selectednode/);
+		await body.press('ArrowRight');
+		await page.getByRole('tab', { name: 'References' }).click();
+		await page.getByRole('button', { name: 'Show where testkey is cited' }).click();
+		await expect(page.getByRole('list', { name: 'Places that cite testkey' })).toContainText(
+			'[testkey]'
+		);
+		await page.getByRole('tab', { name: 'Outline' }).click();
 		await body.press('End');
 		await body.press('Enter');
 		await page.keyboard.type('Methods');

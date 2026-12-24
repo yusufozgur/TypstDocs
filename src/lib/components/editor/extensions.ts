@@ -130,6 +130,30 @@ export function listSections(doc: Node) {
 	return sections;
 }
 
+// A place that cites a section, figure, equation or bibliography entry, with the text around it.
+export type Use = { position: number; before: string; mark: string; after: string };
+
+// Groups citations and cross-references by citation key or target.
+export function listUses(doc: Node) {
+	const uses: Record<string, Use[]> = Object.create(null) as Record<string, Use[]>;
+	const titles = new Map(listSections(doc).map(({ id, title }) => [id, title]));
+	doc.descendants((node, position, parent) => {
+		const citation = node.type.name === 'citation';
+		if (!parent || (!citation && node.type.name !== 'crossReference')) return;
+		const target = String(citation ? node.attrs.key : node.attrs.target);
+		const start = doc.resolve(position).parentOffset;
+		const end = parent.content.size;
+		const read = (from: number, to: number) => parent.textBetween(from, to, ' ', '…');
+		(uses[target] ??= []).push({
+			position,
+			before: (start > 40 ? '…' : '') + read(Math.max(0, start - 40), start),
+			mark: '[' + (citation ? target : (titles.get(target) ?? 'Missing reference')) + ']',
+			after: read(start + 1, Math.min(end, start + 31)) + (end > start + 31 ? '…' : '')
+		});
+	});
+	return uses;
+}
+
 export const styles = [
 	['bold', 'B'],
 	['italic', 'I'],
