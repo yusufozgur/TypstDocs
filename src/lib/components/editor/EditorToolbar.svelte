@@ -59,6 +59,12 @@
 		superscript: 'Superscript',
 		subscript: 'Subscript'
 	};
+	const markShortcuts = {
+		bold: 'Mod+B',
+		italic: 'Mod+I',
+		superscript: 'Mod+.',
+		subscript: 'Mod+,'
+	};
 	const headingSymbols = ['¶', 'H₁', 'H₂', 'H₃', 'H₄', 'H₅', 'H₆'];
 </script>
 
@@ -69,6 +75,7 @@
 				<div class="group">
 					<ToolbarControl
 						label="Block style"
+						shortcut="Mod+Alt+0–3"
 						symbol={headingSymbols[Number(format)] ?? '¶'}
 						options={blockStyles}
 						value={format}
@@ -86,6 +93,7 @@
 					{#each styles as [mark, symbol] (mark)}
 						<ToolbarControl
 							label={markNames[mark]}
+							shortcut={markShortcuts[mark]}
 							{symbol}
 							pressed={marks.includes(mark)}
 							onclick={() => editor?.chain().focus().toggleMark(mark).run()}
@@ -95,6 +103,7 @@
 				<div class="group">
 					<ToolbarControl
 						label="Bulleted list"
+						shortcut="Mod+Shift+8"
 						icon="bulletList"
 						onclick={() => {
 							editor?.commands.focus();
@@ -103,6 +112,7 @@
 					/>
 					<ToolbarControl
 						label="Numbered list"
+						shortcut="Mod+Shift+7"
 						icon="orderedList"
 						onclick={() => {
 							editor?.commands.focus();
@@ -111,6 +121,7 @@
 					/>
 					<ToolbarControl
 						label="Block quote"
+						shortcut="Mod+Shift+9"
 						icon="quote"
 						onclick={() => editor?.chain().focus().toggleWrap('blockquote').run()}
 					/>
@@ -153,6 +164,7 @@
 				<div class="group">
 					<ToolbarControl
 						label="Undo"
+						shortcut="Mod+Z"
 						icon="undo"
 						onclick={() => {
 							if (editor) undo(editor.state, editor.view.dispatch);
@@ -160,6 +172,7 @@
 					/>
 					<ToolbarControl
 						label="Redo"
+						shortcut="Mod+Shift+Z"
 						icon="redo"
 						onclick={() => {
 							if (editor) redo(editor.state, editor.view.dispatch);
@@ -168,7 +181,7 @@
 				</div>
 			</fieldset>
 			<div class="group">
-				<ToolbarControl label="Find" icon="find" onclick={toggleFind} />
+				<ToolbarControl label="Find" shortcut="Mod+F" icon="find" onclick={toggleFind} />
 			</div>
 			<div class="group zoom">
 				<ToolbarControl

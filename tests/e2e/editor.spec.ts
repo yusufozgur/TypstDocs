@@ -1360,3 +1360,39 @@ test('starts a line after the last block with Tab or the arrow keys', async ({ p
 		await rm(path, { force: true });
 	}
 });
+
+test('shows working keyboard shortcuts in the toolbar tooltips', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('Word');
+		for (const [name, keys, selector] of [
+			['Bulleted list', 'Ctrl+Shift+8', 'ul'],
+			['Numbered list', 'Ctrl+Shift+7', 'ol'],
+			['Block quote', 'Ctrl+Shift+9', 'blockquote'],
+			['Bold', 'Ctrl+B', 'strong'],
+			['Italic', 'Ctrl+I', 'em'],
+			['Superscript', 'Ctrl+.', 'sup'],
+			['Subscript', 'Ctrl+,', 'sub']
+		]) {
+			await page.getByRole('button', { name, exact: true }).hover();
+			await expect(page.locator('.tooltip:visible')).toHaveText(name + ' ' + keys);
+			const press = keys
+				.replace('Ctrl', 'Control')
+				.replace(/Shift\+(\d)$/, 'Shift+Digit$1')
+				.replace(/[A-Z]$/, (letter) => letter.toLowerCase());
+			await body.press('Home');
+			await page.keyboard.press('Shift+End');
+			await page.keyboard.press(press);
+			await expect(body.locator(selector)).toHaveText('Word');
+			await page.keyboard.press(press);
+			await expect(body.locator(selector)).toHaveCount(0);
+		}
+	} finally {
+		await rm(path, { force: true });
+	}
+});

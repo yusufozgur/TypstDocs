@@ -2,9 +2,12 @@
 	import Icon from './Icon.svelte';
 	import type { IconName } from './icons.js';
 
+	const mac = /Mac|iP(hone|ad|od)/.test(globalThis.navigator?.platform);
+
 	type Option = { value: string; label: string };
 	let {
 		label,
+		shortcut,
 		icon,
 		modes,
 		symbol,
@@ -18,6 +21,8 @@
 		onchange
 	}: {
 		label: string;
+		// Such as Mod+B, where Mod is Command on a Mac and Ctrl elsewhere.
+		shortcut?: string;
 		icon?: IconName;
 		modes?: { icon: IconName; current: boolean }[];
 		symbol?: string;
@@ -81,7 +86,10 @@
 			{@render art()}
 		</button>
 	{/if}
-	<span class="tooltip" aria-hidden="true" style:left={x + 'px'} style:top={y + 'px'}>{label}</span>
+	<span class="tooltip" aria-hidden="true" style:left={x + 'px'} style:top={y + 'px'}>
+		{label}
+		{#if shortcut}<kbd>{shortcut.replace('Mod', mac ? '⌘' : 'Ctrl')}</kbd>{/if}
+	</span>
 </span>
 
 <style>
@@ -163,6 +171,11 @@
 		font-size: 12px;
 		text-align: center;
 		pointer-events: none;
+	}
+	kbd {
+		display: block;
+		font: inherit;
+		opacity: 0.8;
 	}
 	.control:has(:focus-visible) .tooltip {
 		display: block;
