@@ -45,8 +45,6 @@
 				type="button"
 				role="tab"
 				id={side + i}
-				title={name}
-				aria-label={name}
 				aria-controls={side + '-panel'}
 				aria-selected={selected === i}
 				tabindex={selected === i ? 0 : -1}
@@ -70,6 +68,7 @@
 				}}
 			>
 				<Icon name={icon} size={18} />
+				{name}
 			</button>
 		{/each}
 	</div>
@@ -117,7 +116,8 @@
 	}
 	.tabs {
 		display: flex;
-		padding: 0 8px;
+		justify-content: center;
+		padding: 0 6px;
 		border-bottom: 1px solid var(--line);
 		min-height: 45px;
 		flex: none;
@@ -130,8 +130,14 @@
 	}
 	button {
 		display: grid;
-		place-items: center;
-		width: 38px;
+		place-content: center;
+		justify-items: center;
+		gap: 2px;
+		/* Equal widths keep the tabs in place. Narrow windows shrink them. */
+		flex: 0 1 68px;
+		min-width: 0;
+		font-size: 11px;
+		line-height: 1.2;
 		color: var(--muted);
 		border-bottom: 2px solid transparent;
 		padding-top: 2px;
