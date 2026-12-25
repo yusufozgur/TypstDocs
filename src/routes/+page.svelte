@@ -584,7 +584,9 @@
 		border-bottom: 1px solid var(--line);
 		overflow: auto;
 		flex: none;
-		min-height: 42px;
+		/* Lines up with the tabs of the sidebars. */
+		min-height: 45px;
+		align-items: stretch;
 	}
 	nav div {
 		border-right: 1px solid var(--line);
