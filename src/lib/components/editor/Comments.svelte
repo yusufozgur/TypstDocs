@@ -33,9 +33,13 @@
 		{#each comments as comment (comment.id)}
 			<li class={{ current: comment.id === current }}>
 				<button type="button" title="Show in the text" onclick={() => jump(comment.from)}>
-					{comment.quote}
+					<span class="quote">{comment.quote}</span>
+					{#if commentView.shown}<span class="text">{comment.text}</span>{/if}
 				</button>
-				<CommentCard {comment} {writable} {focus} {change} {remove} {leave} />
+				<!-- The page offers no place to edit hidden comments. -->
+				{#if !commentView.shown}
+					<CommentCard {comment} {writable} {focus} {change} {remove} {leave} />
+				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -54,32 +58,42 @@
 	}
 	ul {
 		display: grid;
-		gap: 14px;
-		margin-top: 16px;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 4px;
+		margin-top: 12px;
 	}
 	li {
-		padding-left: 8px;
 		border-left: 2px solid var(--line);
 	}
 	.current {
 		border-color: var(--accent);
 	}
 	li > button {
-		display: -webkit-box;
+		display: block;
 		width: 100%;
-		margin-bottom: 4px;
+		padding: 4px 8px;
+		font-size: 13px;
+		line-height: 1.5;
+		text-align: left;
+	}
+	li > button:hover {
+		background: var(--hover);
+	}
+	.quote {
+		display: block;
+		overflow: hidden;
+		color: var(--muted);
+		font-size: 12px;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.text {
+		display: -webkit-box;
 		overflow: hidden;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
-		color: var(--muted);
-		font-size: 12px;
-		line-height: 1.5;
-		text-align: left;
 		overflow-wrap: anywhere;
-	}
-	li > button:hover {
-		text-decoration: underline;
 	}
 	p {
 		margin-top: 16px;

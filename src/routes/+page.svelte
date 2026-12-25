@@ -226,6 +226,64 @@
 			{...previewing}
 		/>{/if}
 {/snippet}
+{#snippet files()}
+	<FileExplorer
+		workspace={data.workspace}
+		{explorer}
+		onfile={openFile}
+		oncreate={create}
+		onmutate={mutate}
+	/>
+	{#if browserOnly}
+		<BrowserStorage
+			onupload={() => {
+				explorer.refresh();
+				bibVersion += 1;
+			}}
+		/>
+	{/if}
+{/snippet}
+{#snippet outline()}
+	{#if (secondary ? split : active).endsWith('.typdoc') && sections.length}
+		{#each sections as section (section.id || section.position)}
+			<div style:padding-left={(section.level - 1) * 10 + 'px'}>
+				<UsedIn name={section.title} uses={uses[section.id]} {jump}>
+					<button
+						type="button"
+						class="outline-target py-2 text-left hover:underline"
+						draggable={!!section.id}
+						ondragstart={(event) => dragReference(event, section.id)}
+						onclick={() => jump(section.position)}
+					>
+						{#if section.detail !== undefined}
+							<span class="outline-label">{section.title}</span>
+							{section.detail}
+						{:else}
+							{formatNumber(section.counts ?? [], headingNumbers.style)}
+							{section.title}
+						{/if}
+					</button>
+					{#if section.id}
+						<button
+							type="button"
+							class="insert-reference"
+							title={'Insert reference to ' + section.title + ' (click or drag)'}
+							draggable="true"
+							ondragstart={(event) => dragReference(event, section.id)}
+							aria-label={'Insert reference to ' + section.title}
+							onclick={() =>
+								(secondary ? second : editors[active])?.insert('crossReference', section.id)}
+						>
+							↗
+						</button>
+					{/if}
+				</UsedIn>
+			</div>
+		{/each}
+	{:else}
+		<p>Section headings will appear here.</p>
+	{/if}
+{/snippet}
 <AppShell
 	bind:this={shell}
 	workspace={data.workspace}
@@ -241,31 +299,17 @@
 			</span>
 		{/if}
 	{/snippet}
-	{#snippet left()}
-		<FileExplorer
-			workspace={data.workspace}
-			{explorer}
-			onfile={openFile}
-			oncreate={create}
-			onmutate={mutate}
-		/>
-		{#if browserOnly}
-			<BrowserStorage
-				onupload={() => {
-					explorer.refresh();
-					bibVersion += 1;
-				}}
-			/>
-		{/if}
+	{#snippet left(tab)}
+		{#if tab === 1}{@render outline()}{:else}{@render files()}{/if}
 	{/snippet}
 	{#snippet right(tab)}
-		{#if tab === 4}
+		{#if tab === 2}
 			{#if commentary && (secondary ? split : active).endsWith('.typdoc')}
 				<Comments {...commentary} />
 			{:else}<p>Open a manuscript to see its comments.</p>{/if}
 		{:else if tab === 3}
 			{@render settingsPane()}
-		{:else if tab === 2}
+		{:else if tab === 0}
 			<div class="samples">
 				{#each elements as [kind, label] (kind)}<button
 						type="button"
@@ -292,44 +336,8 @@
 				{jump}
 				insert={(key: string) => (secondary ? second : editors[active])?.insert('citation', key)}
 			/>
-		{:else if tab === 0 && (secondary ? split : active).endsWith('.typdoc') && sections.length}
-			{#each sections as section (section.id || section.position)}
-				<div style:padding-left={(section.level - 1) * 10 + 'px'}>
-					<UsedIn name={section.title} uses={uses[section.id]} {jump}>
-						<button
-							type="button"
-							class="outline-target py-2 text-left hover:underline"
-							draggable={!!section.id}
-							ondragstart={(event) => dragReference(event, section.id)}
-							onclick={() => jump(section.position)}
-						>
-							{#if section.detail !== undefined}
-								<span class="outline-label">{section.title}</span>
-								{section.detail}
-							{:else}
-								{formatNumber(section.counts ?? [], headingNumbers.style)}
-								{section.title}
-							{/if}
-						</button>
-						{#if section.id}
-							<button
-								type="button"
-								class="insert-reference"
-								title={'Insert reference to ' + section.title + ' (click or drag)'}
-								draggable="true"
-								ondragstart={(event) => dragReference(event, section.id)}
-								aria-label={'Insert reference to ' + section.title}
-								onclick={() =>
-									(secondary ? second : editors[active])?.insert('crossReference', section.id)}
-							>
-								↗
-							</button>
-						{/if}
-					</UsedIn>
-				</div>
-			{/each}
 		{:else}
-			<p>{tab === 0 ? 'Section headings will appear here.' : 'Cited works will appear here.'}</p>
+			<p>Cited works will appear here.</p>
 		{/if}
 	{/snippet}
 	{#if paths.length || split}

@@ -2,7 +2,7 @@
 	import { browserOnly } from '#lib/request.js';
 	import { onMount, type Snippet } from 'svelte';
 	import logo from '#lib/assets/favicon.svg';
-	import Sidebar from './Sidebar.svelte';
+	import Sidebar, { type Tab } from './Sidebar.svelte';
 	let {
 		workspace,
 		children,
@@ -20,17 +20,26 @@
 	} = $props();
 	// Sidebar.svelte repeats this query in its styles.
 	const overlayQuery = '(max-width: 760px), (max-width: 1024px) and (pointer: coarse)';
-	const key = 'typstdocs.layout.v1';
-	const tabs = {
-		left: ['Files'],
-		right: ['Outline', 'References', 'Elements', 'Document', 'Comments']
+	const key = 'typstdocs.layout.v2';
+	const document: Tab = { name: 'Document', icon: 'settings' };
+	const tabs: Record<Side, Tab[]> = {
+		left: [
+			{ name: 'Files', icon: 'files' },
+			{ name: 'Outline', icon: 'outline' }
+		],
+		right: [
+			{ name: 'Elements', icon: 'elements' },
+			{ name: 'References', icon: 'bibliography' },
+			{ name: 'Comments', icon: 'comment' },
+			document
+		]
 	};
-	const minimum = { left: 196, right: 340 };
+	const minimum = { left: 196, right: 288 };
 	const defaults = {
 		left: { open: true, width: 244, tab: 0 },
-		right: { open: true, width: 340, tab: 0 }
+		right: { open: true, width: 288, tab: 0 }
 	};
-	type Side = keyof typeof defaults;
+	type Side = 'left' | 'right';
 	let layout = $state(structuredClone(defaults));
 	let previewTab = $state(0);
 	let ready = $state(false);
@@ -157,7 +166,7 @@
 			{#if preview}
 				<Sidebar
 					side="right"
-					tabs={['Preview', 'Document']}
+					tabs={[{ name: 'Preview', icon: 'preview' }, document]}
 					minimum={minimum.right}
 					bind:width={layout.right.width}
 					bind:selected={previewTab}

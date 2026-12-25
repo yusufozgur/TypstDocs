@@ -16,6 +16,11 @@ export const icons = {
 	takeControl: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0m-4 7v3',
 	zoom: 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.8 4.2L21 21M10 7.5v5M7.5 10h5',
 	figures: 'M3 5h9M3 10h9M3 15h9M3 20h9M15 5h6v10h-6z',
+	files: 'M3 5h6l2 3h10v11H3z',
+	outline: 'M4 6h12M8 12h12M8 18h9',
+	elements: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM16.75 13.5V20M13.5 16.75H20',
+	settings:
+		'M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
 	comment: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5',
 	title: 'M5 7V5h14v2M12 5v14M9 19h6',
 	h1: 'M4 6v12M12 6v12M4 12h8M16 10l3-2v10',

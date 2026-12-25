@@ -10,14 +10,13 @@ test('remembers resizing, active tabs and collapsed panels', async ({ page }) =>
 	const splitter = page.getByRole('separator', { name: 'Resize left sidebar' });
 	const right = page.getByRole('complementary', { name: 'Right sidebar' });
 	const elements = right.getByRole('tab', { name: 'Elements' });
-	const last = right.getByRole('tab', { name: 'Comments' });
+	const last = right.getByRole('tab', { name: 'Document' });
 	// Key presses before the page becomes interactive have no effect.
 	await expect(async () => {
-		await right.getByRole('tab', { name: 'Outline' }).press('End');
+		await right.getByRole('tab', { name: 'Elements' }).press('End');
 		await expect(last).toHaveAttribute('aria-selected', 'true', { timeout: 500 });
 	}).toPass();
-	await last.press('ArrowLeft');
-	await right.getByRole('tab', { name: 'Document' }).press('ArrowLeft');
+	await last.press('Home');
 	await expect(page.getByText('Element preview')).toBeVisible();
 	await splitter.press('ArrowRight');
 	await expect(splitter).toHaveAttribute('aria-valuenow', '256');

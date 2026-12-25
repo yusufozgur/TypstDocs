@@ -276,10 +276,15 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 				expect(bytes.toString()).toContain('Second title');
 			}
 		}
-		const outline = page.getByRole('tab', { name: 'Outline' });
-		await expect(outline).toHaveCount(0);
+		const elements = page.getByRole('tab', { name: 'Elements' });
+		await expect(elements).toHaveCount(0);
 		await page.getByRole('button', { name: 'Switch to editor' }).click();
-		await expect(outline).toBeVisible();
+		await expect(elements).toBeVisible();
+		await previewButton.click();
+		// The outline leads back to the editor.
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await page.getByRole('button', { name: 'Introduction', exact: true }).click();
+		await expect(body).toBeVisible();
 		await previewButton.click();
 		await back.click();
 		await expect(page.getByTitle('PDF preview')).toHaveCount(0);
@@ -610,8 +615,9 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await page.getByRole('button', { name: 'Switch to preview' }).click();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
+		await page.getByRole('tab', { name: 'Files' }).click();
 		await file.click();
-		await expect(page.getByRole('tab', { name: 'Outline' })).toBeVisible();
+		await expect(page.getByRole('tab', { name: 'Elements' })).toBeVisible();
 		const imagePreview = page
 			.locator('article:not([aria-label="Right pane"])')
 			.getByRole('img', { name: image, exact: true });
@@ -741,12 +747,12 @@ test('comments on selected text in the margin and hides comments', async ({ page
 
 		await page.getByRole('tab', { name: 'Comments' }).click();
 		const pane = page.getByRole('complementary', { name: 'Right sidebar' });
-		await pane.getByLabel('Comment', { exact: true }).fill('Changed');
-		await expect(field).toHaveValue('Changed');
-		await expect.poll(saved).toContain('Changed');
 		const shown = pane.getByLabel('Show comments on the page');
+		await expect(pane.getByRole('listitem')).toContainText('Is this right?');
 		await shown.uncheck();
 		await expect(card).toHaveCount(0);
+		await pane.getByLabel('Comment', { exact: true }).fill('Changed');
+		await expect.poll(saved).toContain('Changed');
 		await expect(marked).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 		await page.reload();
 		await expect(marked).toHaveText(' here');
@@ -817,10 +823,12 @@ test('edits authors and BibTeX files inline and chooses between references block
 		await elements.click();
 		await element.click();
 		await expect(blocks).toHaveCount(2);
-		await pane.getByRole('tab', { name: 'Outline' }).click();
-		const listed = pane.getByRole('button', { name: 'References', exact: true });
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		const listed = page
+			.getByRole('complementary', { name: 'Left sidebar' })
+			.getByRole('button', { name: 'References', exact: true });
 		await expect(listed).toHaveCount(2);
-		await expect(pane.getByRole('button', { name: 'Insert reference to References' })).toHaveCount(
+		await expect(page.getByRole('button', { name: 'Insert reference to References' })).toHaveCount(
 			0
 		);
 		await listed.first().click();
@@ -872,6 +880,7 @@ test('edits authors and BibTeX files inline and chooses between references block
 		await expect(blocks.first().getByRole('listitem')).toHaveText(/^\[1\]/);
 		expect(await readFile(bib, 'utf8')).toBe(entry + '\n% externally edited');
 
+		await page.getByRole('tab', { name: 'Files' }).click();
 		await page
 			.locator('aside')
 			.getByRole('button', { name: bib, exact: true })

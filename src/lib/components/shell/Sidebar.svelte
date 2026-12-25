@@ -1,4 +1,11 @@
+<script lang="ts" module>
+	import type { IconName } from '#lib/components/editor/icons.js';
+
+	export type Tab = { name: string; icon: IconName };
+</script>
+
 <script lang="ts">
+	import Icon from '#lib/components/editor/Icon.svelte';
 	import type { Snippet } from 'svelte';
 	let {
 		side,
@@ -9,7 +16,7 @@
 		children
 	}: {
 		side: 'left' | 'right';
-		tabs: string[];
+		tabs: Tab[];
 		minimum?: number;
 		width: number;
 		selected: number;
@@ -33,11 +40,13 @@
 
 <aside aria-label={label + ' sidebar'} class={side} style:--width={width + 'px'}>
 	<div class="tabs" role="tablist" aria-label={label + ' tools'}>
-		{#each tabs as tab, i (tab)}
+		{#each tabs as { name, icon }, i (name)}
 			<button
 				type="button"
 				role="tab"
 				id={side + i}
+				title={name}
+				aria-label={name}
 				aria-controls={side + '-panel'}
 				aria-selected={selected === i}
 				tabindex={selected === i ? 0 : -1}
@@ -60,7 +69,8 @@
 					}
 				}}
 			>
-				{tab}
+				<Icon name={icon} size={18} />
+				{#if selected === i}{name}{/if}
 			</button>
 		{/each}
 	</div>
@@ -107,19 +117,21 @@
 	}
 	.tabs {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0 2px;
+		gap: 4px;
 		padding: 0 12px;
 		border-bottom: 1px solid var(--line);
 		min-height: 45px;
 		flex: none;
 	}
 	button {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		font-size: 12px;
 		color: var(--muted);
 		font-weight: 500;
 		border-bottom: 2px solid transparent;
-		padding: 2px 2px 0;
+		padding: 2px 8px 0;
 	}
 	button[aria-selected='true'],
 	button:hover {

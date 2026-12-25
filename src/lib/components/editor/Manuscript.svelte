@@ -122,7 +122,7 @@
 						() => onfileschange(),
 						formatted,
 						() => contents,
-						jump
+						(position) => void jump(position)
 					)
 				],
 				content,
@@ -284,7 +284,11 @@
 		if (active)
 			onpreview(publishing.preview ? { session, publishing, exit: togglePreview } : undefined);
 	});
-	export function jump(pos: number) {
+	export async function jump(pos: number) {
+		if (publishing.preview) {
+			publishing.exit();
+			await tick();
+		}
 		const node = editor?.state.doc.nodeAt(pos);
 		if (editor && node?.isAtom && !node.isText) {
 			editor.chain().focus().setNodeSelection(pos).scrollIntoView().run();

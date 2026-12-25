@@ -24,6 +24,7 @@ test('shows the example with its images, equations and references', async ({ pag
 	await expect(body.locator('[data-kind="bibliography"]').getByRole('listitem')).toContainText(
 		'Typst'
 	);
+	await page.getByRole('tab', { name: 'Outline' }).click();
 	const entries = page.locator('.outline-target');
 	await expect(entries.first()).toHaveText('Abstract');
 	await expect(entries.last()).toHaveText('References');
@@ -302,7 +303,8 @@ for (const device of ['Pixel 7', 'iPad (gen 7)'])
 		await expect(page.getByRole('complementary')).toBeVisible();
 		await button('Close sidebar').tap({ position: { x: 20, y: 300 } });
 		await expect(page.getByRole('complementary')).toHaveCount(0);
-		await button('Toggle right sidebar').tap();
+		await button('Toggle left sidebar').tap();
+		await page.getByRole('tab', { name: 'Outline' }).tap();
 		await page.locator('.outline-target', { hasText: 'How to add Tables' }).tap();
 		await expect(page.getByRole('complementary')).toHaveCount(0);
 		await expect(body.locator('h2', { hasText: 'How to add Tables' })).toBeInViewport();
@@ -355,6 +357,7 @@ test('drags a reference from the arrow in the outline', async ({ page }) => {
 			(document.documentElement.dataset.ghost = x + ' ' + image.textContent);
 	});
 	const { body, problems } = await openExample(page);
+	await page.getByRole('tab', { name: 'Outline' }).click();
 	const paragraph = body.locator('p', { hasText: 'switch to the preview to view' });
 	await page
 		.getByRole('button', { name: 'Insert reference to Figure 1' })
