@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Editor } from '@tiptap/core';
+	import Icon from './Icon.svelte';
 	import ToolbarControl from './ToolbarControl.svelte';
 	import type { Level } from '@tiptap/extension-heading';
 	import { zoom, zoomRange } from './zoom.svelte.js';
@@ -207,11 +208,10 @@
 	{#if session.token && session.status === 'Save failed'}
 		<button class="retry" type="button" onclick={() => void session.save()}>Retry save</button>
 	{:else if editor && !session.token && !session.dirty}
-		<ToolbarControl
-			label="Take control"
-			icon="takeControl"
-			onclick={() => void session.open(true)}
-		/>
+		<button class="take-control" type="button" onclick={() => void session.open(true)}>
+			<Icon name="takeControl" />
+			Take control
+		</button>
 	{/if}
 </div>
 
@@ -241,8 +241,27 @@
 	.editing {
 		display: contents;
 	}
+	.take-control {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 6px;
+		min-height: 30px;
+		margin-left: 6px;
+		padding: 0 12px;
+		border-radius: 5px;
+		background: var(--accent);
+		color: white;
+		font-weight: 600;
+	}
+	.take-control:hover {
+		filter: brightness(1.25);
+	}
 	/* On touch screens, the editing tools share one row that scrolls sideways. */
 	@media (pointer: coarse) {
+		.take-control {
+			min-height: 40px;
+		}
 		.tools,
 		.editing,
 		.editing :is(fieldset, .group) {
