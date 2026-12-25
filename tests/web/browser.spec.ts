@@ -149,8 +149,9 @@ for (const device of ['Pixel 7', 'iPad']) {
 	test('previews a web page in the Preprint style on a ' + device, async ({ browser, baseURL }) => {
 		const phone = device !== 'iPad';
 		const context = await browser.newContext({
+			// Chromium divides the width of the sandboxed preview by an emulated pixel density.
 			...(phone
-				? devices[device]
+				? { ...devices[device], deviceScaleFactor: 1 }
 				: {
 						hasTouch: true,
 						userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari'
@@ -171,6 +172,8 @@ for (const device of ['Pixel 7', 'iPad']) {
 			'solid'
 		);
 		// The page fits the screen.
+		const frame = (await page.getByTitle('HTML preview').boundingBox())!;
+		expect(await preview.locator('html').evaluate(() => innerWidth)).toBe(Math.round(frame.width));
 		expect(
 			await preview.locator('html').evaluate((html) => html.scrollWidth - html.clientWidth)
 		).toBe(0);
