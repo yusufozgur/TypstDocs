@@ -56,7 +56,15 @@ export function withoutComments<T>(node: T): T {
 
 function inline(nodes: Inline = []) {
 	return nodes
-		.map((node) => {
+		.map((node, i) => {
+			// Typst merges neighboring citations, but only across a space in the markup.
+			if (
+				node.type === 'text' &&
+				/^ +$/u.test(node.text) &&
+				nodes[i - 1]?.type === 'citation' &&
+				nodes[i + 1]?.type === 'citation'
+			)
+				return ' ';
 			let expr: string;
 			switch (node.type) {
 				case 'text':

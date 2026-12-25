@@ -278,3 +278,21 @@ test('keeps comments in the manuscript and leaves them out of exports', () => {
 	expect(source).toContain('#text("Some \\"quoted\\" ")#strong(text("bold"))');
 	expect(source).toContain('#raw("let x", block: true)');
 });
+
+test('exports only a space between citations as markup, so that Typst merges them', () => {
+	const cite = (key: string) => ({
+		type: 'citation' as const,
+		attrs: { key, form: 'parenthetical' as const, supplement: '' }
+	});
+	const text = (value: string) => ({ type: 'text' as const, text: value });
+	const document = createDocument();
+	document.content.content = [
+		{
+			type: 'paragraph',
+			content: [text(' '), cite('a'), text(' '), cite('b'), text(', '), cite('c'), text(' ')]
+		}
+	];
+	expect(serializeTypst(document)).toContain(
+		'#text(" ")#cite(label("a")) #cite(label("b"))#text(", ")#cite(label("c"))#text(" ")'
+	);
+});
