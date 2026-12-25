@@ -28,6 +28,11 @@ export default defineConfig(
 		}
 	},
 	{
+		// The service worker is copied to the site as it is, without a TypeScript build.
+		files: ['pwa/*.js'],
+		extends: [ts.configs.disableTypeChecked]
+	},
+	{
 		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
 		languageOptions: {
 			parserOptions: {

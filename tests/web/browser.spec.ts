@@ -368,3 +368,26 @@ test('drags a reference from the arrow in the outline', async ({ page }) => {
 	await expect(page.locator('html')).toHaveAttribute('data-ghost', /^12\s+Figure 1\s+This frog/);
 	expect(problems).toEqual([]);
 });
+
+test('can be installed and works without a connection', async ({ page, context }) => {
+	await openExample(page);
+	await page.getByRole('tab', { name: 'Files' }).click();
+	await expect(page.getByText('TypstDocs is ready to use offline.')).toBeVisible();
+	const session = await context.newCDPSession(page);
+	const { installabilityErrors } = await session.send('Page.getInstallabilityErrors');
+	// Playwright's windows are private, where browsers do not install apps.
+	expect(installabilityErrors.filter(({ errorId }) => errorId !== 'in-incognito')).toEqual([]);
+
+	await context.setOffline(true);
+	const { body, problems } = await openExample(page);
+	await body.locator('[data-kind="abstract"]').click();
+	await page.keyboard.type('Offline. ');
+	await expect(body.locator('[data-kind="equation"] img').first()).toBeVisible();
+	await page.getByRole('button', { name: 'Switch to preview' }).click();
+	const [pdf] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'Download', exact: true }).click()
+	]);
+	expect((await readFile(await pdf.path())).subarray(0, 4).toString()).toBe('%PDF');
+	expect(problems).toEqual([]);
+});

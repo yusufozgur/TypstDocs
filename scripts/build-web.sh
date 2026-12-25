@@ -10,4 +10,6 @@ mkdir dist/web/typst
 cp -R --no-preserve=mode "$typst"/. dist/web/typst/
 cp src/lib/assets/fonts/OFL.txt dist/web/typst/licenses/Source-Serif-4.txt
 (cd dist/web/typst && node -p 'JSON.stringify(fs.readdirSync(".").filter((name) => /[.][ot]tf$/.test(name)))' > fonts.json)
+cp pwa/* dist/web/
+node scripts/write-service-worker.ts
 echo dist/web

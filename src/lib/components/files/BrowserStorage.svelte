@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { download } from '#lib/components/editor/download.js';
+	import { installation } from '#lib/browser/install.svelte.js';
 	import { request } from '#lib/request.js';
 
 	let { onupload }: { onupload: () => void } = $props();
@@ -43,6 +44,10 @@
 			local build
 		</a>, which keeps your files on your computer.
 	</p>
+	{#if installation.available}
+		<button type="button" onclick={() => void installation.install()}>Install app</button>
+	{/if}
+	{#if installation.offline}<p>TypstDocs is ready to use offline.</p>{/if}
 	<button type="button" disabled={busy} onclick={() => void backUp()}>Download everything</button>
 	<button type="button" disabled={busy} onclick={() => files?.click()}>Upload files</button>
 	<button type="button" disabled={busy} onclick={() => folder?.click()}>Upload a folder</button>

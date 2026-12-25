@@ -25,7 +25,9 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 
-			adapter: browserOnly ? staticFiles : adapter()
+			adapter: browserOnly ? staticFiles : adapter(),
+			// The only page links to files that scripts/build-web.sh adds later.
+			prerender: { crawl: false }
 		})
 	],
 	worker: { format: 'es' },

@@ -38,13 +38,11 @@ export options for nicely typesetted papers. To write my papers, I envisioned a
 similar visual editor but with Typst exports. This way we will get better
 writing experience, and an easier way to produce the final typesetted paper.
 
-
 <img src="docs/overleaf-screenshot.png" alt="Overleaf editor with LaTeX source and a PDF preview" width="360">
 
 Figure 3: Example of classical two-pane setup in code-based typesetters. ([Image
 Source and
 license](https://commons.wikimedia.org/wiki/File:Screenshot_of_Overleaf.png))
-
 
 ## Building
 
@@ -66,6 +64,7 @@ The executable bundles Node.js and Typst. The target machine needs a compatible
 glibc runtime(in debian, ubuntu, nixos, not in alpine) and a browser.
 
 If you want a hot-reloaded server during development:
+
 ```sh
 TYPSTDOCS_WORKSPACE=TARGET_PATH nix develop -c pnpm dev
 ```
@@ -75,6 +74,10 @@ TYPSTDOCS_WORKSPACE=TARGET_PATH nix develop -c pnpm dev
 TypstDocs can also run as a website without a server. Typst then runs in the
 browser, and files are stored only in that browser, so download a copy of your
 work.
+
+To install it on a phone or computer, open the site and choose "Install app" in
+the file list or in the browser's menu. After the first visit it also works
+without a connection. The file list says when it is ready.
 
 ```sh
 nix develop -c pnpm build:web

@@ -11,8 +11,10 @@ const types: Record<string, string> = {
 	'.html': 'text/html',
 	'.js': 'text/javascript',
 	'.json': 'application/json',
+	'.png': 'image/png',
 	'.svg': 'image/svg+xml',
 	'.wasm': 'application/wasm',
+	'.webmanifest': 'application/manifest+json',
 	'.woff2': 'font/woff2'
 };
 
