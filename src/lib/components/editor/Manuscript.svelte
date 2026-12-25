@@ -28,6 +28,19 @@
 	import type DocumentSettings from './DocumentSettings.svelte';
 	import { findTemplate } from '#lib/typst/templates/index.js';
 	import FindReplace from './FindReplace.svelte';
+	import { countDocument, countSelection, type Counts } from './counts.js';
+	import MarginComments from './MarginComments.svelte';
+	import type Comments from './Comments.svelte';
+	import { commentView } from './comment-view.svelte.js';
+	import {
+		addComment,
+		canComment,
+		changeComment,
+		commentAt,
+		listComments,
+		removeComment,
+		type Comment
+	} from './comments.js';
 
 	let {
 		workspaceId: workspace,
@@ -37,6 +50,7 @@
 		oncounts,
 		onpreview,
 		onsettings,
+		oncomments,
 		onoutline,
 		onrefs,
 		onbibchange,
@@ -46,9 +60,10 @@
 		path: string;
 		active: boolean;
 		bibVersion: number;
-		oncounts: (counts: { words: number; characters: number }) => void;
+		oncounts: (counts: Counts) => void;
 		onpreview: (controls?: ComponentProps<typeof PreviewControls>) => void;
 		onsettings: (settings: ComponentProps<typeof DocumentSettings>) => void;
+		oncomments: (comments: ComponentProps<typeof Comments>) => void;
 		onrefs: (bibs: string[]) => void;
 		onbibchange: () => void;
 		onfileschange: () => void;
@@ -67,8 +82,8 @@
 		)
 	);
 	let uses = $state.raw<Record<string, Use[]>>({});
-	let words = $state(0);
-	let characters = $state(0);
+	let counts = $state.raw<Counts>({ words: 0, characters: 0, selected: false });
+	let selectedCounts = $state.raw<Counts>();
 	let currentDocument = $state.raw<ProseMirrorNode>();
 	let inTable = $state(false);
 	let findOpen = $state(false);
@@ -81,6 +96,11 @@
 	// The files of each references block and the cited keys, as JSON. A string stays equal while
 	// other content changes.
 	let citations = $state('');
+	let comments = $state.raw<Comment[]>([]);
+	let range = $state.raw<Selection>();
+	// The comment being written, or else the one at the cursor.
+	let focused = $state('');
+	const current = $derived(focused || (range ? commentAt(range) : ''));
 	let scroll = 0;
 
 	// Each mounted pane is bound to a single document until it closes.
@@ -126,6 +146,7 @@
 				}
 			});
 			describe(editor);
+			range = editor.state.selection;
 		},
 		restore: (content) => editor?.commands.setContent(content),
 		makeReadOnly: () => editor?.setEditable(false, false)
@@ -202,6 +223,27 @@
 		if (field instanceof HTMLTextAreaElement) field.select();
 	}
 
+	const commenting = {
+		focus: (id: string) => (focused = id),
+		change(id: string, text: string) {
+			if (editor && session.token) editor.view.dispatch(changeComment(editor.state, id, text));
+		},
+		remove(id: string) {
+			if (editor && session.token) editor.view.dispatch(removeComment(editor.state, id));
+		},
+		leave: () => void editor?.commands.focus(null, { scrollIntoView: false })
+	};
+	async function comment() {
+		if (!editor || !session.token || publishing.preview || !canComment(editor.state)) return;
+		if (!commentView.shown) commentView.toggle();
+		const id = crypto.randomUUID();
+		focused = id;
+		editor.view.dispatch(addComment(editor.state, id));
+		await tick();
+		const card = host.closest('.page')?.querySelector('[data-card="' + id + '"] textarea');
+		if (card instanceof HTMLTextAreaElement) card.focus({ preventScroll: true });
+	}
+
 	function drop(event: DragEvent, slice: Slice, moved: boolean) {
 		if (!editor || !session.token) return false;
 		return dropElement(editor, event, insert, relative) || dropBlock(editor, event, slice, moved);
@@ -210,6 +252,8 @@
 		if (editor && currentDocument && figureView.aside) return stackFigures(editor.view.dom);
 	});
 	function selection(e: Editor) {
+		range = e.state.selection;
+		selectedCounts = countSelection(e.state.doc, range);
 		selectBlock(e);
 		format = String(e.getAttributes('heading').level ?? 0);
 		marks = styles.map(([mark]) => mark).filter((mark) => e.isActive(mark));
@@ -224,19 +268,19 @@
 		});
 		sections = listSections(e.state.doc);
 		uses = listUses(e.state.doc);
+		comments = listComments(e.state.doc);
 		const blocks = groups.map((files) => files.split('\n').filter(Boolean));
 		citations = JSON.stringify({ blocks, cited: [...new Set(keys)] });
 		bibs = [...new Set(groups.filter(Boolean))];
 		currentDocument = e.state.doc;
-		const text = e.getText();
-		words = text.match(/\S+/gu)?.length ?? 0;
-		characters = Array.from(text).length;
+		counts = countDocument(e.state.doc);
 	}
 	$effect(() => {
 		if (active) onoutline(sections, uses);
 		if (active) onsettings({ session, publishing });
 		if (active) onrefs(bibs);
-		if (active) oncounts({ words, characters });
+		if (active) oncomments({ comments, current, ...commenting, writable: !!session.token, jump });
+		if (active) oncounts(selectedCounts ?? counts);
 		if (active)
 			onpreview(publishing.preview ? { session, publishing, exit: togglePreview } : undefined);
 	});
@@ -266,6 +310,7 @@
 		figureView.load();
 		zoom.load();
 		pagePosition.load();
+		commentView.load();
 		headingNumbers.load();
 		const stop = session.start();
 		return () => {
@@ -280,6 +325,11 @@
 		if (key === 's') {
 			event.preventDefault();
 			void session.save();
+		}
+		// With Alt, some keyboards report another character.
+		if (event.altKey && event.code === 'KeyM') {
+			event.preventDefault();
+			void comment();
 		}
 		if (key === 'f' && editor && !publishing.preview) {
 			event.preventDefault();
@@ -327,7 +377,15 @@
 	<Preview {publishing} />
 {/if}
 <div
-	class={['page', headingNumbers.style, { aside: figureView.aside }]}
+	class={[
+		'page',
+		headingNumbers.style,
+		{
+			aside: figureView.aside,
+			comments: commentView.shown,
+			commented: commentView.shown && comments.length
+		}
+	]}
 	hidden={!editor || publishing.preview}
 >
 	<div
@@ -343,6 +401,18 @@
 		<div bind:this={host}></div>
 		<PageEdges />
 	</div>
+	{#if editor && range && commentView.shown}
+		<MarginComments
+			{editor}
+			selection={range}
+			{comments}
+			{current}
+			writing={!!focused}
+			writable={!!session.token}
+			add={() => void comment()}
+			{...commenting}
+		/>
+	{/if}
 	{#if editor && currentDocument && (chosen === 'equation' || chosen === 'inlineEquation')}
 		<EquationEditor
 			{editor}
@@ -383,6 +453,9 @@
 		padding: 8px;
 		border: 1px solid var(--line);
 		margin: 10px 0;
+	}
+	.comments .sheet :global([data-comment]) {
+		background: #fff3c4;
 	}
 	.sheet :global(.ProseMirror-selectednode) {
 		outline: 2px solid var(--accent);
@@ -445,21 +518,25 @@
 		display: grid;
 		min-height: calc(100% - 65px);
 	}
-	/* Narrow panes keep figures inline because the text would become unreadable. */
+	/* Narrow panes keep figures inline and show comments below their text because the text would
+	   become unreadable. */
 	@container (min-width: 640px) {
-		.aside .sheet {
-			--side: clamp(190px, 30cqi, 480px);
+		:is(.aside, .commented) .sheet {
+			--side: clamp(160px, 26cqi, 280px);
 			--gap: 24px;
 			--pad: calc(clamp(20px, 5cqi, 64px) * var(--zoom));
 			--sheet: min(740px * var(--zoom), 100cqi - var(--side) - var(--gap));
-			/* Figures keep the size they have inside the text, where borders and padding take 20px. */
-			--text: calc(
-				min(740px * var(--zoom), 100cqi) - 2 * clamp(20px, 5vw, 72px) * var(--zoom) - 20px
-			);
 			width: var(--sheet);
 			padding: var(--pad);
 			margin-left: calc(
 				(100cqi - var(--sheet) - var(--side) - var(--gap)) / 2 * (1 + var(--shift))
+			);
+		}
+		.aside .sheet {
+			--side: clamp(190px, 30cqi, 480px);
+			/* Figures keep the size they have inside the text, where borders and padding take 20px. */
+			--text: calc(
+				min(740px * var(--zoom), 100cqi) - 2 * clamp(20px, 5vw, 72px) * var(--zoom) - 20px
 			);
 		}
 		.aside .sheet :global(figure[data-kind='figure']) {

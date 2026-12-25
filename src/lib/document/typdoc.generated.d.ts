@@ -7,13 +7,20 @@
 
 export type Value = string | number | boolean | null | Value[] | Options;
 /**
- * Use editor order: bold, italic, superscript, subscript.
+ * @minItems 1
+ */
+export type Comments = Comment[];
+/**
+ * Use editor order: bold, italic, superscript, subscript, comment.
  *
  * @minItems 1
  */
-export type Marks = {
-	type: 'bold' | 'italic' | 'superscript' | 'subscript';
-}[];
+export type Marks = (
+	| {
+			type: 'bold' | 'italic' | 'superscript' | 'subscript';
+	  }
+	| Comment
+)[];
 /**
  * @minItems 1
  */
@@ -34,7 +41,7 @@ export type Inline = (
 )[];
 
 export interface TypDoc {
-	schemaVersion: 6;
+	schemaVersion: 7;
 	metadata: {
 		/**
 		 * @minItems 0
@@ -85,12 +92,22 @@ export interface Title {
 	type: 'title';
 	/**
 	 * @minItems 1
-	 * @maxItems 1
 	 */
 	content?: {
 		type: 'text';
 		text: string;
+		marks?: Comments;
 	}[];
+}
+/**
+ * A comment on the marked text. Pieces of text with the same ID share one comment. Exports omit it.
+ */
+export interface Comment {
+	type: 'comment';
+	attrs: {
+		id: string;
+		text: string;
+	};
 }
 /**
  * IDs must be unique within a manuscript.
@@ -217,11 +234,11 @@ export interface CodeBlock {
 	type: 'codeBlock';
 	/**
 	 * @minItems 1
-	 * @maxItems 1
 	 */
 	content?: {
 		type: 'text';
 		text: string;
+		marks?: Comments;
 	}[];
 }
 export interface Table {

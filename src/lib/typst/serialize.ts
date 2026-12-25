@@ -32,6 +32,28 @@ export function math(source: string, block = true) {
 	return '$' + text + (text.endsWith('\\') ? ' $' : '$');
 }
 
+// Removes comments and joins the text they divided, which could change how it is typeset.
+export function withoutComments<T>(node: T): T {
+	const { content, marks, ...rest } = node as ContentNode;
+	const kept = marks?.filter((mark) => mark.type !== 'comment');
+	const joined: ContentNode[] = [];
+	for (const child of content?.map(withoutComments) ?? []) {
+		const last = joined.at(-1);
+		if (
+			child.type === 'text' &&
+			last?.type === 'text' &&
+			JSON.stringify(last.marks) === JSON.stringify(child.marks)
+		)
+			last.text = (last.text ?? '') + child.text;
+		else joined.push(child);
+	}
+	return {
+		...rest,
+		...(kept?.length && { marks: kept }),
+		...(content && { content: joined })
+	} as T;
+}
+
 function inline(nodes: Inline = []) {
 	return nodes
 		.map((node) => {
@@ -65,7 +87,8 @@ function inline(nodes: Inline = []) {
 					break;
 			}
 			const functions = { bold: 'strong', italic: 'emph', superscript: 'super', subscript: 'sub' };
-			for (const mark of node.marks ?? []) expr = functions[mark.type] + '(' + expr + ')';
+			for (const mark of node.marks ?? [])
+				if (mark.type !== 'comment') expr = functions[mark.type] + '(' + expr + ')';
 			return '#' + expr;
 		})
 		.join('');
@@ -166,7 +189,12 @@ function bibliography(files: string[]) {
 	return '#bibliography((' + files.map((file) => quote(file) + ',').join(' ') + '))';
 }
 
-type ContentNode = { type: string; content?: ContentNode[] };
+type ContentNode = {
+	type: string;
+	text?: string;
+	marks?: { type: string }[];
+	content?: ContentNode[];
+};
 
 function hasCrossReference(node: ContentNode): boolean {
 	return node.type === 'crossReference' || !!node.content?.some(hasCrossReference);
@@ -193,7 +221,7 @@ const tableStyle = [
 
 export function serializeTypst(doc: TypDoc, html = false) {
 	const template = findTemplate(doc.publication.template);
-	const blocks = doc.content.content;
+	const blocks = withoutComments(doc.content).content;
 	const metadataTitle = blocks.find((block) => block.type === 'title' && titleText(block).trim());
 	const title = metadataTitle?.type === 'title' ? titleText(metadataTitle) : '';
 	const authors = blocks.some((block) => block.type === 'authors') ? doc.metadata.authors : [];

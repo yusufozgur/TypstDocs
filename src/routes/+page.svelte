@@ -12,11 +12,14 @@
 	import { formatNumber, headingNumbers } from '#lib/components/editor/heading-numbers.svelte.js';
 	import Icon from '#lib/components/editor/Icon.svelte';
 	import type { IconName } from '#lib/components/editor/icons.js';
+	import Comments from '#lib/components/editor/Comments.svelte';
+	import type { Counts } from '#lib/components/editor/counts.js';
 	import UsedIn from '#lib/components/editor/UsedIn.svelte';
 	import type { Use, Section } from '#lib/components/editor/extensions.js';
 	let sections = $state<Section[]>([]);
 	let uses = $state.raw<Record<string, Use[]>>({});
-	let counts = $state({ words: 0, characters: 0 });
+	let counts = $state.raw<Counts>({ words: 0, characters: 0, selected: false });
+	let commentary = $state.raw<ComponentProps<typeof Comments>>();
 	let settings = $state.raw<ComponentProps<typeof DocumentSettings>>();
 	let previewing = $state.raw<ComponentProps<typeof PreviewControls>>();
 	import { goto } from '$app/navigation';
@@ -234,7 +237,7 @@
 				{counts.words}
 				{counts.words === 1 ? 'word' : 'words'} ·
 				{counts.characters}
-				{counts.characters === 1 ? 'character' : 'characters'}
+				{counts.characters === 1 ? 'character' : 'characters'}{counts.selected ? ' selected' : ''}
 			</span>
 		{/if}
 	{/snippet}
@@ -256,7 +259,11 @@
 		{/if}
 	{/snippet}
 	{#snippet right(tab)}
-		{#if tab === 3}
+		{#if tab === 4}
+			{#if commentary && (secondary ? split : active).endsWith('.typdoc')}
+				<Comments {...commentary} />
+			{:else}<p>Open a manuscript to see its comments.</p>{/if}
+		{:else if tab === 3}
 			{@render settingsPane()}
 		{:else if tab === 2}
 			<div class="samples">
@@ -395,9 +402,10 @@
 						onfileschange={() => explorer.refresh()}
 						onoutline={(items: Section[], cited: Record<string, Use[]>) =>
 							([sections, uses] = [items, cited])}
-						oncounts={(value: typeof counts) => (counts = value)}
+						oncounts={(value: Counts) => (counts = value)}
 						onpreview={(value?: typeof previewing) => (previewing = value)}
 						onsettings={(value: typeof settings) => (settings = value)}
+						oncomments={(value: typeof commentary) => (commentary = value)}
 						{path}
 						bind:this={editors[path]}
 					/>
@@ -427,9 +435,10 @@
 						active={secondary}
 						onoutline={(items: Section[], cited: Record<string, Use[]>) =>
 							([sections, uses] = [items, cited])}
-						oncounts={(value: typeof counts) => (counts = value)}
+						oncounts={(value: Counts) => (counts = value)}
 						onpreview={(value?: typeof previewing) => (previewing = value)}
 						onsettings={(value: typeof settings) => (settings = value)}
+						oncomments={(value: typeof commentary) => (commentary = value)}
 						{bibVersion}
 						onrefs={(value: string[]) => (bibs = value)}
 						onbibchange={() => (bibVersion += 1)}

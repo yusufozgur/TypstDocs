@@ -1,6 +1,7 @@
 import type { Node } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Step, StepMap, StepResult } from '@tiptap/pm/transform';
+import { joinTyping } from './typing-history.js';
 
 // The names are stored outside the page's content. As steps, their changes still share the
 // page's undo history.
@@ -31,16 +32,9 @@ class AuthorsStep extends Step {
 	}
 }
 
-const pause = 500;
-let previous: { transaction: Transaction; state: EditorState } | undefined;
-
-// Creates the transaction for an edit of the names. Continuous typing is one undo step.
+// Creates the transaction for an edit of the names.
 export function changeAuthors(state: EditorState, before: string, after: string) {
-	const transaction = state.tr.step(new AuthorsStep(before, after));
-	if (previous?.state.doc === state.doc && transaction.time - previous.transaction.time < pause)
-		transaction.setMeta('appendedTransaction', previous.transaction);
-	previous = { transaction, state };
-	return transaction;
+	return joinTyping(state, state.tr.step(new AuthorsStep(before, after)));
 }
 
 // Returns the names after a transaction that changes, undoes or redoes them.

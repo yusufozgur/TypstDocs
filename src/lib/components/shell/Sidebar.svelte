@@ -108,7 +108,7 @@
 	.tabs {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0 8px;
+		gap: 0 2px;
 		padding: 0 12px;
 		border-bottom: 1px solid var(--line);
 		min-height: 45px;

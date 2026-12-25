@@ -386,7 +386,7 @@ test('keeps the scroll position when the first click is on an equation', async (
 		content: [{ type: 'text', text: 'Paragraph ' + i }]
 	}));
 	const manuscript = {
-		schemaVersion: 6,
+		schemaVersion: 7,
 		metadata: { authors: ['You'], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: {
@@ -668,7 +668,7 @@ test('keeps every block when a file is dropped after a block was moved', async (
 	const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 	const equation = (source: string) => ({ type: 'equation', attrs: { id: source, source } });
 	const manuscript = {
-		schemaVersion: 6,
+		schemaVersion: 7,
 		metadata: { authors: ['You'], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: {
@@ -701,6 +701,80 @@ test('keeps every block when a file is dropped after a block was moved', async (
 		await expect(equations).toHaveCount(2);
 	} finally {
 		for (const file of [path, bib]) await rm(file, { force: true });
+	}
+});
+
+test('comments on selected text in the margin and hides comments', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const saved = async () => readFile(path, 'utf8');
+	try {
+		await page.setViewportSize({ width: 1500, height: 800 });
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('Some words to discuss here');
+		const counts = page.getByRole('contentinfo').getByLabel('Manuscript counts');
+		await expect(counts).toHaveText('5 words · 26 characters');
+		const add = page.getByRole('button', { name: 'Comment on the selected text' });
+		await expect(add).toHaveCount(0);
+		for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+ArrowLeft');
+		await expect(counts).toHaveText('1 word · 5 characters selected');
+		await add.click();
+		const card = page.locator('[data-card]');
+		const field = card.getByLabel('Comment', { exact: true });
+		await expect(field).toBeFocused();
+		await page.keyboard.type('Is this right?');
+		const marked = body.locator('[data-comment]');
+		await expect(marked).toHaveText(' here');
+		const boxes = async () => [(await card.boundingBox())!, (await marked.boundingBox())!];
+		await expect
+			.poll(async () => {
+				const [box, text] = await boxes();
+				const sheet = (await page.locator('.sheet').boundingBox())!;
+				return box.x >= sheet.x + sheet.width && Math.abs(box.y - text.y) < 4;
+			})
+			.toBe(true);
+		await expect(page.locator('.layer > svg path')).toHaveCount(1);
+		await expect.poll(saved).toContain('Is this right?');
+
+		await page.getByRole('tab', { name: 'Comments' }).click();
+		const pane = page.getByRole('complementary', { name: 'Right sidebar' });
+		await pane.getByLabel('Comment', { exact: true }).fill('Changed');
+		await expect(field).toHaveValue('Changed');
+		await expect.poll(saved).toContain('Changed');
+		const shown = pane.getByLabel('Show comments on the page');
+		await shown.uncheck();
+		await expect(card).toHaveCount(0);
+		await expect(marked).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		await page.reload();
+		await expect(marked).toHaveText(' here');
+		await expect(card).toHaveCount(0);
+		await shown.check();
+		await expect(field).toHaveValue('Changed');
+
+		// Deleting the text takes the comment with it, and undo returns both.
+		await body.click();
+		await page.keyboard.press('Control+a');
+		await page.keyboard.press('Delete');
+		await expect(card).toHaveCount(0);
+		await page.keyboard.press('Control+z');
+		await expect(field).toHaveValue('Changed');
+		await card.getByRole('button', { name: /^Delete comment/ }).click();
+		await expect(marked).toHaveCount(0);
+		await expect(body).toContainText('Some words to discuss here');
+
+		// A comment left empty goes away.
+		await body.click();
+		await page.keyboard.press('Control+a');
+		await page.keyboard.press('Control+Alt+m');
+		await expect(field).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(marked).toHaveCount(0);
+		await expect(body).toBeFocused();
+	} finally {
+		await rm(path, { force: true });
 	}
 });
 

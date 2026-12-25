@@ -1,5 +1,5 @@
 import type { DOMOutputSpec } from '@tiptap/pm/model';
-import { Node } from '@tiptap/core';
+import { Mark, Node } from '@tiptap/core';
 import { panelRows } from './panels.js';
 import type { Panel } from './typdoc.generated.js';
 export const blocks = {
@@ -67,11 +67,36 @@ function parseFiles(element: HTMLElement): string[] {
 	}
 }
 
+// A comment stays with its text, so that moving, deleting or restoring the text does the same to it.
+export const comment = Mark.create({
+	name: 'comment',
+	inclusive: false,
+	// Comments can overlap.
+	excludes: '',
+	addAttributes() {
+		return {
+			id: { default: null, parseHTML: (el) => el.dataset.comment },
+			text: { default: '', parseHTML: (el) => el.dataset.commentText ?? '' }
+		};
+	},
+	parseHTML: () => [
+		{
+			tag: 'span[data-comment]',
+			getAttrs: (el) => (/\S/u.test(el.dataset.comment ?? '') ? null : false)
+		}
+	],
+	renderHTML: ({ mark }) => [
+		'span',
+		{ 'data-comment': String(mark.attrs.id), 'data-comment-text': String(mark.attrs.text) },
+		0
+	]
+});
+
 export const academic = [
 	Node.create({
 		name: 'title',
 		content: 'text*',
-		marks: '',
+		marks: 'comment',
 		defining: true,
 		parseHTML: () => [{ tag: 'h1[data-kind="title"]', preserveWhitespace: 'full' }],
 		renderHTML: () => ['h1', { 'data-kind': 'title', 'data-placeholder': 'Untitled manuscript' }, 0]

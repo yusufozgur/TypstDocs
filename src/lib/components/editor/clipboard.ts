@@ -5,7 +5,9 @@ import { Fragment, Slice, type Node } from '@tiptap/pm/model';
 export function preparePaste(slice: Slice, document: Node) {
 	const ids = new Map<string, string>();
 	const present = new Set<string>();
+	const comments = new Set<unknown>();
 	document.descendants((node) => {
+		for (const mark of node.marks) if (mark.type.name === 'comment') comments.add(mark.attrs.id);
 		if (singletons.includes(node.type.name)) present.add(node.type.name);
 	});
 	slice.content.descendants((node) => {
@@ -15,7 +17,13 @@ export function preparePaste(slice: Slice, document: Node) {
 	});
 	function rewrite(content: Fragment): Fragment {
 		const nodes: Node[] = [];
-		content.forEach((node) => {
+		content.forEach((original) => {
+			// A comment stays with the original text. Only text that was cut brings its comment along.
+			const node = original.mark(
+				original.marks.filter(
+					({ type, attrs }) => type.name !== 'comment' || !comments.has(attrs.id)
+				)
+			);
 			const name = node.type.name;
 			if (singletons.includes(name)) {
 				if (present.has(name)) {

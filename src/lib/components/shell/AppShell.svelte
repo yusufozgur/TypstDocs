@@ -21,11 +21,14 @@
 	// Sidebar.svelte repeats this query in its styles.
 	const overlayQuery = '(max-width: 760px), (max-width: 1024px) and (pointer: coarse)';
 	const key = 'typstdocs.layout.v1';
-	const tabs = { left: ['Files'], right: ['Outline', 'References', 'Elements', 'Document'] };
-	const minimum = { left: 196, right: 288 };
+	const tabs = {
+		left: ['Files'],
+		right: ['Outline', 'References', 'Elements', 'Document', 'Comments']
+	};
+	const minimum = { left: 196, right: 340 };
 	const defaults = {
 		left: { open: true, width: 244, tab: 0 },
-		right: { open: true, width: 288, tab: 0 }
+		right: { open: true, width: 340, tab: 0 }
 	};
 	type Side = keyof typeof defaults;
 	let layout = $state(structuredClone(defaults));

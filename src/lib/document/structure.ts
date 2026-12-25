@@ -54,7 +54,7 @@ export const structure = [
 		name: 'codeBlock',
 		group: 'block',
 		content: 'text*',
-		marks: '',
+		marks: 'comment',
 		code: true,
 		defining: true,
 		parseHTML: () => [{ tag: 'pre', preserveWhitespace: 'full' }],

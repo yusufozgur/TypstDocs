@@ -4,7 +4,8 @@ import { Ajv } from 'ajv';
 import v3 from '../../../schemas/typdoc-v3.schema.json';
 import v4 from '../../../schemas/typdoc-v4.schema.json';
 import v5 from '../../../schemas/typdoc-v5.schema.json';
-import schema from '../../../schemas/typdoc-v6.schema.json';
+import v6 from '../../../schemas/typdoc-v6.schema.json';
+import schema from '../../../schemas/typdoc-v7.schema.json';
 import { validateContent } from './content.js';
 import type { TypDoc } from './typdoc.generated.js';
 
@@ -27,6 +28,8 @@ const isV2 = ajv.compile<LegacyDocument>(v2);
 const isV3 = ajv.compile<LegacyDocument>(v3);
 const isV4 = ajv.compile<LegacyDocument>(v4);
 const isV5 = ajv.compile<Omit<TypDoc, 'schemaVersion'>>(v5);
+// Version 7 added comments.
+const isV6 = ajv.compile<Omit<TypDoc, 'schemaVersion'>>(v6);
 const isDocument = ajv.compile<TypDoc>(schema);
 
 export function validateDocument(value: unknown): TypDoc {
@@ -71,6 +74,7 @@ function addAttributes(node: ContentNode): ContentNode {
 
 export function parseDocument(json: string): TypDoc {
 	const raw: unknown = JSON.parse(json);
+	if (isV6(raw)) return validateDocument({ ...raw, schemaVersion });
 	const legacy = isV1(raw) || isV2(raw) || isV3(raw) || isV4(raw);
 	if (!legacy && !isV5(raw)) return validateDocument(raw);
 	const document = legacy ? moveIntoBlocks(raw) : raw;

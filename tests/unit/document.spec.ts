@@ -42,7 +42,7 @@ test('round trips Unicode metadata, relative paths, overrides and formatted text
 	expect(parseDocument(serializeDocument(doc))).toEqual(doc);
 });
 
-test.each([0, 7])(
+test.each([0, 8])(
 	'rejects version %i before validating the rest of the document',
 	(schemaVersion) => {
 		expect(() => validateDocument({ schemaVersion })).toThrow(
@@ -242,4 +242,39 @@ test('allows line breaks in math but no code', () => {
 	expect(math('a \\', false)).toBe('$a \\ $');
 	for (const source of ['#a', 'a $', 'a \\$', '/* a', 'a \t b'])
 		expect(() => math(source)).toThrow();
+});
+
+const note = { type: 'comment', attrs: { id: 'c', text: 'Why?' } };
+
+test('opens version 6 documents unchanged', () => {
+	const { content } = createDocument();
+	const document = { ...createDocument(), content, schemaVersion: 6 };
+	expect(parseDocument(JSON.stringify(document)).content).toEqual(content);
+});
+
+test('keeps comments in the manuscript and leaves them out of exports', () => {
+	const marked = (value: string, ...marks: object[]) => ({ type: 'text', text: value, marks });
+	const blocks = (comment: object[]) => [
+		{ type: 'title', content: [{ type: 'text', text: 'A ' }, marked('title', ...comment)] },
+		{
+			type: 'paragraph',
+			content: [
+				{ type: 'text', text: 'Some "quo' },
+				marked('ted" ', ...comment),
+				marked('bold', { type: 'bold' }, ...comment)
+			]
+		},
+		{ type: 'codeBlock', content: [marked('let ', ...comment), { type: 'text', text: 'x' }] }
+	];
+	const document = {
+		...createDocument(),
+		content: { type: 'doc', content: blocks([note]) }
+	};
+	const json = JSON.stringify(document);
+	expect(JSON.parse(serializeDocument(parseDocument(json)))).toEqual(document);
+	const source = serializeTypst(parseDocument(json));
+	expect(source).not.toContain('Why?');
+	expect(source).toContain('#let manuscript-title = "A title"');
+	expect(source).toContain('#text("Some \\"quoted\\" ")#strong(text("bold"))');
+	expect(source).toContain('#raw("let x", block: true)');
 });
