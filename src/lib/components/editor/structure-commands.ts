@@ -1,5 +1,5 @@
 import type { Editor } from '@tiptap/core';
-import { exitCode } from '@tiptap/pm/commands';
+import { exitCode, joinTextblockBackward } from '@tiptap/pm/commands';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from '@tiptap/pm/schema-list';
 import {
 	addColumnAfter,
@@ -33,6 +33,21 @@ export function toggleList(editor: Editor, name: 'bulletList' | 'orderedList') {
 	return run(editor, wrapInList(schema.nodes[name]));
 }
 
+/** Moves a list item out like Enter does, then joins its line to the end of the list above. */
+const backspaceInList: Command = (state, dispatch, view) => {
+	const { $from, empty } = state.selection;
+	const { bulletList, orderedList, listItem, paragraph } = state.schema.nodes;
+	if (!empty || $from.parentOffset > 0 || $from.parent.type !== paragraph) return false;
+	if ($from.node(-1).type === listItem && $from.index(-1) === 0)
+		return liftListItem(listItem)(state, dispatch);
+	// By default, ProseMirror would turn the line into a list item again.
+	const before = state.doc.resolve($from.before()).nodeBefore?.type;
+	return (
+		(before === bulletList || before === orderedList) &&
+		joinTextblockBackward(state, dispatch, view)
+	);
+};
+
 export const tableActions = {
 	'Add row': addRowAfter,
 	'Add column': addColumnAfter,
@@ -62,7 +77,11 @@ export function toggleCodeBlock(editor: Editor) {
 
 export function structureShortcuts(editor: Editor) {
 	const item = editor.schema.nodes.listItem;
+	const backspace = () => run(editor, backspaceInList);
 	return {
+		Backspace: backspace,
+		'Mod-Backspace': backspace,
+		'Shift-Backspace': backspace,
 		'Mod-Shift-7': () => toggleList(editor, 'orderedList'),
 		'Mod-Shift-8': () => toggleList(editor, 'bulletList'),
 		'Mod-Shift-9': () => editor.isEditable && editor.commands.toggleWrap('blockquote'),

@@ -1228,3 +1228,52 @@ test('keeps editing after an idle lease expires', async ({ page, baseURL }) => {
 		await rm(path, { force: true });
 	}
 });
+
+test('moves a list item out with Backspace, then joins it to the list above', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		const items = body.locator('li');
+		const line = body.locator(':scope > p');
+		await page.getByRole('button', { name: 'Bulleted list' }).click();
+		await page.keyboard.type('One');
+		await page.keyboard.press('Enter');
+
+		// An empty item becomes an empty line at the left, which the next press removes.
+		await page.keyboard.press('Backspace');
+		await expect(items).toHaveText(['One']);
+		await expect(line).toHaveCount(1);
+		await page.keyboard.press('Backspace');
+		await expect(line).toHaveCount(0);
+
+		// An item with text keeps it, and does not become an item again.
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Two');
+		await page.keyboard.press('Home');
+		await page.keyboard.press('Backspace');
+		await expect(items).toHaveText(['One']);
+		await expect(line).toHaveText('Two');
+		await page.keyboard.press('Backspace');
+		await expect(items).toHaveText(['OneTwo']);
+		await expect(line).toHaveCount(0);
+
+		// A nested item moves out one level at a time.
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Tab');
+		await expect(body.locator('li li')).toHaveCount(1);
+		await page.keyboard.press('Backspace');
+		await expect(body.locator('li li')).toHaveCount(0);
+		await expect(items).toHaveCount(2);
+		await page.keyboard.press('Backspace');
+		await expect(items).toHaveText(['OneTwo']);
+		await expect(line).toHaveCount(1);
+	} finally {
+		await page.goto('about:blank');
+		await rm(path, { force: true });
+	}
+});
