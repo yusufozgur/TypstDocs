@@ -74,9 +74,14 @@ export async function publish(request: Request, { read, compile }: Services) {
 	let source: string;
 	try {
 		doc = validateDocument(await request.json());
-		source = serializeTypst(doc, html);
 	} catch {
 		return new Response('Invalid manuscript.', { status: 400 });
+	}
+	try {
+		source = serializeTypst(doc, html);
+	} catch (error) {
+		// A valid manuscript can still be unfinished, such as a figure without an image.
+		return new Response((error as Error).message, { status: 422 });
 	}
 	const headers = {
 		...noStore,
