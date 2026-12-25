@@ -27,3 +27,24 @@ test('numbers headings by level in either style', () => {
 	expect(formatNumber([1, 27], 'letters')).toBe('1.aa');
 	expect(formatNumber([1, 2], 'none')).toBe('');
 });
+
+test('numbers references like a heading of level 1', () => {
+	const heading = (level: number, id: string) => ({ type: 'heading', attrs: { level, id } });
+	const doc = getSchema(documentExtensions).nodeFromJSON({
+		type: 'doc',
+		content: [
+			heading(1, 'a'),
+			heading(2, 'b'),
+			{ type: 'bibliography', attrs: { files: ['a.bib'] } },
+			heading(2, 'c'),
+			heading(1, 'd')
+		]
+	});
+	expect(listSections(doc).map(({ counts }) => formatNumber(counts!, 'decimal'))).toEqual([
+		'1.',
+		'1.1',
+		'2.',
+		'2.1',
+		'3.'
+	]);
+});

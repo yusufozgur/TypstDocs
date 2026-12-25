@@ -147,6 +147,9 @@ export function showDropTarget() {
 					drop(view, event) {
 						clear();
 						if (view.dragging) view.dragging.move = !event[copyKey];
+						// Browsers skip this event if the drop replaced the dragged element. Tiptap would then
+						// take the next drop for a move from another editor and delete the selected block.
+						setTimeout(() => window.dispatchEvent(new DragEvent('dragend')));
 						return false;
 					}
 				}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import FileExplorer from '#lib/components/files/FileExplorer.svelte';
 	import { Explorer } from '#lib/components/files/explorer.svelte.js';
+	import { headingNumbers } from './heading-numbers.svelte.js';
 	import type { Run } from './formatted-references.svelte.js';
 	import type { BibSources } from './bib-sources.svelte.js';
 	import type { ManuscriptSession } from './session.svelte.js';
@@ -61,7 +62,7 @@
 
 <section aria-label="References">
 	<div class="row">
-		<strong>References</strong>
+		<strong class={{ numbered: headingNumbers.style !== 'none' }}>References</strong>
 		{#each files as file (file)}
 			<span class="file">{file}</span>
 			{#if !sources.editors.has(file)}
@@ -194,6 +195,9 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 6px;
+	}
+	.numbered::before {
+		content: var(--number) '\2002';
 	}
 	.file {
 		font-family: monospace;

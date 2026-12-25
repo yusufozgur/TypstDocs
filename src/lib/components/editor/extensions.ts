@@ -27,18 +27,18 @@ function numberDecorations(doc: Node) {
 	});
 	return DecorationSet.create(doc, [
 		// The page shows the numbers of headings in the chosen style.
-		...sections.flatMap(({ id, counts, position, title }) => {
-			if (!id) return [];
-			// Captions read the number of their block from this property.
-			if (!counts)
+		...sections.flatMap(({ kind, counts, position, title }) => {
+			if (kind === 'abstract') return [];
+			// Captions and the title of a references block read their number from this property.
+			if (kind !== 'heading')
 				return Decoration.node(position, position + doc.nodeAt(position)!.nodeSize, {
-					style: '--number: "' + title + '"'
+					style: '--number: "' + (counts ? formatNumber(counts, 'decimal') : title) + '"'
 				});
 			const heading = doc.nodeAt(position - 1);
 			if (!heading) return [];
 			return Decoration.node(position - 1, position - 1 + heading.nodeSize, {
-				'data-decimal': formatNumber(counts, 'decimal'),
-				'data-letters': formatNumber(counts, 'letters')
+				'data-decimal': formatNumber(counts!, 'decimal'),
+				'data-letters': formatNumber(counts!, 'letters')
 			});
 		}),
 		...references.map(({ pos, node }) =>
@@ -147,7 +147,7 @@ export type Section = {
 	kind: string;
 	level: number;
 	title: string;
-	// How many headings of each level precede and include this one.
+	// How many headings of each level precede and include this one. References count as level 1.
 	counts?: number[];
 	// The caption of a figure or table, or the source of an equation.
 	detail?: string;
@@ -181,8 +181,13 @@ export function listSections(doc: Node) {
 				detail: String(node.attrs[detail] ?? ''),
 				position: pos
 			});
-		} else if (kind === 'abstract' || kind === 'bibliography') {
+		} else if (kind === 'abstract') {
 			sections.push({ id: '', kind, level: 1, title: blocks[kind], position: pos });
+		} else if (kind === 'bibliography') {
+			// References are a section of their own, numbered like a heading of level 1.
+			level = 1;
+			headings = [(headings[0] ?? 0) + 1];
+			sections.push({ id: '', kind, level, title: blocks[kind], counts: headings, position: pos });
 		}
 	});
 	return sections;

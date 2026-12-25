@@ -634,6 +634,76 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 	}
 });
 
+test('numbers the references block like a heading', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.addInitScript(() => localStorage.setItem('typstdocs.headingNumbers', 'decimal'));
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Heading 1', exact: true }).click();
+		await page.keyboard.type('Introduction');
+		await page.getByRole('button', { name: 'References', exact: true }).click();
+		const title = body.locator('[data-kind="bibliography"] strong');
+		const number = () => title.evaluate((element) => getComputedStyle(element, '::before').content);
+		await expect.poll(number).toContain('2.');
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await expect(page.getByRole('button', { name: '2. References', exact: true })).toBeVisible();
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await body.locator('h1').click();
+		await page.getByRole('button', { name: 'Paragraph', exact: true }).click();
+		await expect.poll(number).toContain('1.');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('keeps every block when a file is dropped after a block was moved', async ({ page }) => {
+	const base = 'test-' + randomUUID();
+	const path = base + '.typdoc';
+	const bib = base + '.bib';
+	const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+	const equation = (source: string) => ({ type: 'equation', attrs: { id: source, source } });
+	const manuscript = {
+		schemaVersion: 6,
+		metadata: { authors: ['You'], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 10 } },
+		content: {
+			type: 'doc',
+			content: [paragraph('First'), equation('x'), equation('y'), paragraph('Last')]
+		}
+	};
+	try {
+		await writeFile(bib, '');
+		// The card of the selected equation goes beside the text, away from the drop target.
+		await page.setViewportSize({ width: 1700, height: 800 });
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/');
+		const files = page.locator('aside');
+		await files.getByRole('button', { name: path }).click();
+		const body = page.getByLabel('Manuscript body');
+		const equations = body.locator('[data-kind="equation"] img');
+		await expect(equations).toHaveCount(2);
+		// Moving the second equation changes its number, which recreates its element.
+		await body
+			.locator('[data-kind="equation"]')
+			.last()
+			.dragTo(body.getByText('First'), { targetPosition: { x: 9, y: 4 } });
+		await expect(equations.first()).toHaveAttribute('alt', 'y');
+		await files.getByRole('button', { name: bib, exact: true }).dragTo(body.getByText('Last'));
+		await expect(body.locator('[data-kind="bibliography"]')).toHaveCount(1);
+		// Tiptap deletes the selection shortly after the drop.
+		await page.waitForTimeout(200);
+		await expect(body.locator('[data-kind="bibliography"]')).toHaveCount(1);
+		await expect(equations).toHaveCount(2);
+	} finally {
+		for (const file of [path, bib]) await rm(file, { force: true });
+	}
+});
+
 test('edits authors and BibTeX files inline and chooses between references blocks', async ({
 	page
 }) => {
