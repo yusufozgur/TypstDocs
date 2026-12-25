@@ -16,7 +16,11 @@
 	import { pagePosition } from './page-position.svelte.js';
 	import { zoom } from './zoom.svelte.js';
 	import { figureView, stackFigures } from './margin-figures.svelte.js';
+	import BrokenReference from './BrokenReference.svelte';
+	import { findBroken, replaceTarget, setCitationKeys } from './broken-references.js';
+	import { CitationKeys } from './citation-keys.svelte.js';
 	import CitationEditor from './CitationEditor.svelte';
+	import SideCard from './SideCard.svelte';
 	import EquationEditor from './EquationEditor.svelte';
 	import EditorToolbar from './EditorToolbar.svelte';
 	import { BibSources } from './bib-sources.svelte.js';
@@ -64,7 +68,7 @@
 		onpreview: (controls?: ComponentProps<typeof PreviewControls>) => void;
 		onsettings: (settings: ComponentProps<typeof DocumentSettings>) => void;
 		oncomments: (comments: ComponentProps<typeof Comments>) => void;
-		onrefs: (bibs: string[]) => void;
+		onrefs: (bibs: string[], broken: Use[]) => void;
 		onbibchange: () => void;
 		onfileschange: () => void;
 		onoutline: (sections: Section[], uses: Record<string, Use[]>) => void;
@@ -159,6 +163,43 @@
 		const { blocks, cited } = JSON.parse(citations) as { blocks: string[][]; cited: string[] };
 		return formatted.load(blocks, cited);
 	});
+	const citationKeys = new CitationKeys(path, () => onbibchange());
+	const bibFiles = $derived(
+		citations &&
+			JSON.stringify([...new Set((JSON.parse(citations) as { blocks: string[][] }).blocks.flat())])
+	);
+	$effect(() => {
+		void bibVersion;
+		if (bibFiles) return citationKeys.load(JSON.parse(bibFiles) as string[]);
+	});
+	$effect(() => {
+		const { known } = citationKeys;
+		const { view, state } = editor ?? {};
+		if (view && state) untrack(() => view.dispatch(setCitationKeys(state, known)));
+	});
+	const broken = $derived(currentDocument ? findBroken(currentDocument, citationKeys.known) : []);
+	const brokenUses = $derived.by(() => {
+		const positions = new Set(broken.map(({ position }) => position));
+		return Object.values(uses)
+			.flat()
+			.filter(({ position }) => positions.has(position))
+			.sort((a, b) => a.position - b.position);
+	});
+	const chosenBroken = $derived(
+		chosen === 'citation' || chosen === 'crossReference'
+			? broken.find(({ position }) => position === chosenAt)?.node
+			: undefined
+	);
+	const replacements = $derived(
+		chosen === 'citation'
+			? (citationKeys.known ?? []).map((key): [string, string] => [key, key])
+			: sections
+					.filter(({ id }) => id)
+					.map(({ id, title, detail }): [string, string] => [
+						id,
+						title + (detail ? ': ' + detail : '')
+					])
+	);
 	const scale = $derived(findTemplate(session.template).scale);
 	const bibSources = new BibSources(path, () => onbibchange());
 
@@ -278,7 +319,7 @@
 	$effect(() => {
 		if (active) onoutline(sections, uses);
 		if (active) onsettings({ session, publishing });
-		if (active) onrefs(bibs);
+		if (active) onrefs(bibs, brokenUses);
 		if (active) oncomments({ comments, current, ...commenting, writable: !!session.token, jump });
 		if (active) oncounts(selectedCounts ?? counts);
 		if (active)
@@ -344,6 +385,7 @@
 </script>
 
 <svelte:window
+	onfocus={() => void citationKeys.recheck()}
 	onkeydown={shortcut}
 	onbeforeunload={(event: BeforeUnloadEvent) => {
 		if (session.dirty || bibSources.dirty) event.preventDefault();
@@ -351,6 +393,19 @@
 	onpagehide={() => session.pageHide()}
 	onpageshow={(event: PageTransitionEvent) => session.pageShow(event)}
 />
+{#snippet repair()}
+	{#if chosenBroken}
+		<BrokenReference
+			node={chosenBroken}
+			options={replacements}
+			writable={!!session.token}
+			replace={(target: string) => {
+				if (editor && session.token && chosenBroken)
+					editor.view.dispatch(replaceTarget(editor.state, chosenBroken, target));
+			}}
+		/>
+	{/if}
+{/snippet}
 <EditorStatus {session} />
 <div class="top">
 	<EditorToolbar
@@ -435,7 +490,13 @@
 			citation={chosenAttrs as Citation}
 			writable={!!session.token}
 			{update}
-		/>
+		>
+			{@render repair()}
+		</CitationEditor>
+	{:else if editor && currentDocument && chosenBroken}
+		<SideCard label="Cross-reference" {editor} document={currentDocument} position={chosenAt}>
+			{@render repair()}
+		</SideCard>
 	{/if}
 </div>
 
@@ -471,6 +532,12 @@
 	.sheet :global(span[data-kind]) {
 		padding: 1px 3px;
 		font-size: 0.85em;
+	}
+	.sheet :global(.tiptap span[data-kind].broken-reference) {
+		border-color: #b3261e;
+		background: #fdecea;
+		color: #b3261e;
+		text-decoration: underline wavy;
 	}
 	.sheet :global(.tiptap span[data-kind='inlineEquation']) {
 		padding: 0;

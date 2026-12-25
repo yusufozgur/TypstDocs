@@ -8,6 +8,7 @@
 		bibs,
 		bibVersion,
 		uses,
+		broken,
 		jump,
 		insert
 	}: {
@@ -15,6 +16,8 @@
 		bibs: string[];
 		bibVersion: number;
 		uses: Record<string, Use[]>;
+		// The citations and cross-references that point to nothing.
+		broken: Use[];
 		jump: (position: number) => void;
 		insert: (key: string) => void;
 	} = $props();
@@ -56,6 +59,19 @@
 	});
 </script>
 
+{#if broken.length}
+	<section aria-label="Broken references">
+		<strong>
+			{broken.length}
+			{broken.length === 1 ? 'broken reference' : 'broken references'}
+		</strong>
+		{#each broken as use (use.position)}
+			<button type="button" onclick={() => jump(use.position)}>
+				{use.before}<mark>{use.mark}</mark>{use.after}
+			</button>
+		{/each}
+	</section>
+{/if}
 {#if bibs.length > 1}
 	<label>
 		References block
@@ -89,6 +105,21 @@
 {/if}
 
 <style>
+	section {
+		margin-bottom: 12px;
+		padding-left: 8px;
+		border-left: 2px solid #b3261e;
+	}
+	strong,
+	mark {
+		color: #b3261e;
+	}
+	strong {
+		font-size: 13px;
+	}
+	mark {
+		background: #fdecea;
+	}
 	p,
 	label,
 	select,

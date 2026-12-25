@@ -12,6 +12,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { tableEditing } from '@tiptap/pm/tables';
 import { showDropTarget } from './drop-cursor.js';
 import { formatNumber } from './heading-numbers.svelte.js';
+import { highlightBroken } from './broken-references.js';
 import { highlightMatches } from './find.js';
 import { foldSections } from './folding.js';
 import { preparePaste } from './clipboard.js';
@@ -66,6 +67,7 @@ export const editing = Extension.create({
 			history(),
 			tableEditing(),
 			highlightMatches(),
+			highlightBroken(),
 			foldSections(),
 			...showDropTarget(),
 			new Plugin<DecorationSet>({

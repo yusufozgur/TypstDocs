@@ -29,7 +29,17 @@ function describeFailure(error: unknown) {
 	if (code === 'ENOENT') return 'Typst is not installed.';
 	if (killed) return 'Typesetting took too long.';
 	const reasons = stderr?.match(/^error: .*/gmu);
-	return reasons ? 'Typesetting failed. ' + reasons.join('\n') : 'Typesetting failed.';
+	if (!reasons) return 'Typesetting failed.';
+	const broken = reasons.some((reason) =>
+		/citation key .* is not present|label .* does not exist|does not contain a bibliography/u.test(
+			reason
+		)
+	);
+	return (
+		(broken
+			? 'Some references are broken. The editor highlights them in red. '
+			: 'Typesetting failed. ') + reasons.join('\n')
+	);
 }
 
 async function renderEquation(request: Request, compile: Compile) {

@@ -27,3 +27,16 @@ test('says why a manuscript cannot be exported', async () => {
 	expect(await answer(document)).toEqual([422, 'Add an image to the empty figure.']);
 	expect(await answer({ ...document, schemaVersion: 0 })).toEqual([400, 'Invalid manuscript.']);
 });
+
+test('points to the highlighted references when Typst cannot find one', async () => {
+	const stderr = 'error: citation key `gone` is not present in the bibliography\n';
+	const response = await publish(
+		new Request('http://localhost/api/publish?format=pdf', {
+			method: 'POST',
+			body: JSON.stringify(createDocument())
+		}),
+		{ ...services, compile: () => Promise.reject(Object.assign(new Error(), { stderr })) }
+	);
+	expect(response.status).toBe(422);
+	expect(await response.text()).toContain('Some references are broken.');
+});

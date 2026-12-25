@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Editor } from '@tiptap/core';
 	import type { Node } from '@tiptap/pm/model';
 	import type { Citation } from '#lib/document/academic.js';
@@ -11,7 +12,8 @@
 		position,
 		citation,
 		writable,
-		update
+		update,
+		children
 	}: {
 		editor: Editor;
 		document: Node;
@@ -19,10 +21,12 @@
 		citation: Citation;
 		writable: boolean;
 		update: (attrs: Partial<Citation>) => void;
+		children?: Snippet;
 	} = $props();
 </script>
 
 <SideCard label="Citation" {editor} {document} {position}>
+	{@render children?.()}
 	<Choice
 		label="Citation form"
 		options={[

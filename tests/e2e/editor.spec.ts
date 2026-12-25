@@ -1396,3 +1396,91 @@ test('shows working keyboard shortcuts in the toolbar tooltips', async ({ page }
 		await rm(path, { force: true });
 	}
 });
+
+test('highlights broken citations and cross-references until they are replaced', async ({
+	page
+}) => {
+	const base = 'test-' + randomUUID();
+	const path = base + '.typdoc';
+	const bib = base + '.bib';
+	const entry = (key: string) =>
+		'@book{' + key + ', title={A Book}, author={Test, Al}, year={2020}}\n';
+	const cite = (key: string) => ({
+		type: 'citation',
+		attrs: { key, form: 'parenthetical', supplement: '' }
+	});
+	const refer = (target: string) => ({ type: 'crossReference', attrs: { target } });
+	const heading = (id: string, text: string) => ({
+		type: 'heading',
+		attrs: { id, level: 1 },
+		content: [{ type: 'text', text }]
+	});
+	const manuscript = {
+		schemaVersion: 7,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 10 } },
+		content: {
+			type: 'doc',
+			content: [
+				heading('one', 'First'),
+				heading('two', 'Second'),
+				{ type: 'paragraph', content: [cite('old'), cite('old'), cite('kept'), refer('two')] },
+				{ type: 'bibliography', attrs: { files: [bib] } }
+			]
+		}
+	};
+	try {
+		await writeFile(bib, entry('old') + entry('kept'));
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/');
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await expect(body.getByRole('listitem')).toHaveCount(2);
+		const broken = body.locator('.broken-reference');
+		await expect(broken).toHaveCount(0);
+
+		// Another program renames the entry.
+		await writeFile(bib, entry('new') + entry('kept'));
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		await expect(broken).toHaveText(['[old]', '[old]']);
+		await body.getByText('Second', { exact: true }).click({ clickCount: 3 });
+		await page.keyboard.press('Backspace');
+		await page.keyboard.press('Backspace');
+		await expect(broken).toHaveCount(3);
+
+		const pane = page.getByRole('complementary', { name: 'Right sidebar' });
+		await pane.getByRole('tab', { name: 'References' }).click();
+		const list = pane.getByRole('region', { name: 'Broken references' });
+		await expect(list).toContainText('3 broken references');
+		await list.getByRole('button').first().click();
+		const citation = page.getByRole('group', { name: 'Citation', exact: true });
+		await expect(citation).toContainText('no entry “old”');
+		await citation.getByLabel('Replace everywhere with').selectOption('new');
+		await expect(broken).toHaveCount(1);
+		await expect(body.locator('[data-kind="citation"]')).toHaveText(['[new]', '[new]', '[kept]']);
+		await expect(citation).not.toContainText('no entry');
+
+		await list.getByRole('button').click();
+		const reference = page.getByRole('group', { name: 'Cross-reference', exact: true });
+		await reference.getByLabel('Replace everywhere with').selectOption('First');
+		await expect(broken).toHaveCount(0);
+		await expect(list).toHaveCount(0);
+		await expect(body.locator('[data-kind="crossReference"]')).toHaveAttribute(
+			'data-reference-title',
+			'[First]'
+		);
+
+		// One undo brings back both citations that were replaced together.
+		await page.keyboard.press('Control+z');
+		await page.keyboard.press('Control+z');
+		await expect(broken).toHaveCount(3);
+
+		// A file that cannot be read says nothing about its keys.
+		await rm(bib);
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		await expect(broken).toHaveCount(1);
+	} finally {
+		for (const file of [path, bib]) await rm(file, { force: true });
+	}
+});

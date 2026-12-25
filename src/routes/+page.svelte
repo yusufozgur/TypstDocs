@@ -40,6 +40,7 @@
 	let split = $state('');
 	let secondary = $state(false);
 	let bibs = $state.raw<string[]>([]);
+	let broken = $state.raw<Use[]>([]);
 	let bibVersion = $state(0);
 	let sourceImages = $state<string[]>([]);
 	let moving = '';
@@ -331,6 +332,7 @@
 		{:else if tab === 1 && (secondary ? split : active).endsWith('.typdoc')}<References
 				path={secondary ? split : active}
 				{bibs}
+				{broken}
 				{bibVersion}
 				{uses}
 				{jump}
@@ -405,7 +407,7 @@
 						workspaceId={data.workspaceId}
 						active={active === path && !secondary}
 						{bibVersion}
-						onrefs={(value: string[]) => (bibs = value)}
+						onrefs={(value: string[], invalid: Use[]) => ([bibs, broken] = [value, invalid])}
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}
 						onoutline={(items: Section[], cited: Record<string, Use[]>) =>
@@ -448,7 +450,7 @@
 						onsettings={(value: typeof settings) => (settings = value)}
 						oncomments={(value: typeof commentary) => (commentary = value)}
 						{bibVersion}
-						onrefs={(value: string[]) => (bibs = value)}
+						onrefs={(value: string[], invalid: Use[]) => ([bibs, broken] = [value, invalid])}
 						onbibchange={() => (bibVersion += 1)}
 						onfileschange={() => explorer.refresh()}
 						bind:this={second}
