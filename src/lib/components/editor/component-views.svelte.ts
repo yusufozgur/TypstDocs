@@ -16,6 +16,7 @@ import type { Panel } from '#lib/document/typdoc.generated.js';
 import type { BibSources } from './bib-sources.svelte.js';
 import type { ManuscriptSession } from './session.svelte.js';
 import type { Section } from './extensions.js';
+import { continueAfter } from './structure-commands.js';
 
 type Fields = {
 	attrs: () => Attrs;
@@ -58,8 +59,7 @@ function componentView(
 			leave() {
 				const position = getPos();
 				if (position === undefined) return;
-				const after = view.state.doc.resolve(position + node.nodeSize);
-				view.dispatch(view.state.tr.setSelection(Selection.near(after)));
+				continueAfter(position + node.nodeSize)(view.state, view.dispatch, view);
 				view.focus();
 			},
 			undo: (again) => void (again ? redo : undo)(view.state, view.dispatch),
@@ -153,10 +153,15 @@ export function componentViews(
 		equation: equationView,
 		inlineEquation: equationView,
 		table: tableView(session),
-		authors: componentView((target, { setAuthors, undo }) =>
+		authors: componentView((target, { setAuthors, leave, undo }) =>
 			mount(AuthorsBlock, {
 				target,
-				props: { session, undo, update: (names: string) => setAuthors(session.authors, names) }
+				props: {
+					session,
+					leave,
+					undo,
+					update: (names: string) => setAuthors(session.authors, names)
+				}
 			})
 		),
 		contents: componentView((target) =>

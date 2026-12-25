@@ -1277,3 +1277,86 @@ test('moves a list item out with Backspace, then joins it to the list above', as
 		await rm(path, { force: true });
 	}
 });
+
+test('starts a line after the last block with Tab or the arrow keys', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const paragraph = (text: string) => ({
+		type: 'paragraph',
+		content: [{ type: 'text', text }]
+	});
+	const cell = {
+		type: 'tableCell',
+		attrs: { colspan: 1, rowspan: 1, colwidth: null },
+		content: [paragraph('Cell')]
+	};
+	const open = async (...content: object[]) => {
+		await writeFile(
+			path,
+			JSON.stringify({
+				schemaVersion: 7,
+				metadata: { authors: ['Ada', 'Grace'], language: 'en' },
+				publication: { template: 'preprint', options: { fontSize: 10 } },
+				content: { type: 'doc', content }
+			})
+		);
+		await page.goto('/');
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		await expect(page.getByLabel('Manuscript body')).toBeEditable();
+	};
+	const close = async () => {
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		await page.getByLabel('Close ' + path).click();
+		await expect(page.getByLabel('Manuscript body')).toHaveCount(0);
+	};
+	const body = page.getByLabel('Manuscript body');
+	const authors = page.getByRole('textbox', { name: 'Authors', exact: true });
+	try {
+		for (const key of ['Tab', 'ArrowRight', 'ArrowDown']) {
+			await open({ type: 'authors' });
+			await authors.click();
+			await authors.press('Control+Home');
+			if (key !== 'Tab') {
+				// The arrow keys still move between the names.
+				await authors.press(key);
+				await expect(authors).toBeFocused();
+				await authors.press('Control+End');
+			}
+			await authors.press(key);
+			await page.keyboard.type('Below');
+			await expect(body.locator('[data-kind="authors"] + p')).toHaveText('Below');
+			await expect(authors).toHaveValue('Ada\nGrace');
+			// The next time, the cursor moves to the line that is there.
+			await authors.press('Control+End');
+			await authors.press(key);
+			await page.keyboard.type('Now ');
+			await expect(body.locator(':scope > p')).toHaveText(['Now Below']);
+			await close();
+		}
+		for (const key of ['Tab', 'ArrowRight', 'ArrowDown']) {
+			await open({ type: 'equation', attrs: { id: 'sum', source: 'x' } });
+			await body.locator('[data-kind="equation"]').click();
+			await page.keyboard.press(key);
+			await page.keyboard.type('Below');
+			await expect(body.locator('[data-kind="equation"] + p')).toHaveText('Below');
+			await close();
+		}
+		await open({
+			type: 'table',
+			attrs: { id: 'table', caption: '' },
+			content: [
+				{ type: 'tableRow', content: [cell, cell] },
+				{ type: 'tableRow', content: [cell, cell] }
+			]
+		});
+		await body.locator('td').first().click();
+		await page.keyboard.press('ArrowDown');
+		await expect(body.locator(':scope > p')).toHaveCount(0);
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.type('Below');
+		await expect(body.locator(':scope > p')).toHaveText(['Below']);
+		await expect(body.locator('td')).toHaveText(['Cell', 'Cell', 'Cell', 'Cell']);
+		await close();
+	} finally {
+		await rm(path, { force: true });
+	}
+});

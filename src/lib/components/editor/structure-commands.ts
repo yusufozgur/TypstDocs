@@ -1,5 +1,6 @@
 import type { Editor } from '@tiptap/core';
 import { exitCode, joinTextblockBackward } from '@tiptap/pm/commands';
+import { closeHistory } from '@tiptap/pm/history';
 import { liftListItem, sinkListItem, splitListItem, wrapInList } from '@tiptap/pm/schema-list';
 import {
 	addColumnAfter,
@@ -10,7 +11,7 @@ import {
 	goToNextCell,
 	toggleHeaderRow
 } from '@tiptap/pm/tables';
-import type { Command } from '@tiptap/pm/state';
+import { NodeSelection, Selection, TextSelection, type Command } from '@tiptap/pm/state';
 
 export function run(editor: Editor, command: Command) {
 	if (!editor.isEditable) return false;
@@ -47,6 +48,44 @@ const backspaceInList: Command = (state, dispatch, view) => {
 		joinTextblockBackward(state, dispatch, view)
 	);
 };
+
+/** Moves the cursor behind a top-level block that ends at this position. Adds a line if it is the last. */
+export function continueAfter(end: number): Command {
+	return (state, dispatch, view) => {
+		const tr = state.tr;
+		if (end < state.doc.content.size || (view && !view.editable))
+			tr.setSelection(Selection.near(state.doc.resolve(end)));
+		else {
+			closeHistory(tr).insert(end, state.schema.nodes.paragraph.create());
+			tr.setSelection(TextSelection.create(tr.doc, end + 1));
+		}
+		dispatch?.(tr.scrollIntoView());
+		return true;
+	};
+}
+
+/** Adds a line after a last block that offers no other way to continue below it. */
+function leaveLastBlock(key: 'Tab' | 'ArrowRight' | 'ArrowDown'): Command {
+	return (state, dispatch, view) => {
+		const { doc, selection } = state;
+		const { $from, empty } = selection;
+		const end = doc.content.size;
+		const leave = continueAfter(end);
+		if (selection instanceof NodeSelection)
+			return $from.depth === 0 && selection.to === end && leave(state, dispatch, view);
+		const last = doc.lastChild;
+		if (key === 'Tab' || !empty || !last || !$from.depth || $from.after(1) !== end) return false;
+		if (!['abstract', 'blockquote', 'codeBlock', 'table'].includes(last.type.name)) return false;
+		if (key === 'ArrowRight')
+			return $from.pos === Selection.atEnd(doc).to && leave(state, dispatch, view);
+		for (let depth = 1; depth < $from.depth; depth++) {
+			const node = $from.node(depth);
+			// Every cell of the last row is at the bottom.
+			if (node.type.name !== 'tableRow' && $from.index(depth) < node.childCount - 1) return false;
+		}
+		return !!view?.endOfTextblock('down') && leave(state, dispatch, view);
+	};
+}
 
 export const tableActions = {
 	'Add row': addRowAfter,
@@ -88,7 +127,12 @@ export function structureShortcuts(editor: Editor) {
 		'Mod-Alt-0': () => editor.isEditable && editor.commands.setParagraph(),
 		Enter: () => run(editor, splitListItem(item)),
 		'Mod-Enter': () => run(editor, exitCode),
-		Tab: () => run(editor, goToNextCell(1)) || run(editor, sinkListItem(item)),
+		ArrowRight: () => run(editor, leaveLastBlock('ArrowRight')),
+		ArrowDown: () => run(editor, leaveLastBlock('ArrowDown')),
+		Tab: () =>
+			run(editor, goToNextCell(1)) ||
+			run(editor, sinkListItem(item)) ||
+			run(editor, leaveLastBlock('Tab')),
 		'Shift-Tab': () => run(editor, goToNextCell(-1)) || run(editor, liftListItem(item))
 	};
 }

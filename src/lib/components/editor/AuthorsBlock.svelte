@@ -3,14 +3,32 @@
 	let {
 		session,
 		update,
+		leave,
 		undo
 	}: {
 		session: ManuscriptSession;
 		update: (authors: string) => void;
+		leave: () => void;
 		undo: (redo: boolean) => void;
 	} = $props();
 
+	// Tab, and an arrow key that has nowhere left to go, continue below the names.
+	function leaves(event: KeyboardEvent) {
+		if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing)
+			return false;
+		const { value, selectionStart, selectionEnd } = event.currentTarget as HTMLTextAreaElement;
+		if (event.key === 'Tab') return !!session.token;
+		if (selectionStart !== selectionEnd) return false;
+		if (event.key === 'ArrowRight') return selectionEnd === value.length;
+		return event.key === 'ArrowDown' && !value.includes('\n', selectionEnd);
+	}
+
 	function shortcut(event: KeyboardEvent) {
+		if (leaves(event)) {
+			event.preventDefault();
+			leave();
+			return;
+		}
 		const key = event.key.toLowerCase();
 		if (!(event.ctrlKey || event.metaKey) || (key !== 'z' && key !== 'y')) return;
 		event.preventDefault();
