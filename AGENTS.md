@@ -40,3 +40,5 @@ Node, pnpm and Typst come from the Nix shell. Run everything as `nix develop -c 
 - Prefer built-ins and existing dependencies. A new or updated package must be at least seven days
   old. Review it, its install scripts and its transitive dependencies before running it, and
   report what you could not verify.
+- Give each revision you make a one-line description with `jj describe`. Start a new revision with
+  `jj new` for unrelated work.
