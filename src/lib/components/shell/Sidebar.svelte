@@ -70,10 +70,10 @@
 				}}
 			>
 				<Icon name={icon} size={18} />
-				{#if selected === i}{name}{/if}
 			</button>
 		{/each}
 	</div>
+	<h2>{tabs[selected]?.name}</h2>
 	<div role="tabpanel" tabindex="0" id={side + '-panel'} aria-labelledby={side + selected}>
 		{@render children(selected)}
 	</div>
@@ -117,21 +117,24 @@
 	}
 	.tabs {
 		display: flex;
-		gap: 4px;
-		padding: 0 12px;
+		padding: 0 8px;
 		border-bottom: 1px solid var(--line);
 		min-height: 45px;
 		flex: none;
 	}
+	h2 {
+		flex: none;
+		padding: 16px 16px 0;
+		font-size: 14px;
+		font-weight: 700;
+	}
 	button {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		font-size: 12px;
+		display: grid;
+		place-items: center;
+		width: 38px;
 		color: var(--muted);
-		font-weight: 500;
 		border-bottom: 2px solid transparent;
-		padding: 2px 8px 0;
+		padding-top: 2px;
 	}
 	button[aria-selected='true'],
 	button:hover {
@@ -143,7 +146,7 @@
 	[role='tabpanel'] {
 		overflow: auto;
 		flex: 1;
-		padding: 20px 16px;
+		padding: 12px 16px 20px;
 	}
 	.splitter {
 		position: absolute;
