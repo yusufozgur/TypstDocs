@@ -82,8 +82,12 @@ export const editing = Extension.create({
 			}),
 			new Plugin({
 				props: {
-					// Keyboards on a screen do not send a keypress.
 					handleDOMEvents: {
+						// Clicking a block would let the browser focus the editor and scroll to the old cursor.
+						mousedown(view) {
+							if (view.editable && !view.hasFocus()) view.focus();
+						},
+						// Keyboards on a screen do not send a keypress.
 						keypress: (view, event) => !event.ctrlKey && !event.metaKey && keepSelectedItem(view),
 						compositionstart: keepSelectedItem,
 						beforeinput: (view, event) => event.inputType === 'insertText' && keepSelectedItem(view)

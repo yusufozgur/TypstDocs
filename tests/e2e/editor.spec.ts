@@ -379,6 +379,42 @@ test('autosaves and fences the prior writer after takeover', async ({ page, cont
 	}
 });
 
+test('keeps the scroll position when the first click is on an equation', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const paragraphs = Array.from({ length: 80 }, (_, i) => ({
+		type: 'paragraph',
+		content: [{ type: 'text', text: 'Paragraph ' + i }]
+	}));
+	const manuscript = {
+		schemaVersion: 6,
+		metadata: { authors: ['You'], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 10 } },
+		content: {
+			type: 'doc',
+			content: [
+				...paragraphs,
+				{ type: 'equation', attrs: { id: 'sum', source: 'x + y' } },
+				...paragraphs
+			]
+		}
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/');
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		const equation = page.getByLabel('Manuscript body').locator('[data-kind="equation"]');
+		await expect(page.getByAltText('x + y')).toBeVisible();
+		await equation.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+		const before = (await equation.boundingBox())!;
+		// The browser scrolls while the button is down, which an instant click skips.
+		await equation.click({ delay: 100 });
+		await expect(page.getByLabel('Typst math')).toBeVisible();
+		expect(Math.abs((await equation.boundingBox())!.y - before.y)).toBeLessThan(2);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('inserts a rendered equation, reopens it and typesets the result', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
