@@ -3,7 +3,7 @@ import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 
-const root = join(import.meta.dirname, '../dist/web');
+const root = process.argv[3] ?? join(import.meta.dirname, '../dist/web');
 const base = '/TypstDocs/';
 const port = Number(process.argv[2] ?? 4174);
 const types: Record<string, string> = {

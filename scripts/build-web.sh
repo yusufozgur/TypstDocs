@@ -5,6 +5,9 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 typst=${TYPST_WEB:-$(nix build .#typst-web --no-link --print-out-paths)}
 
+# The app shows the date of its last change.
+VITE_VERSION_DATE=$(git log -1 --format=%cI 2>/dev/null || true)
+export VITE_VERSION_DATE
 VITE_BROWSER_ONLY=true pnpm exec vite build
 mkdir dist/web/typst
 cp -R --no-preserve=mode "$typst"/. dist/web/typst/

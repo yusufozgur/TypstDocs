@@ -5,8 +5,27 @@
 	import { uploadPath } from '#lib/browser/upload.js';
 	import { request } from '#lib/request.js';
 
-	let { onupload, onremove }: { onupload: () => void; onremove: (path: string) => Promise<void> } =
-		$props();
+	let {
+		onupload,
+		onremove,
+		onsave
+	}: {
+		onupload: () => void;
+		onremove: (path: string) => Promise<void>;
+		onsave: () => Promise<void>;
+	} = $props();
+	const versionDate = import.meta.env.VITE_VERSION_DATE as string | undefined;
+	let updateProblem = $state('');
+
+	async function update() {
+		updateProblem = '';
+		try {
+			await onsave();
+			await installation.update();
+		} catch (error) {
+			updateProblem = error instanceof Error ? error.message : String(error);
+		}
+	}
 	let files = $state<HTMLInputElement>();
 	let folder = $state<HTMLInputElement>();
 	let busy = $state(false);
@@ -103,14 +122,35 @@
 	{#each problems as problem (problem)}<p role="alert">{problem}</p>{/each}
 </section>
 
-{#if installation.available || installation.offline}
+{#if installation.available || installation.offline || installation.progress !== undefined || versionDate}
 	<section aria-labelledby="install-app">
-		<h3 id="install-app">Install</h3>
+		<h3 id="install-app">Install and updates</h3>
 		{#if installation.available}
 			<p>Install TypstDocs to open it from your home screen or desktop, like other apps.</p>
 			<button type="button" onclick={() => void installation.install()}>Install app</button>
 		{/if}
+		{#if installation.updateReady}
+			<p>
+				<strong>An update is ready.</strong> It starts when you close every TypstDocs window, or now.
+			</p>
+			<button type="button" onclick={() => void update()}>Update now</button>
+			{#if updateProblem}<p role="alert">{updateProblem}</p>{/if}
+		{:else if installation.progress !== undefined}
+			<p>
+				{installation.updating ? 'Downloading update…' : 'Downloading for offline use…'}
+				{installation.progress}%
+			</p>
+			<progress max="100" value={installation.progress} aria-label="Download"></progress>
+		{/if}
 		{#if installation.offline}<p>TypstDocs is ready to use offline.</p>{/if}
+		{#if versionDate}
+			<p>
+				Version of {new Date(versionDate).toLocaleString(undefined, {
+					dateStyle: 'medium',
+					timeStyle: 'short'
+				})}
+			</p>
+		{/if}
 	</section>
 {/if}
 
@@ -136,6 +176,10 @@
 	strong {
 		font-weight: 600;
 		color: var(--accent);
+	}
+	progress {
+		width: 100%;
+		accent-color: var(--accent);
 	}
 	a {
 		color: var(--accent);

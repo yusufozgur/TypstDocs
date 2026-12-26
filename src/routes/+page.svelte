@@ -82,6 +82,7 @@
 	type EditorHandle = {
 		insert: (name: string, value?: string) => void;
 		close: () => Promise<boolean>;
+		save: () => Promise<boolean>;
 		prepareMove: () => Promise<boolean>;
 		jump: (position: number) => void;
 	};
@@ -144,6 +145,13 @@
 				action();
 			}
 		};
+	}
+	async function saveAll() {
+		for (const path of paths) {
+			const file = editors[path] ?? sources[path];
+			if (file && !(await file.save())) throw new Error('Save or close ' + path + ' first.');
+		}
+		if (second && !(await second.save())) throw new Error('Save or close ' + split + ' first.');
 	}
 	async function create(path: string, manuscript: boolean) {
 		if (manuscript) await requestDocument('create', path);
@@ -294,6 +302,7 @@
 	{#if browserOnly}
 		<BrowserStorage
 			onremove={mutate}
+			onsave={saveAll}
 			onupload={() => {
 				void explorer.refresh();
 				bibVersion += 1;

@@ -1,4 +1,6 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { devices, expect, test, type Page } from '@playwright/test';
 
 async function openExample(page: Page) {
@@ -533,6 +535,63 @@ test('can be installed and works without a connection', async ({ page, context }
 	]);
 	expect((await readFile(await pdf.path())).subarray(0, 4).toString()).toBe('%PDF');
 	expect(problems).toEqual([]);
+});
+
+test('downloads an update, then saves and starts it from the only window', async ({
+	page,
+	context
+}, testInfo) => {
+	const site = testInfo.outputPath('site');
+	const address = 'http://127.0.0.1:4175/TypstDocs/';
+	await cp('dist/web', site, { recursive: true });
+	const server = spawn('node', ['scripts/serve-web.ts', '4175', site]);
+	try {
+		await once(server.stdout, 'data');
+		await page.goto(address);
+		await expect(page.getByText('TypstDocs is ready to use offline.')).toBeVisible();
+		await page.reload();
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await expect(page.getByText('Update now')).toHaveCount(0);
+
+		// Publishes a version with another page and one more file.
+		const index = await readFile(site + '/index.html', 'utf8');
+		await writeFile(site + '/index.html', index.replace('<html', '<html data-new'));
+		await writeFile(site + '/extra.bin', Buffer.alloc(20_000_000, 7));
+		await copyFile('pwa/service-worker.js', site + '/service-worker.js');
+		execFileSync('node', ['scripts/write-service-worker.ts', site]);
+		await page.evaluate(() => {
+			const seen: string[] = [];
+			Object.assign(window, { seen });
+			new MutationObserver(() => {
+				const text = /Downloading update…\s+\d+%/.exec(document.body.textContent)?.[0];
+				if (text) seen.push(text);
+			}).observe(document.body, { childList: true, characterData: true, subtree: true });
+			document.dispatchEvent(new Event('visibilitychange'));
+		});
+		const update = page.getByRole('button', { name: 'Update now' });
+		await expect(update).toBeVisible();
+		await expect(page.getByText('Update ready in Files')).toBeVisible();
+		const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+		expect(new Set(seen).size).toBeGreaterThan(1);
+
+		const other = await context.newPage();
+		await other.goto(address);
+		await expect(other.locator('html')).not.toHaveAttribute('data-new');
+		await update.click();
+		await expect(page.getByText('Close the other TypstDocs windows and tabs first.')).toBeVisible();
+		await other.close();
+
+		await body.locator('[data-kind="abstract"]').click();
+		await page.keyboard.type('Kept. ');
+		await update.click();
+		await expect(page.locator('html')).toHaveAttribute('data-new');
+		await expect(body.locator('[data-kind="abstract"]')).toContainText('Kept.');
+		await expect(body).toBeEditable();
+		await expect(update).toHaveCount(0);
+	} finally {
+		server.kill();
+	}
 });
 
 test('uploads a folder without the files of Git', async ({ page }, testInfo) => {

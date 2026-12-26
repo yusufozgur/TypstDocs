@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { installation } from '#lib/browser/install.svelte.js';
 	import { browserOnly } from '#lib/request.js';
 	import { onMount, type Snippet } from 'svelte';
 	import Icon from '#lib/components/editor/Icon.svelte';
@@ -241,7 +242,13 @@
 		{/if}
 	</div>
 	<footer>
-		<span><i></i>{browserOnly ? 'Stored in this browser' : 'Local workspace'}</span>
+		<span>
+			<i></i>{installation.updateReady
+				? 'Update ready in Files'
+				: browserOnly
+					? 'Stored in this browser'
+					: 'Local workspace'}
+		</span>
 		{@render metrics?.()}
 		<span class="hints">
 			Left sidebar <kbd>Alt 1</kbd> Right sidebar <kbd>Alt 2</kbd>

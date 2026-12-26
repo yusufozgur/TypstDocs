@@ -340,6 +340,11 @@
 		return session.close();
 	}
 
+	export async function save() {
+		await session.save();
+		return !session.dirty && !bibSources.dirty;
+	}
+
 	export async function prepareMove() {
 		return !bibSources.dirty && (await session.close(false));
 	}
