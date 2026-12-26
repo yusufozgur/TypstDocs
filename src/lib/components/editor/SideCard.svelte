@@ -68,7 +68,7 @@
 		display: grid;
 		gap: 8px;
 		padding: 8px;
-		background: white;
+		background: var(--panel);
 		border: 1px solid var(--line);
 		border-radius: 5px;
 		box-shadow: 0 2px 8px #0002;

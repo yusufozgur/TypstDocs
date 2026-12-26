@@ -203,6 +203,9 @@
 		opacity: 0.35;
 		mix-blend-mode: multiply;
 	}
+	:global([data-theme='dark']) rect {
+		mix-blend-mode: normal;
+	}
 	.card,
 	.add {
 		position: absolute;
@@ -223,7 +226,7 @@
 		place-items: center;
 		width: 30px;
 		height: 30px;
-		background: white;
+		background: var(--panel);
 		border: 1px solid var(--line);
 		border-radius: 50%;
 		box-shadow: 0 2px 8px #0002;

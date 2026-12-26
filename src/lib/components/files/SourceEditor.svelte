@@ -149,7 +149,7 @@
 		tab-size: 4;
 	}
 	[role='alert'] {
-		background: #fff2e1;
+		background: var(--warning-soft);
 		padding: 8px;
 	}
 </style>

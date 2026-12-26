@@ -35,6 +35,6 @@
 	}
 	[role='alert'] {
 		padding: 12px;
-		background: #fff2e1;
+		background: var(--warning-soft);
 	}
 </style>

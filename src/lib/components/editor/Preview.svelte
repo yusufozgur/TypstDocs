@@ -27,11 +27,15 @@
 		width: 100%;
 		height: calc(100% - 80px);
 		border: 0;
+		/* The export looks the same in dark mode. */
+		color-scheme: light;
 		background: white;
 	}
 	pre {
 		padding: 20px;
 		background: white;
+		color: #262626;
+		filter: var(--drawing);
 		border: 1px solid var(--line);
 		font: 13px/1.6 monospace;
 		white-space: pre-wrap;
@@ -57,6 +61,6 @@
 	}
 	[role='alert'] {
 		padding: 12px;
-		background: #fff2e1;
+		background: var(--warning-soft);
 	}
 </style>

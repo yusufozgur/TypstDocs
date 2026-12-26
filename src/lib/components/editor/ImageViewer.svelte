@@ -99,7 +99,7 @@
 		margin: auto;
 		border: 1px solid var(--line);
 		border-radius: 8px;
-		background: white;
+		background: var(--panel);
 		overflow: hidden;
 	}
 	dialog[open] {
@@ -117,6 +117,7 @@
 		overflow: hidden;
 		cursor: grab;
 		touch-action: none;
+		background: white;
 	}
 	.panning {
 		cursor: grabbing;

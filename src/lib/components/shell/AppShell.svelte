@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { browserOnly } from '#lib/request.js';
 	import { onMount, type Snippet } from 'svelte';
+	import Icon from '#lib/components/editor/Icon.svelte';
+	import { theme } from './theme.svelte.js';
 	import logo from '#lib/assets/favicon.svg';
 	import Sidebar, { type Tab } from './Sidebar.svelte';
 	let {
@@ -97,6 +99,7 @@
 			}
 		}
 	});
+	onMount(() => theme.listen());
 	function shortcut(e: KeyboardEvent) {
 		if (e.key === 'Escape') overlay = null;
 		if (!e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
@@ -145,7 +148,19 @@
 		<img src={logo} width="26" height="26" alt="" />
 		<h1>TypstDocs</h1>
 		<span class="slash">/</span><span class="workspace">{workspace}</span>
-		<div class="controls">{@render control('left')}{@render control('right')}</div>
+		<div class="controls">
+			{@render control('left')}
+			<button
+				type="button"
+				aria-label="Dark mode"
+				aria-pressed={theme.dark}
+				title={theme.dark ? 'Switch to light mode' : 'Switch to dark mode'}
+				onclick={() => theme.toggle()}
+			>
+				<Icon name={theme.dark ? 'sun' : 'moon'} size={20} />
+			</button>
+			{@render control('right')}
+		</div>
 	</header>
 	<div class="body">
 		{#if overlay}<button
@@ -211,6 +226,9 @@
 		padding: 0 16px;
 		gap: 9px;
 		border-bottom: 1px solid var(--line);
+	}
+	img {
+		filter: var(--drawing);
 	}
 	h1 {
 		font-size: 17px;

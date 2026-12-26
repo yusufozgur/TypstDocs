@@ -223,7 +223,7 @@
 				{#if folder}
 					<path
 						stroke="var(--accent)"
-						fill="#fff"
+						fill="var(--panel)"
 						d="M2 7V5a1 1 0 011-1h6l3 3h9a1 1 0 011 1v11a1 1 0 01-1 1H3a1 1 0 01-1-1ZM2 9h20"
 					/>
 				{:else if image}

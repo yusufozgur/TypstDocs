@@ -509,9 +509,11 @@
 	}
 	.sheet :global(.match) {
 		background: #ffe9a8;
+		color: black;
 	}
 	.sheet :global(.current-match) {
 		background: #ffb84d;
+		color: black;
 		outline: 1px solid #b36b00;
 	}
 	.sheet :global([data-kind]:not([data-kind='title'])) {
@@ -520,7 +522,7 @@
 		margin: 10px 0;
 	}
 	.comments .sheet :global([data-comment]) {
-		background: #fff3c4;
+		background: var(--commented);
 	}
 	.sheet :global(.ProseMirror-selectednode) {
 		outline: 2px solid var(--accent);
@@ -534,9 +536,9 @@
 		font-size: 0.85em;
 	}
 	.sheet :global(.tiptap span[data-kind].broken-reference) {
-		border-color: #b3261e;
-		background: #fdecea;
-		color: #b3261e;
+		border-color: var(--danger);
+		background: var(--danger-soft);
+		color: var(--danger);
 		text-decoration: underline wavy;
 	}
 	.sheet :global(.tiptap span[data-kind='inlineEquation']) {
@@ -559,7 +561,7 @@
 		outline: 2px dashed var(--accent);
 	}
 	.sheet :global(.tiptap .problem) {
-		color: #b3261e;
+		color: var(--danger);
 		font: 12px system-ui;
 	}
 	/* The equation's card shows the problem during editing. */
@@ -579,7 +581,7 @@
 		position: relative;
 		width: var(--sheet);
 		margin: 8px 0 0 calc((100cqi - var(--sheet)) / 2 * (1 + var(--shift)));
-		background: white;
+		background: var(--panel);
 		border: 1px solid var(--line);
 		padding: calc(clamp(20px, 5vw, 72px) * var(--zoom));
 	}
@@ -615,7 +617,7 @@
 			left: calc(100% + var(--pad) + var(--gap));
 			width: var(--side);
 			margin: var(--shift, 0px) 0 0;
-			background: white;
+			background: var(--panel);
 		}
 		/* A line across the text marks the figure's position. */
 		.aside .sheet :global(figure[data-kind='figure']::before),
@@ -628,11 +630,11 @@
 		}
 		.aside .sheet :global(figure[data-kind='figure']::before) {
 			width: calc(var(--sheet) - var(--pad) + var(--gap));
-			border-top: 1px solid #aaa;
+			border-top: 1px solid var(--guide);
 		}
 		.aside .sheet :global(figure[data-kind='figure']::after) {
 			height: calc(var(--shift, 0px) + 1px);
-			border-left: 1px solid #aaa;
+			border-left: 1px solid var(--guide);
 		}
 	}
 	.sheet :global(.tiptap) {
@@ -808,6 +810,9 @@
 	.sheet :global(.tiptap .selectedCell) {
 		background: var(--selected);
 	}
+	.sheet :global(.tiptap :is([data-kind='equation'], [data-kind='inlineEquation']) img) {
+		filter: var(--drawing);
+	}
 	.sheet :global(.tiptap [data-kind='inlineEquation'] img) {
 		display: inline-block;
 		vertical-align: middle;
@@ -817,6 +822,6 @@
 	}
 	[role='alert'] {
 		padding: 12px;
-		background: #fff2e1;
+		background: var(--warning-soft);
 	}
 </style>

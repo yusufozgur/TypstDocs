@@ -201,6 +201,8 @@
 	img {
 		width: 100%;
 		cursor: zoom-in;
+		/* Plots without a background need a light one in dark mode too. */
+		background: white;
 	}
 	.controls {
 		position: absolute;
@@ -209,7 +211,7 @@
 		display: flex;
 		border: 1px solid var(--line);
 		border-radius: 4px;
-		background: white;
+		background: var(--panel);
 	}
 	button {
 		min-width: 20px;
@@ -248,7 +250,7 @@
 		bottom: -4px;
 		width: 12px;
 		height: 12px;
-		border: 2px solid white;
+		border: 2px solid var(--panel);
 		border-radius: 3px;
 		background: var(--accent);
 		cursor: nwse-resize;

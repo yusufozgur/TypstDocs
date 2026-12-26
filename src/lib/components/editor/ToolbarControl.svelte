@@ -131,7 +131,7 @@
 	}
 	.modes .current {
 		background: var(--accent);
-		color: white;
+		color: var(--panel);
 	}
 	.symbol {
 		font-size: 15px;
@@ -167,7 +167,7 @@
 		padding: 3px 7px;
 		border-radius: 4px;
 		background: var(--accent);
-		color: white;
+		color: var(--panel);
 		font-size: 12px;
 		text-align: center;
 		pointer-events: none;

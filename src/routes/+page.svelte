@@ -461,7 +461,7 @@
 	{#if !active && !split}
 		<section>
 			<svg width="184" height="126" viewBox="0 0 184 126" fill="none" aria-hidden="true">
-				<ellipse cx="92" cy="109" rx="79" ry="6" fill="#f1f1f1" />
+				<ellipse cx="92" cy="109" rx="79" ry="6" fill="var(--hover)" />
 				<g stroke="#666" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
 					<path
 						fill="#e4e4e4"
@@ -514,7 +514,7 @@
 	section {
 		width: min(100%, 740px);
 		flex: 1;
-		background: white;
+		background: var(--panel);
 		border: 1px solid var(--line);
 		box-shadow: 0 2px 5px #00000007;
 		display: flex;
@@ -582,7 +582,7 @@
 		align-items: center;
 	}
 	nav {
-		background: white;
+		background: var(--panel);
 		width: 100%;
 		border-bottom: 1px solid var(--line);
 		overflow: auto;

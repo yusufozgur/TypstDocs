@@ -264,7 +264,7 @@
 		padding: 0 12px;
 		border-radius: 5px;
 		background: var(--accent);
-		color: white;
+		color: var(--panel);
 		font-weight: 600;
 	}
 	.take-control:hover {

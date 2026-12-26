@@ -108,17 +108,17 @@
 	section {
 		margin-bottom: 12px;
 		padding-left: 8px;
-		border-left: 2px solid #b3261e;
+		border-left: 2px solid var(--danger);
 	}
 	strong,
 	mark {
-		color: #b3261e;
+		color: var(--danger);
 	}
 	strong {
 		font-size: 13px;
 	}
 	mark {
-		background: #fdecea;
+		background: var(--danger-soft);
 	}
 	p,
 	label,
@@ -139,7 +139,7 @@
 	select,
 	input {
 		border: 1px solid var(--line);
-		background: white;
+		background: var(--panel);
 		border-radius: 4px;
 		margin-bottom: 6px;
 	}

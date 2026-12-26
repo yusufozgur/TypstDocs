@@ -122,7 +122,7 @@
 		flex-wrap: wrap;
 		gap: 8px;
 		padding: 6px 8px;
-		background: white;
+		background: var(--panel);
 		border: 1px solid var(--line);
 		border-top: 0;
 		font-size: 13px;

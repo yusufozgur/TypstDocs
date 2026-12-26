@@ -45,7 +45,7 @@
 	}
 	button[aria-pressed='true'] {
 		background: var(--accent);
-		color: white;
+		color: var(--panel);
 	}
 	button:disabled {
 		opacity: 0.5;

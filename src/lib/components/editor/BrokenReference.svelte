@@ -30,7 +30,7 @@
 
 <style>
 	.problem {
-		color: #b3261e;
+		color: var(--danger);
 		overflow-wrap: anywhere;
 	}
 	label {
@@ -40,8 +40,8 @@
 		width: 100%;
 		margin-top: 4px;
 		padding: 6px;
-		color: black;
-		background: white;
+		color: var(--ink);
+		background: var(--panel);
 		border: 1px solid var(--line);
 		border-radius: 4px;
 	}

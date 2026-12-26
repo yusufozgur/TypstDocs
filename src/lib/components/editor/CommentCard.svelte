@@ -63,7 +63,7 @@
 		align-items: start;
 		gap: 2px;
 		padding: 4px;
-		background: white;
+		background: var(--panel);
 		border: 1px solid var(--line);
 		border-radius: 5px;
 		font-size: 12px;

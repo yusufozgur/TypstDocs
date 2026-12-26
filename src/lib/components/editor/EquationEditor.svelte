@@ -90,13 +90,13 @@
 		min-height: 5.5em;
 	}
 	textarea[aria-invalid='true'] {
-		border-color: #b3261e;
+		border-color: var(--danger);
 	}
 	p {
 		color: var(--muted);
 	}
 	.problem {
-		color: #b3261e;
+		color: var(--danger);
 		white-space: pre-line;
 		overflow-wrap: anywhere;
 	}

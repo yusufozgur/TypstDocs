@@ -31,6 +31,7 @@
 		margin: auto;
 		max-height: 100%;
 		object-fit: contain;
+		background: white;
 	}
 	.actual {
 		max-width: none;
