@@ -12,6 +12,10 @@ You can **[try the demo in your
 browser](https://yusufozgur.github.io/TypstDocs/?open=example.typdoc)**, no
 installation is required for the demo.
 
+To install it as an app on a phone or computer, open the site and choose
+"Install app" below the file list or in the browser's menu. It also works without
+a connection once the site says that it is ready to use offline.
+
 <img src="docs/typstdocs-editor.png" alt="TypstDocs editor showing the first and second halves of the example manuscript" width="840">
 
 Figure 1: TypstDocs, editor mode.
@@ -74,10 +78,6 @@ TYPSTDOCS_WORKSPACE=TARGET_PATH nix develop -c pnpm dev
 TypstDocs can also run as a website without a server. Typst then runs in the
 browser, and files are stored only in that browser, so download a copy of your
 work.
-
-To install it on a phone or computer, open the site and choose "Install app" in
-the file list or in the browser's menu. After the first visit it also works
-without a connection. The file list says when it is ready.
 
 ```sh
 nix develop -c pnpm build:web

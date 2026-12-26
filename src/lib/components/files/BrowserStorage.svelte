@@ -1,14 +1,43 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { download } from '#lib/components/editor/download.js';
 	import { installation } from '#lib/browser/install.svelte.js';
 	import { uploadPath } from '#lib/browser/upload.js';
 	import { request } from '#lib/request.js';
 
-	let { onupload }: { onupload: () => void } = $props();
+	let { onupload, onremove }: { onupload: () => void; onremove: (path: string) => Promise<void> } =
+		$props();
 	let files = $state<HTMLInputElement>();
 	let folder = $state<HTMLInputElement>();
 	let busy = $state(false);
 	let problems = $state.raw<string[]>([]);
+	let examples = $state.raw<string[]>([]);
+
+	async function findExamples() {
+		const response = await request('/api/examples');
+		examples = response.ok ? ((await response.json()) as string[]) : [];
+	}
+	onMount(() => void findExamples());
+
+	async function removeExamples() {
+		busy = true;
+		problems = [];
+		// The author may have edited them since the button appeared.
+		await findExamples();
+		if (examples.length && confirm('Move ' + examples.join(', ') + ' to the workspace trash?'))
+			for (const path of examples) {
+				try {
+					await onremove(path);
+				} catch (error) {
+					problems = [path + ': ' + (error instanceof Error ? error.message : String(error))];
+					// The files after the manuscript belong to it.
+					break;
+				}
+			}
+		await findExamples();
+		busy = false;
+		onupload();
+	}
 
 	async function upload(input: HTMLInputElement) {
 		busy = true;
@@ -38,7 +67,8 @@
 	}
 </script>
 
-<section aria-label="Browser storage">
+<section aria-labelledby="stored-files">
+	<h3 id="stored-files">Your files</h3>
 	<p>
 		<strong>Your files are stored only in this browser.</strong> Clearing its site data deletes
 		them, so download a copy of your work. For long-term work, use the
@@ -46,13 +76,14 @@
 			local build
 		</a>, which keeps your files on your computer.
 	</p>
-	{#if installation.available}
-		<button type="button" onclick={() => void installation.install()}>Install app</button>
-	{/if}
-	{#if installation.offline}<p>TypstDocs is ready to use offline.</p>{/if}
-	<button type="button" disabled={busy} onclick={() => void backUp()}>Download everything</button>
 	<button type="button" disabled={busy} onclick={() => files?.click()}>Upload files</button>
 	<button type="button" disabled={busy} onclick={() => folder?.click()}>Upload a folder</button>
+	<button type="button" disabled={busy} onclick={() => void backUp()}>Download everything</button>
+	{#if examples.length}
+		<button type="button" disabled={busy} onclick={() => void removeExamples()}>
+			Remove example files
+		</button>
+	{/if}
 	<input
 		type="file"
 		multiple
@@ -72,6 +103,17 @@
 	{#each problems as problem (problem)}<p role="alert">{problem}</p>{/each}
 </section>
 
+{#if installation.available || installation.offline}
+	<section aria-labelledby="install-app">
+		<h3 id="install-app">Install</h3>
+		{#if installation.available}
+			<p>Install TypstDocs to open it from your home screen or desktop, like other apps.</p>
+			<button type="button" onclick={() => void installation.install()}>Install app</button>
+		{/if}
+		{#if installation.offline}<p>TypstDocs is ready to use offline.</p>{/if}
+	</section>
+{/if}
+
 <style>
 	section {
 		display: grid;
@@ -80,6 +122,10 @@
 		padding-top: 14px;
 		border-top: 1px solid var(--line);
 		font-size: 12px;
+	}
+	h3 {
+		font-size: 13px;
+		font-weight: 600;
 	}
 	p {
 		margin-bottom: 4px;

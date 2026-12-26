@@ -183,7 +183,9 @@ async function route(request: Request) {
 			const headers = { 'Content-Type': 'image/' + type };
 			return new Response(await readAsset(path), { headers });
 		}
-		// Only this version has these two.
+		// Only this version has these three.
+		case 'GET /api/examples':
+			return Response.json(await store.unusedExamples());
 		case 'POST /api/upload':
 			await store.create(checkPath(path), new Uint8Array(await request.arrayBuffer()));
 			return Response.json({});

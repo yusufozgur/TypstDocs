@@ -170,6 +170,21 @@ export function move(path: string, name?: string) {
 	});
 }
 
+// The examples that the author can remove without losing work. The manuscript uses the others.
+export async function unusedExamples() {
+	const found: string[] = [];
+	for (const [path, text] of Object.entries(examples)) {
+		const original = await toFile(encode(text));
+		const file = await transact(
+			'readonly',
+			(files) => result(files.get(path)) as Promise<StoredFile | undefined>
+		);
+		if (file?.revision === original.revision) found.push(path);
+		else if (file && path.endsWith('.typdoc')) return [];
+	}
+	return found;
+}
+
 // Every file, including the trash.
 export function everything() {
 	return transact('readonly', async (files) => {

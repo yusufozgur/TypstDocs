@@ -408,3 +408,31 @@ test('uploads a folder without the files of Git', async ({ page }, testInfo) => 
 	await expect(file('images')).toBeVisible();
 	await expect(file('.git')).toHaveCount(0);
 });
+
+test('removes the example files unless they were edited', async ({ page }) => {
+	page.on('dialog', (dialog) => void dialog.accept());
+	const { body } = await openExample(page);
+	const remove = page.getByRole('button', { name: 'Remove example files' });
+	const example = page
+		.getByRole('complementary', { name: 'Left sidebar' })
+		.getByRole('button', { name: 'example.typdoc', exact: true });
+	await expect(remove).toBeVisible();
+	await body.locator('[data-kind="abstract"]').click();
+	await page.keyboard.type('Mine. ');
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	await remove.click();
+	await expect(remove).toHaveCount(0);
+	await expect(example).toBeVisible();
+
+	const context = await page.context().browser()!.newContext();
+	const other = await context.newPage();
+	other.on('dialog', (dialog) => void dialog.accept());
+	await other.goto(page.url());
+	await expect(other.getByLabel('Manuscript body')).toBeEditable();
+	await other.getByRole('button', { name: 'Remove example files' }).click();
+	await expect(other.getByText('Empty folder')).toBeVisible();
+	await other.goto(new URL('./', page.url()).href);
+	await expect(other.getByText('Empty folder')).toBeVisible();
+	await expect(other.getByRole('button', { name: 'Remove example files' })).toHaveCount(0);
+	await context.close();
+});

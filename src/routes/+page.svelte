@@ -237,6 +237,7 @@
 	/>
 	{#if browserOnly}
 		<BrowserStorage
+			onremove={mutate}
 			onupload={() => {
 				explorer.refresh();
 				bibVersion += 1;
