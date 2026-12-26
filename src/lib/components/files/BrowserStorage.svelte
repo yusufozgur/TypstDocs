@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { download } from '#lib/components/editor/download.js';
+	import { deviceFolder } from '#lib/browser/folder.svelte.js';
 	import { installation } from '#lib/browser/install.svelte.js';
 	import { uploadPath } from '#lib/browser/upload.js';
 	import { request } from '#lib/request.js';
@@ -31,6 +32,17 @@
 	let busy = $state(false);
 	let problems = $state.raw<string[]>([]);
 	let examples = $state.raw<string[]>([]);
+
+	async function change(action: 'choose' | 'leave') {
+		busy = true;
+		problems = [];
+		try {
+			await deviceFolder[action](onsave);
+		} catch (error) {
+			problems = [error instanceof Error ? error.message : String(error)];
+		}
+		busy = false;
+	}
 
 	async function findExamples() {
 		const response = await request('/api/examples');
@@ -88,17 +100,39 @@
 
 <section aria-labelledby="stored-files">
 	<h3 id="stored-files">Your files</h3>
-	<p>
-		<strong>Your files are stored only in this browser.</strong> Clearing its site data deletes
-		them, so download a copy of your work. For long-term work, use the
-		<a href="https://github.com/yusufozgur/TypstDocs#building" target="_blank" rel="noreferrer">
-			local build
-		</a>, which keeps your files on your computer.
-	</p>
+	{#if deviceFolder.open}
+		<p>
+			You are editing the files in <strong>{deviceFolder.open.handle.name}</strong> on this device. Other
+			apps see your changes.
+		</p>
+		<button type="button" disabled={busy} onclick={() => void change('choose')}>
+			Open another folder
+		</button>
+		<button type="button" disabled={busy} onclick={() => void change('leave')}>
+			Use browser storage
+		</button>
+	{:else}
+		<p>
+			<strong>Your files are stored only in this browser.</strong> Clearing its site data deletes
+			them, so download a copy of your work. For long-term work, {deviceFolder.supported
+				? 'open a folder on this device or '
+				: ''}use the
+			<a href="https://github.com/yusufozgur/TypstDocs#building" target="_blank" rel="noreferrer">
+				local build
+			</a>, which keeps your files on your computer.
+		</p>
+		{#if deviceFolder.supported}
+			<button type="button" disabled={busy} onclick={() => void change('choose')}>
+				Open a folder
+			</button>
+		{/if}
+	{/if}
 	<button type="button" disabled={busy} onclick={() => files?.click()}>Upload files</button>
 	<button type="button" disabled={busy} onclick={() => folder?.click()}>Upload a folder</button>
-	<button type="button" disabled={busy} onclick={() => void backUp()}>Download everything</button>
-	{#if examples.length}
+	{#if !deviceFolder.open}
+		<button type="button" disabled={busy} onclick={() => void backUp()}>Download everything</button>
+	{/if}
+	{#if examples.length && !deviceFolder.open}
 		<button type="button" disabled={busy} onclick={() => void removeExamples()}>
 			Remove example files
 		</button>
@@ -179,7 +213,21 @@
 	}
 	progress {
 		width: 100%;
-		accent-color: var(--accent);
+		height: 5px;
+		appearance: none;
+		border: 0;
+		border-radius: 3px;
+		overflow: hidden;
+		background: var(--selected);
+	}
+	progress::-webkit-progress-bar {
+		background: var(--selected);
+	}
+	progress::-webkit-progress-value {
+		background: var(--accent);
+	}
+	progress::-moz-progress-bar {
+		background: var(--accent);
 	}
 	a {
 		color: var(--accent);

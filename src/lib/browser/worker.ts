@@ -1,8 +1,9 @@
-import { handle } from './handler.js';
+import { handle, useFolder } from './handler.js';
 import { loadTypst } from './typst.js';
 
 export type Message =
 	| { typst: string }
+	| { folder: FileSystemDirectoryHandle; workspace: string }
 	| { id: number; abort: true }
 	| { id: number; url: string; method: string; body?: string | Blob | null };
 export type Answer = { id: number; status: number; type: string; body: ArrayBuffer };
@@ -11,6 +12,7 @@ const active = new Map<number, AbortController>();
 
 self.onmessage = async ({ data }: MessageEvent<Message>) => {
 	if ('typst' in data) return loadTypst(data.typst);
+	if ('folder' in data) return useFolder(data.folder, data.workspace);
 	if ('abort' in data) return active.get(data.id)?.abort();
 	const { id, url, method, body } = data;
 	const abort = new AbortController();

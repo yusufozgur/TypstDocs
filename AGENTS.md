@@ -25,7 +25,8 @@ Node, pnpm and Typst come from the Nix shell. Run everything as `nix develop -c 
 - `src/lib/components/editor/`: the editor.
 - `src/lib/server/`: workspace files, locks, saving and Typst compilation.
 - `src/lib/browser/`: the worker that replaces the server in the browser version. It answers the
-  same requests, so a change to `src/routes/api` usually needs one here too.
+  same requests, so a change to `src/routes/api` usually needs one here too. It keeps files in
+  IndexedDB (`store.ts`) or in a folder of the device (`folder-store.ts`).
 - `docs/interface.md`: the names of the parts of the interface.
 - `pwa/`: the manifest, icons and service worker that make the browser version installable.
 - `typst-web/`: Typst as WebAssembly for the browser version, built by `flake.nix`.

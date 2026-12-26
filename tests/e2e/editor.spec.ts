@@ -1240,6 +1240,8 @@ test('moves a list item out with Backspace, then joins it to the list above', as
 		const items = body.locator('li');
 		const line = body.locator(':scope > p');
 		await page.getByRole('button', { name: 'Bulleted list' }).click();
+		// The editor takes the focus back from the button a moment later.
+		await expect(body).toBeFocused();
 		await page.keyboard.type('One');
 		await page.keyboard.press('Enter');
 

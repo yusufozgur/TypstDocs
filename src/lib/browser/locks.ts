@@ -1,6 +1,11 @@
 // The browser releases these locks when a tab closes or crashes.
 const held = new Map<string, { path: string; release: () => void }>();
-const prefix = 'typstdocs:';
+let prefix = 'typstdocs:';
+
+// Files in different folders can have the same path.
+export function separateLocks(folder: string) {
+	prefix = 'typstdocs:' + folder + ':';
+}
 
 export function isHeld(token: string, path: string) {
 	return held.get(token)?.path === path;

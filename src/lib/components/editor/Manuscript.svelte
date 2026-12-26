@@ -383,7 +383,10 @@
 </script>
 
 <svelte:window
-	onfocus={() => void citationKeys.recheck()}
+	onfocus={() => {
+		void citationKeys.recheck();
+		void session.recheck();
+	}}
 	onkeydown={shortcut}
 	onbeforeunload={(event: BeforeUnloadEvent) => {
 		if (session.dirty || bibSources.dirty) event.preventDefault();

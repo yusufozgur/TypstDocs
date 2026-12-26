@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { deviceFolder } from '#lib/browser/folder.svelte.js';
 	import { installation } from '#lib/browser/install.svelte.js';
 	import { browserOnly } from '#lib/request.js';
 	import { onMount, type Snippet } from 'svelte';
@@ -246,7 +247,9 @@
 			<i></i>{installation.updateReady
 				? 'Update ready in Files'
 				: browserOnly
-					? 'Stored in this browser'
+					? (deviceFolder.open ?? deviceFolder.locked)
+						? 'Stored in a folder on this device'
+						: 'Stored in this browser'
 					: 'Local workspace'}
 		</span>
 		{@render metrics?.()}

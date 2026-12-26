@@ -1,3 +1,4 @@
+import { deviceFolder } from './folder.svelte.js';
 import type { Answer, Message } from './worker.js';
 
 type Pending = { resolve: (response: Response) => void; reject: (reason: Error) => void };
@@ -20,6 +21,8 @@ function send(message: Message) {
 			pending.clear();
 		};
 		worker.postMessage({ typst: new URL('typst/', location.href).href } satisfies Message);
+		const { open } = deviceFolder;
+		if (open) worker.postMessage({ folder: open.handle, workspace: open.id } satisfies Message);
 	}
 	worker.postMessage(message);
 }
@@ -28,7 +31,7 @@ let asked = false;
 
 // Asks the browser not to delete the files when it runs low on space.
 function keepFiles() {
-	if (asked) return;
+	if (asked || deviceFolder.open) return;
 	asked = true;
 	void navigator.storage?.persist?.();
 }
@@ -37,13 +40,18 @@ export function request(url: string, { method = 'GET', body, signal }: RequestIn
 	return new Promise<Response>((resolve, reject) => {
 		if (signal?.aborted) return reject(signal.reason as Error);
 		const id = ++last;
+		let sent = false;
 		pending.set(id, { resolve, reject });
 		signal?.addEventListener('abort', () => {
 			if (!pending.delete(id)) return;
-			send({ id, abort: true });
+			if (sent) send({ id, abort: true });
 			reject(signal.reason as Error);
 		});
 		if (typeof body === 'string' && body.startsWith('{"action":"save"')) keepFiles();
-		send({ id, url, method, body: body as string | Blob | null | undefined });
+		void deviceFolder.ready.then(() => {
+			if (!pending.has(id)) return;
+			sent = true;
+			send({ id, url, method, body: body as string | Blob | null | undefined });
+		});
 	});
 }

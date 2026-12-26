@@ -51,11 +51,18 @@ site](https://yusufozgur.github.io/TypstDocs/) in Chrome and tap "Install app"
 below the file list. Once the site says that it is ready to use offline, you can
 write and export without a connection. The same steps work on a computer.
 
+Tap "Open a folder" to edit the files in a folder of your phone directly. They
+stay normal files, so other apps can open them, and a program like Syncthing can
+keep them in sync with your computer. This needs Chrome, since some other
+browsers, such as Brave, do not let websites open folders.
+
 <img src="docs/typstdocs-android.png" alt="TypstDocs on a phone, with two screens of the editor and two of the preview, showing the start of the example manuscript and its equations" width="840">
 
 Figure 4: TypstDocs on a phone, editor mode (left) and preview mode (right).
 
-Your files are stored in the app on the phone, so download a copy of your work.
+Without a folder, your files are stored in the browser, and clearing its site
+data deletes them. When an update is ready, tap "Update now" below the file list.
+It saves your work first.
 
 ## Building
 
@@ -85,8 +92,8 @@ TYPSTDOCS_WORKSPACE=TARGET_PATH nix develop -c pnpm dev
 ### Browser version
 
 TypstDocs can also run as a website without a server. Typst then runs in the
-browser, and files are stored only in that browser, so download a copy of your
-work.
+browser. Files are stored in a folder that you open, or only in that browser. In
+that case, download a copy of your work.
 
 ```sh
 nix develop -c pnpm build:web
@@ -134,6 +141,8 @@ Source to "GitHub Actions".
 - Create, rename, move and delete files in the sidebar. A moved manuscript keeps
   its images and BibTeX files.
 - Continue with the files that were open last time.
+- In the browser version, edit a folder of your phone or computer directly, or
+  keep the files in the browser.
 - Changes save automatically, and unsaved work is also kept in the browser as a
   backup.
 

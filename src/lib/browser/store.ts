@@ -7,13 +7,28 @@ import { dirname, type Bytes } from '../paths.js';
 // Files live in IndexedDB, keyed by path. Folders exist while they contain files.
 export type StoredFile = { bytes: Bytes; revision: string };
 
+// The files of the workspace, in this browser or in a folder of the device.
+export type Storage = {
+	read: (path: string) => Promise<StoredFile>;
+	create: (path: string, bytes: Bytes) => Promise<StoredFile>;
+	replace: (
+		path: string,
+		bytes: Bytes,
+		expected: string,
+		backup?: (previous: Bytes) => string | undefined
+	) => Promise<string>;
+	list: (folder: string) => Promise<WorkspaceEntry[]>;
+	filesIn: (path: string) => Promise<string[]>;
+	move: (path: string, name?: string, folder?: string) => Promise<void>;
+};
+
 export class StoreError extends Error {
 	constructor(readonly code: 'missing' | 'exists' | 'changed') {
 		super(code);
 	}
 }
 
-const trash = '.typstdocs-trash';
+export const trash = '.typstdocs-trash';
 const examples = { 'example.typdoc': manuscript, 'frog.svg': frog, 'sample.bib': bib };
 
 export function encode(text: string) {

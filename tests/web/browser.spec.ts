@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFile, cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { devices, expect, test, type Page } from '@playwright/test';
 
 async function openExample(page: Page) {
@@ -554,12 +554,17 @@ test('downloads an update, then saves and starts it from the only window', async
 		await expect(body).toBeEditable();
 		await expect(page.getByText('Update now')).toHaveCount(0);
 
-		// Publishes a version with another page and one more file.
-		const index = await readFile(site + '/index.html', 'utf8');
-		await writeFile(site + '/index.html', index.replace('<html', '<html data-new'));
-		await writeFile(site + '/extra.bin', Buffer.alloc(20_000_000, 7));
-		await copyFile('pwa/service-worker.js', site + '/service-worker.js');
-		execFileSync('node', ['scripts/write-service-worker.ts', site]);
+		// Publishes a version with another page and one more file. Chrome also checks for updates by
+		// itself, so the new service worker must appear last and complete.
+		const next = testInfo.outputPath('next');
+		await cp('dist/web', next, { recursive: true });
+		const index = await readFile(next + '/index.html', 'utf8');
+		await writeFile(next + '/index.html', index.replace('<html', '<html data-new'));
+		await writeFile(next + '/extra.bin', Buffer.alloc(20_000_000, 7));
+		await copyFile('pwa/service-worker.js', next + '/service-worker.js');
+		execFileSync('node', ['scripts/write-service-worker.ts', next]);
+		for (const file of ['index.html', 'extra.bin', 'service-worker.js'])
+			await rename(next + '/' + file, site + '/' + file);
 		await page.evaluate(() => {
 			const seen: string[] = [];
 			Object.assign(window, { seen });
@@ -592,6 +597,160 @@ test('downloads an update, then saves and starts it from the only window', async
 	} finally {
 		server.kill();
 	}
+});
+
+// Stands in for the folder picker, which tests cannot operate, with a folder that the browser
+// keeps for the site. It has the same interface as a folder of the device.
+async function offerFolder(page: Page) {
+	await page.addInitScript(() => {
+		const pick = async () => {
+			const root = await navigator.storage.getDirectory();
+			return root.getDirectoryHandle('Thesis', { create: true });
+		};
+		Object.assign(window, { showDirectoryPicker: pick });
+		const state = () =>
+			Promise.resolve(sessionStorage.getItem('locked') === 'yes' ? 'prompt' : 'granted');
+		Object.assign(FileSystemHandle.prototype, {
+			queryPermission: state,
+			requestPermission: () => {
+				sessionStorage.removeItem('locked');
+				return Promise.resolve('granted');
+			}
+		});
+	});
+}
+
+async function device(page: Page, change?: Record<string, string>) {
+	return page.evaluate(async (files) => {
+		const root = await (
+			await navigator.storage.getDirectory()
+		).getDirectoryHandle('Thesis', { create: true });
+		for (const [path, text] of Object.entries(files ?? {})) {
+			let folder = root;
+			const names = path.split('/');
+			for (const name of names.slice(0, -1))
+				folder = await folder.getDirectoryHandle(name, { create: true });
+			const stream = await (
+				await folder.getFileHandle(names.at(-1)!, { create: true })
+			).createWritable();
+			await stream.write(text);
+			await stream.close();
+		}
+		const found: Record<string, string> = {};
+		async function walk(folder: FileSystemDirectoryHandle, prefix: string) {
+			for await (const entry of folder.values()) {
+				if (entry.kind === 'directory') await walk(entry, prefix + entry.name + '/');
+				else found[prefix + entry.name] = await (await entry.getFile()).text();
+			}
+		}
+		await walk(root, '');
+		return found;
+	}, change);
+}
+
+test('edits the files in a folder of the device', async ({ page }) => {
+	await offerFolder(page);
+	page.on('dialog', (dialog) => void dialog.accept());
+	const { body, problems } = await openExample(page);
+	const example = await readFile('example/example.typdoc', 'utf8');
+	await device(page, {
+		'paper.typdoc': example,
+		'frog.svg': await readFile('example/frog.svg', 'utf8'),
+		'sample.bib': await readFile('example/sample.bib', 'utf8'),
+		'notes/old/plan.txt': 'Plan',
+		'.git/config': 'git',
+		'.paper.typdoc.lock': ''
+	});
+	const files = page.getByRole('complementary', { name: 'Left sidebar' });
+	const button = (name: string) => files.getByRole('button', { name, exact: true });
+	await button('Open a folder').click();
+	await expect(page.getByText('Stored in a folder on this device')).toBeVisible();
+	await expect(button('Thesis')).toBeVisible();
+	await expect(button('.git')).toHaveCount(0);
+	await expect(button('.paper.typdoc.lock')).toHaveCount(0);
+	await expect(button('Download everything')).toHaveCount(0);
+
+	// Saves into the file, and shows its images and references.
+	await button('paper.typdoc').click();
+	await expect(body).toBeEditable();
+	await expect(body.locator('[data-kind="bibliography"]').getByRole('listitem')).toContainText(
+		'Typst'
+	);
+	await body.locator('[data-kind="abstract"]').click();
+	await page.keyboard.type('On the device. ');
+	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+	await expect.poll(async () => (await device(page))['paper.typdoc']).toContain('On the device.');
+
+	// Follows changes that another program makes.
+	const saved = (await device(page))['paper.typdoc'];
+	await device(page, { 'paper.typdoc': saved.replace('On the device.', 'Synced.') });
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await expect(body.locator('[data-kind="abstract"]')).toContainText('Synced.');
+
+	// Does not overwrite them when both sides changed.
+	await device(page, { 'paper.typdoc': example });
+	await body.locator('[data-kind="abstract"]').click();
+	await page.keyboard.type('Conflict. ');
+	await expect(page.getByText('The file changed outside this tab.')).toBeVisible();
+	expect((await device(page))['paper.typdoc']).toBe(example);
+	await button('Refresh files').click();
+	await page.getByLabel('Close paper.typdoc').click();
+	await expect(page.getByLabel('Close paper.typdoc')).toHaveCount(0);
+
+	// Moves and deletes by copying.
+	await button('notes').click({ button: 'right' });
+	await button('Rename').click();
+	await files.getByLabel('New name').fill('texts');
+	await files.getByLabel('New name').press('Enter');
+	await expect(button('texts')).toBeVisible();
+	await expect(button('notes')).toHaveCount(0);
+	expect((await device(page))['texts/old/plan.txt']).toBe('Plan');
+	await button('sample.bib').click({ button: 'right' });
+	await button('Rename').click();
+	await files.getByLabel('New name').fill('FROG.svg');
+	await files.getByLabel('New name').press('Enter');
+	await expect(files.getByRole('alert')).toHaveText('That name already exists.');
+	await button('Cancel').click();
+	await button('texts').click({ button: 'right' });
+	await button('Delete').click();
+	await expect(button('texts')).toHaveCount(0);
+	const left = await device(page);
+	expect(
+		Object.keys(left)
+			.filter((path) => !path.startsWith('.'))
+			.toSorted()
+	).toEqual(['frog.svg', 'paper.typdoc', 'sample.bib']);
+	const trashed = Object.keys(left).find((path) => path.endsWith('/texts/old/plan.txt'));
+	expect(trashed).toMatch(/^\.typstdocs-trash\//);
+	expect(left['.git/config']).toBe('git');
+	expect(problems).toEqual([]);
+});
+
+test('asks for the folder again, and returns to the storage of the browser', async ({ page }) => {
+	await offerFolder(page);
+	const { body } = await openExample(page);
+	const manuscript = await readFile('example/example.typdoc', 'utf8');
+	await device(page, { 'paper.typdoc': manuscript });
+	await body.locator('[data-kind="abstract"]').click();
+	await page.keyboard.type('In the browser. ');
+	const files = page.getByRole('complementary', { name: 'Left sidebar' });
+	await files.getByRole('button', { name: 'Open a folder' }).click();
+	await files.getByRole('button', { name: 'paper.typdoc' }).click();
+	await expect(body).toBeEditable();
+
+	await page.evaluate(() => sessionStorage.setItem('locked', 'yes'));
+	await page.goto('./');
+	await expect(page.getByRole('heading', { name: 'Continue in “Thesis”' })).toBeVisible();
+	await expect(body).toHaveCount(0);
+	await page.getByRole('button', { name: 'Open the folder' }).click();
+	await expect(body).toBeEditable();
+	await expect(page.getByLabel('Close paper.typdoc')).toBeVisible();
+
+	await files.getByRole('button', { name: 'Use browser storage' }).click();
+	await expect(page.getByLabel('Close example.typdoc')).toBeVisible();
+	await expect(body.locator('[data-kind="abstract"]')).toContainText('In the browser.');
+	await expect(page.getByText('Stored in this browser')).toBeVisible();
+	expect(await device(page)).toEqual({ 'paper.typdoc': manuscript });
 });
 
 test('uploads a folder without the files of Git', async ({ page }, testInfo) => {

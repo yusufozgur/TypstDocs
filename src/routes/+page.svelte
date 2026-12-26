@@ -31,6 +31,7 @@
 	import ImagePreview from '#lib/components/files/ImagePreview.svelte';
 	import SourceEditor from '#lib/components/files/SourceEditor.svelte';
 	import BrowserStorage from '#lib/components/files/BrowserStorage.svelte';
+	import { deviceFolder } from '#lib/browser/folder.svelte.js';
 	import { browserOnly, request } from '#lib/request.js';
 	import type { WorkspaceEntry } from '#lib/server/workspace.js';
 	import { requestFile } from '#lib/components/files/api.js';
@@ -225,7 +226,11 @@
 		}
 	}
 	type OpenFiles = { paths: string[]; active: string };
-	const openKey = $derived('typstdocs.open.' + data.workspaceId);
+	const workspaceId = $derived(deviceFolder.open?.id ?? data.workspaceId);
+	const workspace = $derived(
+		(deviceFolder.open ?? deviceFolder.locked)?.handle.name ?? data.workspace
+	);
+	const openKey = $derived('typstdocs.open.' + workspaceId);
 	let restored = $state(false);
 	function lastOpen(): OpenFiles | undefined {
 		try {
@@ -251,15 +256,23 @@
 	onMount(() => {
 		const query = new URLSearchParams(location.search);
 		const files = query.getAll('open');
-		for (const file of files) openFile(file);
-		const current = query.get('active');
-		if (current && files.includes(current)) openFile(current);
+		const current = query.get('active') ?? files.at(-1) ?? '';
 		const { document } = data;
-		// In the browser version, the document is only the example for the first visit.
-		if (!files.length && document && !browserOnly) openFile(document);
-		const last = lastOpen() ?? { paths: document ? [document] : [], active: '' };
-		if (paths.length) restored = true;
-		else void reopen(last).finally(() => (restored = true));
+		const start = async () => {
+			if (browserOnly) {
+				await deviceFolder.restore();
+				await deviceFolder.ready;
+				if (files.length) return reopen({ paths: files, active: current });
+			} else {
+				for (const file of files.length || !document ? files : [document]) openFile(file);
+				if (files.includes(current)) openFile(current);
+				if (paths.length) return;
+			}
+			// In the browser version, the document is only the example for the first visit.
+			const example = browserOnly && document && !deviceFolder.open ? [document] : [];
+			await reopen(lastOpen() ?? { paths: example, active: '' });
+		};
+		void start().finally(() => (restored = true));
 	});
 	$effect(() => {
 		if (!restored) return;
@@ -272,6 +285,7 @@
 	});
 	// Keep open files in the address so a reload restores them.
 	$effect(() => {
+		if (!restored) return;
 		const query = paths.map((path) => ['open', path]);
 		if (paths.length > 1) query.push(['active', active]);
 		const search = new URLSearchParams(query).toString().replaceAll('%2F', '/');
@@ -292,13 +306,7 @@
 		/>{/if}
 {/snippet}
 {#snippet files()}
-	<FileExplorer
-		workspace={data.workspace}
-		{explorer}
-		onfile={openFile}
-		oncreate={create}
-		onmutate={mutate}
-	/>
+	<FileExplorer {workspace} {explorer} onfile={openFile} oncreate={create} onmutate={mutate} />
 	{#if browserOnly}
 		<BrowserStorage
 			onremove={mutate}
@@ -353,7 +361,7 @@
 {/snippet}
 <AppShell
 	bind:this={shell}
-	workspace={data.workspace}
+	{workspace}
 	preview={previewing && (secondary ? split : active).endsWith('.typdoc') ? previewPane : undefined}
 >
 	{#snippet metrics()}
@@ -469,7 +477,7 @@
 				onpointerdown={() => (secondary = false)}
 			>
 				{#if path.endsWith('.typdoc')}<Manuscript
-						workspaceId={data.workspaceId}
+						{workspaceId}
 						active={active === path && !secondary}
 						{bibVersion}
 						onrefs={(value: string[], invalid: Use[]) => ([bibs, broken] = [value, invalid])}
@@ -511,7 +519,7 @@
 				</header>
 				<article>
 					{#if split.endsWith('.typdoc')}<Manuscript
-							workspaceId={data.workspaceId}
+							{workspaceId}
 							path={split}
 							active={secondary}
 							onoutline={(items: Section[], cited: Record<string, Use[]>) =>
@@ -529,7 +537,18 @@
 				</article>
 			</section>{/if}
 	</div>
-	{#if !active && !split}
+	{#if deviceFolder.locked}
+		<section class="welcome">
+			<h2>Continue in “{deviceFolder.locked.handle.name}”</h2>
+			<p>Your browser asks you to allow access to the folder again.</p>
+			<div class="access">
+				<button type="button" onclick={() => void deviceFolder.unlock()}>Open the folder</button>
+				<button type="button" onclick={() => void deviceFolder.leave(saveAll)}>
+					Use browser storage
+				</button>
+			</div>
+		</section>
+	{:else if !active && !split}
 		<section class="welcome">
 			<svg width="184" height="126" viewBox="0 0 184 126" fill="none" aria-hidden="true">
 				<ellipse cx="92" cy="109" rx="79" ry="6" fill="var(--hover)" />
@@ -628,6 +647,21 @@
 		text-align: center;
 		padding: 24px;
 		overflow-wrap: anywhere;
+	}
+	.access {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 8px;
+		margin-top: 14px;
+	}
+	.access button {
+		padding: 7px 12px;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+	}
+	.access button:hover {
+		background: var(--hover);
 	}
 	h2,
 	.samples {

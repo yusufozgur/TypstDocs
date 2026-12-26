@@ -2,6 +2,10 @@
 const internal =
 	/^(\.git|\.jj|\.stfolder.*|\.stversions|\.stignore|\.syncthing\..*\.tmp|~syncthing~.*\.tmp)$/;
 
+export function isInternal(name: string) {
+	return internal.test(name);
+}
+
 function decode(part: string) {
 	try {
 		return decodeURIComponent(part);
@@ -30,5 +34,5 @@ export function uploadPath({
 	webkitRelativePath
 }: Pick<File, 'name' | 'webkitRelativePath'>) {
 	const path = readable(webkitRelativePath || name);
-	return path.split('/').some((part) => internal.test(part)) ? undefined : path;
+	return path.split('/').some(isInternal) ? undefined : path;
 }

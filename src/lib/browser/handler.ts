@@ -8,10 +8,19 @@ import {
 import { beside, extname, normalize, type Bytes } from '../paths.js';
 import { formatReferences, listKeys, publish } from '../typst/publish.js';
 import { zip } from '../typst/zip.js';
-import { acquire, anyLocked, assertHeld, isHeld, release } from './locks.js';
-import * as store from './store.js';
-import { StoreError } from './store.js';
+import { acquire, anyLocked, assertHeld, isHeld, release, separateLocks } from './locks.js';
+import { folderStore } from './folder-store.js';
+import * as browserStore from './store.js';
+import { StoreError, type Storage } from './store.js';
 import { compileTypst } from './typst.js';
+
+let store: Storage = browserStore;
+
+// Uses a folder of the device instead of the browser's storage.
+export function useFolder(folder: FileSystemDirectoryHandle, id: string) {
+	store = folderStore(folder, id);
+	separateLocks(id);
+}
 
 class Refusal extends Error {
 	constructor(
@@ -64,7 +73,7 @@ async function readText(path: string) {
 }
 
 async function saveText(path: string, text: string, expected: string) {
-	const bytes = store.encode(text);
+	const bytes = browserStore.encode(text);
 	if (bytes.length > textLimit) throw new Refusal('Text files are limited to 1 MiB.', 413);
 	return { revision: await store.replace(path, bytes, expected) };
 }
@@ -89,10 +98,15 @@ async function edit(path: string, takeover: boolean) {
 function saveDocument(path: string, document: TypDoc, expected: string, token: string) {
 	assertHeld(token);
 	if (!isHeld(token, path)) throw new Refusal('Document path changed.');
-	return store.replace(path, store.encode(serializeDocument(document)), expected, (previous) => {
-		const { schemaVersion: stored } = JSON.parse(decode(previous)) as { schemaVersion: number };
-		if (stored < schemaVersion) return path + '.v' + stored + '.' + crypto.randomUUID() + '.bak';
-	});
+	return store.replace(
+		path,
+		browserStore.encode(serializeDocument(document)),
+		expected,
+		(previous) => {
+			const { schemaVersion: stored } = JSON.parse(decode(previous)) as { schemaVersion: number };
+			if (stored < schemaVersion) return path + '.v' + stored + '.' + crypto.randomUUID() + '.bak';
+		}
+	);
 }
 
 async function documentAction({ action, path: given, token, revision, document }: Fields) {
@@ -101,7 +115,7 @@ async function documentAction({ action, path: given, token, revision, document }
 	switch (action) {
 		case 'create': {
 			const created = createDocument();
-			const file = await store.create(path, store.encode(serializeDocument(created)));
+			const file = await store.create(path, browserStore.encode(serializeDocument(created)));
 			return { document: created, revision: file.revision };
 		}
 		case 'load':
@@ -188,12 +202,12 @@ async function route(request: Request) {
 		}
 		// Only this version has these three.
 		case 'GET /api/examples':
-			return Response.json(await store.unusedExamples());
+			return Response.json(await browserStore.unusedExamples());
 		case 'POST /api/upload':
 			await store.create(checkPath(path), new Uint8Array(await request.arrayBuffer()));
 			return Response.json({});
 		case 'GET /api/backup':
-			return new Response(await zip(await store.everything()));
+			return new Response(await zip(await browserStore.everything()));
 	}
 	return new Response(null, { status: 404 });
 }
@@ -208,8 +222,16 @@ export async function handle(request: Request) {
 		if (error instanceof StoreError) {
 			if (error.code === 'exists') return reply('That name already exists.', 409);
 			if (error.code === 'missing') return reply('This file no longer exists.', 404);
-			return reply('The file changed in another tab. Your edits are still here.', 409);
+			return reply('The file changed outside this tab. Your edits are still here.', 409);
 		}
+		if (error instanceof DOMException && error.name === 'NotAllowedError')
+			return reply('Reload TypstDocs and allow it to edit the folder again.', 403);
+		if (
+			error instanceof DOMException &&
+			error.name === 'QuotaExceededError' &&
+			store !== browserStore
+		)
+			return reply('There is no space left on this device.', 507);
 		if (error instanceof DOMException && error.name === 'QuotaExceededError')
 			return reply("The browser's storage is full. Download your files, then delete some.", 507);
 		if (error instanceof Error && error.message === 'Editing permission expired.')

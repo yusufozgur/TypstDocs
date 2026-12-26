@@ -81,6 +81,22 @@ export class ManuscriptSession {
 		}
 	}
 
+	// Another program, such as Syncthing, can change the file while nobody types here.
+	async recheck() {
+		if (!this.snapshot || !this.token || this.loading || this.dirty || this.saving) return;
+		const { version } = this;
+		try {
+			const result = await requestDocument('load', this.path);
+			if (this.disposed || this.version !== version || !this.token || this.loading) return;
+			if (result.revision === this.snapshot.revision) return;
+			this.snapshot = result;
+			this.loadSettings(result.document);
+			this.content.load(result.document.content, true);
+		} catch {
+			/* Saving reports a file that is missing or damaged. */
+		}
+	}
+
 	contents(): TypDoc {
 		const document = this.snapshot!.document;
 		return {
