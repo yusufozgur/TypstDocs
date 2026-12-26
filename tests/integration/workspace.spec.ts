@@ -98,6 +98,40 @@ test('renames entries without replacing them and moves deleted folders to hidden
 	await expect(files.mutate('.')).rejects.toThrow('Invalid');
 });
 
+test('moves entries to other folders without replacing them', async () => {
+	const ws = await openWorkspace();
+	const files = workspaceFiles(ws);
+	const names = async (path: string) => (await ws.list(path)).map((entry) => entry.name);
+	await files.mutate('article.typdoc', 'article.typdoc', 'figures');
+	expect(await names('.')).toEqual(['figures']);
+	expect(await names('figures')).toEqual(['a.png', 'article.typdoc']);
+	await files.mutate('figures/a.png', 'a.png', 'figures/plots');
+	expect(await ws.read('figures/plots/a.png')).toEqual(Buffer.from([0, 255]));
+
+	await files.create('a.png');
+	const move = (path: string, folder: string) => files.mutate(path, path.split('/').at(-1), folder);
+	await expect(move('a.png', 'figures/plots')).rejects.toMatchObject({ code: 'EEXIST' });
+	expect(await ws.read('figures/plots/a.png')).toEqual(Buffer.from([0, 255]));
+	await expect(move('figures', 'figures/plots')).rejects.toThrow('into itself');
+	await expect(move('figures', 'figures/new')).rejects.toThrow('into itself');
+	await expect(move('a.png', '../outside')).rejects.toThrow('outside');
+	await expect(move('a.png', 'missing/new')).rejects.toMatchObject({ code: 'ENOENT' });
+	await expect(move('a.png', '.typstdocs-trash')).rejects.toThrow('Invalid');
+	await expect(move('a.png', 'figures/article.typdoc')).rejects.toThrow('Expected a folder');
+
+	// A failed move leaves no new folder behind.
+	const image = await ws.locate('a.png');
+	const lease = await acquire(image, false, async () => Promise.resolve({}));
+	try {
+		await expect(move('a.png', 'later')).rejects.toThrow('editor holds');
+	} finally {
+		await release(image, lease.token);
+	}
+	expect(await names('.')).toEqual(['figures', 'a.png']);
+	await move('figures/plots', '.');
+	expect(await names('.')).toEqual(['figures', 'plots', 'a.png']);
+});
+
 test('protects workspace boundaries, text revisions and files locked by an editor', async () => {
 	const ws = await openWorkspace();
 	const files = workspaceFiles(ws);

@@ -18,6 +18,17 @@ export function extname(path: string) {
 	return /[^/](\.[^./]*)$/u.exec(path)?.[1] ?? '';
 }
 
+// The path that a manuscript stores for a file of the workspace.
+export function relativeTo(manuscript: string, path: string) {
+	const from = manuscript.split('/').slice(0, -1);
+	const to = path.split('/');
+	while (from.length && from[0] === to[0]) {
+		from.shift();
+		to.shift();
+	}
+	return '../'.repeat(from.length) + to.join('/');
+}
+
 // Resolves a path that a manuscript stores.
 export function beside(manuscript: string, path: string) {
 	return normalize(dirname(manuscript) + '/' + path);

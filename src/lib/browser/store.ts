@@ -149,13 +149,13 @@ export async function filesIn(path: string) {
 	return (await transact('readonly', paths)).filter(inside);
 }
 
-// Renames a file or folder. Without a name, moves it to the trash.
-export function move(path: string, name?: string) {
+// Renames a file or folder, also into another folder. Without a name, moves it to the trash.
+export function move(path: string, name?: string, folder = dirname(path)) {
 	const parent = dirname(path) === '.' ? '' : dirname(path) + '/';
 	const target =
 		name === undefined
 			? trash + '/' + crypto.randomUUID() + '/' + path.slice(parent.length)
-			: parent + name;
+			: (folder === '.' ? '' : folder + '/') + name;
 	return transact('readwrite', async (files) => {
 		if (target === path) return;
 		const inside = (file: string) => file === path || file.startsWith(path + '/');

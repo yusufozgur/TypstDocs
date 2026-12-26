@@ -123,6 +123,44 @@ test('uploads, renames, deletes and backs up files', async ({ page }) => {
 		expect(archive).toContain(name);
 });
 
+test('moves files into a new folder and keeps the images of a moved manuscript', async ({
+	page
+}) => {
+	const { body, problems } = await openExample(page);
+	const files = page.getByRole('complementary', { name: 'Left sidebar' });
+	const file = (name: string) => files.getByRole('button', { name, exact: true });
+	await file('example.typdoc').click({ button: 'right' });
+	await file('Move').click();
+	await expect(file('Move to My papers')).toHaveCount(0);
+	await file('Move to a new folder in My papers').click();
+	await files.getByLabel('Folder name').fill('drafts');
+	await files.getByLabel('Folder name').press('Enter');
+	await expect(file('drafts')).toBeVisible();
+	await expect(page.getByLabel('Close drafts/example.typdoc')).toBeVisible();
+	const image = body.locator('figure img').first();
+	await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).not.toBe(0);
+	await expect(body.locator('[data-kind="bibliography"]').getByRole('listitem')).toContainText(
+		'Typst'
+	);
+
+	// Dragging moves files too.
+	await file('frog.svg').dragTo(file('drafts'));
+	await expect(files.locator('[data-path="drafts/frog.svg"]')).toBeVisible();
+	await expect(files.locator('[data-path="frog.svg"]')).toHaveCount(0);
+
+	// The folder disappears with its last file.
+	for (const name of ['frog.svg', 'example.typdoc']) {
+		await file(name).click({ button: 'right' });
+		await file('Move').click();
+		await file('Move to My papers').click();
+		await expect(files.locator('[data-path="' + name + '"]')).toBeVisible();
+	}
+	await expect(file('drafts')).toHaveCount(0);
+	await expect(files.getByRole('alert')).toHaveCount(0);
+	await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).not.toBe(0);
+	expect(problems).toEqual([]);
+});
+
 test('creates a manuscript and opens it again', async ({ page }) => {
 	const { body } = await openExample(page);
 	const root = page.locator('button[data-path="."]');

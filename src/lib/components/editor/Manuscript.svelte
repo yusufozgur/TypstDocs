@@ -4,6 +4,7 @@
 	import { NodeSelection, Selection } from '@tiptap/pm/state';
 	import type { Attrs, Node as ProseMirrorNode, Slice } from '@tiptap/pm/model';
 	import type { Citation } from '#lib/document/academic.js';
+	import { relativeTo } from '#lib/paths.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
 	import { editing, listSections, listUses, styles, type Section, type Use } from './extensions.js';
@@ -217,15 +218,7 @@
 		}
 	}
 
-	function relative(src: string) {
-		const from = path.split('/').slice(0, -1);
-		const to = src.split('/');
-		while (from.length && from[0] === to[0]) {
-			from.shift();
-			to.shift();
-		}
-		return '../'.repeat(from.length) + to.join('/');
-	}
+	const relative = (src: string) => relativeTo(path, src);
 	function resolveImage(src: string) {
 		const parts = path.split('/').slice(0, -1);
 		for (const p of src.split('/')) {

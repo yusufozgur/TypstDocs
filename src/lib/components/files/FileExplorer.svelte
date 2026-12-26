@@ -17,17 +17,24 @@
 		explorer: Explorer;
 		onfile: (path: string) => void;
 		oncreate?: (path: string, manuscript: boolean) => Promise<void>;
-		onmutate?: (path: string, name?: string) => Promise<void>;
+		// Without a name, the entry goes to the trash. The folder receives a moved entry.
+		onmutate?: (path: string, name?: string, folder?: string) => Promise<void>;
 		accept?: RegExp;
 	} = $props();
 	let tree: HTMLDivElement;
-	type Action = 'manuscript' | 'file' | 'rename';
+	type Action = 'manuscript' | 'file' | 'folder' | 'rename';
 	let draft = $state<{ anchor: string; action: Action; name: string; error: string }>();
 	let operationError = $state<{ path: string; message: string }>();
 	let creating = $state(false);
 	let menu = $state<string>();
 	let menuPanel = $state<HTMLDivElement>();
 	let filename = $state<HTMLInputElement>();
+	// The entry that the author is moving, by choosing a folder or by dragging it onto one.
+	let moving = $state<WorkspaceEntry>();
+	let dragged = $state.raw<WorkspaceEntry>();
+	let dropFolder = $state<string>();
+	// On touch screens, holding an entry opens its menu instead of dragging it.
+	let mouse = $state(false);
 
 	function entryButton(path: string) {
 		return tree.querySelector<HTMLButtonElement>('button[data-path="' + CSS.escape(path) + '"]');
@@ -75,6 +82,37 @@
 		return folder === '.' ? name : folder + '/' + name;
 	}
 
+	function canMove(item: WorkspaceEntry | undefined, folder: string) {
+		return !!item && folder !== parentOf(item.path) && !(folder + '/').startsWith(item.path + '/');
+	}
+
+	async function moveInto(item: WorkspaceEntry, folder: string) {
+		await onmutate?.(item.path, item.name, folder);
+		explorer.forget(item.path);
+		moving = undefined;
+		// A folder that this emptied may no longer exist.
+		await Promise.all([explorer.expand(folder), explorer.refresh()]);
+		await tick();
+		entryButton(childOf(folder, item.name))?.focus();
+	}
+
+	async function choose(item: WorkspaceEntry, folder: string) {
+		if (creating) return;
+		creating = true;
+		operationError = undefined;
+		try {
+			await moveInto(item, folder);
+		} catch (error) {
+			operationError = {
+				path: folder,
+				message: error instanceof Error ? error.message : 'Cannot move this entry.'
+			};
+			void explorer.refresh();
+		} finally {
+			creating = false;
+		}
+	}
+
 	async function submitName() {
 		const current = draft;
 		if (!current || creating) return;
@@ -99,6 +137,11 @@
 		creating = true;
 		current.error = '';
 		try {
+			if (action === 'folder') {
+				if (moving) await moveInto(moving, path);
+				draft = undefined;
+				return;
+			}
 			if (action === 'rename' && path !== anchor) {
 				await onmutate?.(anchor, name);
 				explorer.forget(anchor);
@@ -142,6 +185,7 @@
 	}
 
 	onMount(() => {
+		mouse = matchMedia('(pointer: fine)').matches;
 		if (!explorer.folders.size) void explorer.expand('.');
 	});
 
@@ -191,13 +235,35 @@
 	{@const folder = item.kind === 'directory'}
 	{@const info = explorer.folders.get(item.path)}
 	{@const image = imageFile.test(item.name)}
-	<div class={['entry', { folder, root: !parent }]}>
+	{@const insertable = image || item.name.toLowerCase().endsWith('.bib')}
+	<div
+		role="presentation"
+		class={['entry', { folder, root: !parent, target: dropFolder === item.path }]}
+		ondragover={(event) => {
+			if (!folder || !canMove(dragged, item.path)) return;
+			event.preventDefault();
+			dropFolder = item.path;
+		}}
+		ondragleave={(event) => {
+			if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dropFolder = undefined;
+		}}
+		ondrop={(event) => {
+			if (!folder || !dragged || !canMove(dragged, item.path)) return;
+			event.preventDefault();
+			dropFolder = undefined;
+			void choose(dragged, item.path);
+		}}
+	>
 		<button
 			type="button"
 			class={['row', { manuscript: item.name.endsWith('.typdoc') }]}
 			data-path={item.path}
-			draggable={image || item.name.toLowerCase().endsWith('.bib')}
-			ondragstart={(event) => dragFile(event, item.path)}
+			draggable={insertable || (mouse && !!onmutate && parent !== null)}
+			ondragstart={(event) => {
+				if (insertable) dragFile(event, item.path);
+				if (onmutate) dragged = item;
+			}}
+			ondragend={() => (dragged = dropFolder = undefined)}
 			data-parent={parent}
 			aria-expanded={folder ? !!info : undefined}
 			aria-pressed={folder ? undefined : explorer.selected === item.path}
@@ -232,12 +298,39 @@
 					/>
 				{:else}
 					<path d="M5 2h9l5 5v15H5ZM14 2v6h5" />
-					<path d={item.name.endsWith('.typdoc') ? 'M9 12h6m-3 0v6m-2 0h4' : 'M9 12h6m-6 4h5'} />
+					<!-- Only manuscripts have a letter on the page, so that they stand out. -->
+					{#if item.name.endsWith('.typdoc')}<path d="M9 12h6m-3 0v6m-2 0h4" />{/if}
 				{/if}
 			</svg>
 			<span>{item.name}</span>
 		</button>
-		{#if folder && oncreate}
+		{#if folder && moving}
+			{#if canMove(moving, item.path)}
+				<button
+					class="move"
+					type="button"
+					aria-label={'Move to ' + item.name}
+					disabled={creating}
+					onclick={() => moving && void choose(moving, item.path)}
+				>
+					Move here
+				</button>
+			{/if}
+			{#if !(item.path + '/').startsWith(moving.path + '/')}
+				<button
+					class="move"
+					type="button"
+					aria-label={'Move to a new folder in ' + item.name}
+					title="Move to a new folder"
+					disabled={creating}
+					onclick={() => void begin(item, 'folder')}
+				>
+					<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M3 5h6l2 3h10v11H3zM12 10.5v6m-3-3h6" />
+					</svg>
+				</button>
+			{/if}
+		{:else if folder && oncreate}
 			<button
 				class="add"
 				type="button"
@@ -291,6 +384,16 @@
 					</button>
 					<button
 						type="button"
+						onclick={() => {
+							menu = operationError = draft = undefined;
+							moving = item;
+						}}
+						onkeydown={(event) => menuEscape(event, item.path)}
+					>
+						Move
+					</button>
+					<button
+						type="button"
 						onclick={() => void remove(item)}
 						onkeydown={(event) => menuEscape(event, item.path)}
 					>
@@ -338,8 +441,12 @@
 				? 'New name'
 				: current.action === 'file'
 					? 'Filename'
-					: 'Manuscript filename'}
-			placeholder={current.action === 'file' ? 'notes.txt' : 'paper.typdoc'}
+					: current.action === 'folder'
+						? 'Folder name'
+						: 'Manuscript filename'}
+			placeholder={{ file: 'notes.txt', folder: 'figures', rename: '', manuscript: 'paper.typdoc' }[
+				current.action
+			]}
 			bind:this={filename}
 			bind:value={current.name}
 			onkeydown={(event) => {
@@ -355,7 +462,9 @@
 				? 'Confirm rename'
 				: current.action === 'file'
 					? 'Create file'
-					: 'Create manuscript'}
+					: current.action === 'folder'
+						? 'Create folder and move'
+						: 'Create manuscript'}
 			disabled={creating}
 		>
 			✓
@@ -380,6 +489,17 @@
 			<path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6" />
 		</svg>
 	</button>
+	{#if moving}
+		<div class="moving" role="status">
+			<span>Choose a folder for “{moving.name}”.</span>
+			<button type="button" disabled={creating} onclick={() => (moving = draft = undefined)}>
+				Cancel
+			</button>
+			{#if !moving.name.endsWith('.typdoc')}
+				<small>Manuscripts outside it that use it will need it chosen again.</small>
+			{/if}
+		</div>
+	{/if}
 	{@render row({ name: workspace, kind: 'directory', path: '.' }, null)}
 </div>
 
@@ -498,8 +618,50 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.row:not(.manuscript) svg {
+		color: var(--muted);
+	}
 	.manuscript svg {
-		color: var(--accent);
+		stroke-width: 2;
+	}
+	.target {
+		outline: 2px dashed var(--accent);
+		outline-offset: -2px;
+	}
+	.move {
+		flex: none;
+		padding: 4px 6px;
+		border-radius: 5px;
+		font-size: 12px;
+		font-weight: 400;
+	}
+	.move:not(:has(svg)) {
+		text-decoration: underline;
+	}
+	.move:hover:not(:disabled) {
+		background: var(--selected);
+	}
+	.moving {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
+		margin: 4px 34px 6px 6px;
+		padding: 6px 8px;
+		border: 1px solid var(--line);
+		border-radius: 5px;
+	}
+	.moving span {
+		flex: 1;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.moving button {
+		text-decoration: underline;
+	}
+	.moving small {
+		width: 100%;
+		color: var(--muted);
 	}
 	.branch {
 		margin-left: 11px;

@@ -31,6 +31,6 @@ export class Explorer {
 
 	refresh() {
 		const paths = [...this.folders.keys()];
-		for (const path of paths.length ? paths : ['.']) void this.expand(path);
+		return Promise.all((paths.length ? paths : ['.']).map((path) => this.expand(path)));
 	}
 }

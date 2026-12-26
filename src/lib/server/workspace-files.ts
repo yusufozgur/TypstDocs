@@ -6,10 +6,11 @@ import {
 	readdirSync,
 	renameSync,
 	rmdirSync,
-	unlinkSync
+	unlinkSync,
+	type Stats
 } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { publish, revision, RevisionConflict } from './file-revisions.js';
 import { assertSidecarIdle, isSidecar, withFileLock } from './locks.js';
 import { type openWorkspace, validEntryName } from './workspace.js';
@@ -55,25 +56,57 @@ function moveWithoutReplacing(source: string, target: string, directory: boolean
 }
 
 export function workspaceFiles(workspace: Awaited<ReturnType<typeof openWorkspace>>) {
-	async function mutate(path: string, name?: string) {
+	// Finds the folder that receives an entry, and creates it if only the last part is missing.
+	async function prepareFolder(source: string, path: string) {
+		if (path !== '.') {
+			const folder = await workspace.entry(path);
+			if (folder === source || folder.startsWith(source + sep))
+				throw new FileOperationError('A folder cannot move into itself.');
+			try {
+				mkdirSync(folder);
+				return { folder, created: true };
+			} catch (error) {
+				if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
+			}
+		}
+		const folder = await workspace.locate(path);
+		if (!lstatSync(folder).isDirectory()) throw new FileOperationError('Expected a folder.');
+		return { folder, created: false };
+	}
+
+	// Renames an entry, also into another folder. Without a name, moves it to the trash.
+	async function mutate(path: string, name?: string, folder?: string) {
+		if (name !== undefined && !validEntryName(name))
+			throw new FileOperationError('Enter a name without folders.');
 		const source = await workspace.entry(path);
 		const info = lstatSync(source);
+		if (folder === undefined || name === undefined)
+			return change(source, info, name && join(dirname(source), name));
+		if (info.isSymbolicLink()) throw new FileOperationError('Links cannot move to another folder.');
+		const target = await prepareFolder(source, folder);
+		try {
+			await change(source, info, join(target.folder, name));
+		} catch (error) {
+			if (target.created) rmdirSync(target.folder);
+			throw error;
+		}
+	}
+
+	async function change(source: string, info: Stats, target?: string) {
 		if (info.isFile()) {
 			return withFileLock(source, () => {
 				if (!lstatSync(source).isFile()) throw new RevisionConflict();
-				move(source, false, name);
+				move(source, false, target);
 			});
 		}
 		if (info.isDirectory()) inspectLocks(source);
 		else if (!info.isSymbolicLink()) throw new FileOperationError('Unsupported file type.');
-		move(source, info.isDirectory(), name);
+		move(source, info.isDirectory(), target);
 	}
 
-	function move(source: string, directory: boolean, name?: string) {
-		if (name !== undefined) {
-			if (!validEntryName(name)) throw new FileOperationError('Enter a name without folders.');
-			if (name !== basename(source))
-				moveWithoutReplacing(source, join(dirname(source), name), directory);
+	function move(source: string, directory: boolean, target?: string) {
+		if (target !== undefined) {
+			if (target !== source) moveWithoutReplacing(source, target, directory);
 			return;
 		}
 

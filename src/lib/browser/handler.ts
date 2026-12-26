@@ -123,14 +123,17 @@ async function documentAction({ action, path: given, token, revision, document }
 	throw new Refusal('Unknown action.');
 }
 
-async function fileAction({ action, path: given, name, text, revision }: Fields) {
+async function fileAction({ action, path: given, name, folder, text, revision }: Fields) {
 	const path = checkPath(given);
 	if (action === 'rename' || action === 'delete') {
 		if (action === 'rename' && !(typeof name === 'string' && validName(name)))
 			throw new Refusal('Enter a name without folders.');
+		const target = folder === undefined || folder === '.' ? folder : checkPath(folder);
+		if (target === path || (typeof target === 'string' && target.startsWith(path + '/')))
+			throw new Refusal('A folder cannot move into itself.');
 		if (await anyLocked(await store.filesIn(path)))
 			throw new Refusal('An editor is using this file or folder. Close it and try again.', 409);
-		await store.move(path, action === 'rename' ? (name as string) : undefined);
+		await store.move(path, action === 'rename' ? (name as string) : undefined, target);
 		return {};
 	}
 	if (/\.typdoc$/i.test(path)) throw new Refusal('Open this file as a manuscript.');

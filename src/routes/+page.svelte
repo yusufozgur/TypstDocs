@@ -35,6 +35,8 @@
 	import type { WorkspaceEntry } from '#lib/server/workspace.js';
 	import { requestFile } from '#lib/components/files/api.js';
 	import { requestDocument } from '#lib/components/editor/api.js';
+	import { relocate } from '#lib/document/relocate.js';
+	import { dirname } from '#lib/paths.js';
 	let paths = $state<string[]>([]);
 	let active = $state('');
 	let split = $state('');
@@ -146,13 +148,34 @@
 		openFile(path, !manuscript);
 	}
 
-	async function mutate(path: string, name?: string) {
+	// Points a moved manuscript at the images and BibTeX files that it used before.
+	async function relocateManuscript(from: string, to: string) {
+		try {
+			const { document, revision, token } = await requestDocument('edit', to);
+			try {
+				if (relocate(document, from, to))
+					await requestDocument('save', to, { document, revision, token });
+			} finally {
+				await requestDocument('close', to, { token });
+			}
+		} catch (error) {
+			throw new Error(
+				'The manuscript moved, but its images and BibTeX files must be chosen again.',
+				{
+					cause: error
+				}
+			);
+		}
+	}
+
+	async function mutate(path: string, name?: string, folder = dirname(path)) {
 		const contains = (file: string) => file === path || file.startsWith(path + '/');
 		const originalActive = active;
 		const originalSplit = split;
 		const closed: string[] = [];
 		let closedSplit = false;
 		let moved = false;
+		const destination = name === undefined ? path : (folder === '.' ? '' : folder + '/') + name;
 		moving = path;
 		try {
 			for (const file of paths.filter(contains)) {
@@ -171,16 +194,17 @@
 				await close(file, true);
 				closed.push(file);
 			}
-			await requestFile(name === undefined ? 'delete' : 'rename', path, { name });
+			await requestFile(name === undefined ? 'delete' : 'rename', path, { name, folder });
 			moved = true;
+			if (path.endsWith('.typdoc') && folder !== dirname(path))
+				await relocateManuscript(path, destination);
 			bibVersion += 1;
 		} finally {
 			moving = '';
 			await tick();
 			if (!moved || name !== undefined) {
-				const destination = moved ? path.slice(0, path.lastIndexOf('/') + 1) + name : path;
 				const updated = (file: string) =>
-					contains(file) ? destination + file.slice(path.length) : file;
+					moved && contains(file) ? destination + file.slice(path.length) : file;
 				for (const file of closed) openFile(updated(file), sourceImages.includes(file));
 				if (closedSplit && !sourceImages.includes(updated(originalSplit)))
 					split = updated(originalSplit);
@@ -239,7 +263,7 @@
 		<BrowserStorage
 			onremove={mutate}
 			onupload={() => {
-				explorer.refresh();
+				void explorer.refresh();
 				bibVersion += 1;
 			}}
 		/>

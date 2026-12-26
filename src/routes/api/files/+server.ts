@@ -31,7 +31,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	)
 		return new Response(null, { status: 403 });
 	try {
-		const { action, path, name, text, revision } = (await request.json()) as Record<
+		const { action, path, name, folder, text, revision } = (await request.json()) as Record<
 			string,
 			unknown
 		>;
@@ -42,7 +42,12 @@ export const POST: RequestHandler = async ({ request, url }) => {
 		if (action === 'save' && typeof text === 'string' && typeof revision === 'string')
 			return json(await files.save(path, text, revision));
 		if (action === 'create') await files.create(path);
-		else if (action === 'rename' && typeof name === 'string') await files.mutate(path, name);
+		else if (
+			action === 'rename' &&
+			typeof name === 'string' &&
+			(folder === undefined || typeof folder === 'string')
+		)
+			await files.mutate(path, name, folder);
 		else if (action === 'delete') await files.mutate(path);
 		else return new Response(null, { status: 400 });
 		return json({});
