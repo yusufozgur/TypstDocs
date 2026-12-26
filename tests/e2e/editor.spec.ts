@@ -619,7 +619,7 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await file.click();
 		await expect(page.getByRole('tab', { name: 'Elements' })).toBeVisible();
 		const imagePreview = page
-			.locator('article:not([aria-label="Right pane"])')
+			.locator('article:not([aria-label="Second pane"] *)')
 			.getByRole('img', { name: image, exact: true });
 		await expect(imagePreview).toBeVisible();
 		const splitRight = page.getByRole('button', { name: 'Split right' });
@@ -630,9 +630,9 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 			.click({ button: 'right' });
 		await splitRight.click();
 		await expect(imagePreview).toBeVisible();
-		await expect(page.getByLabel('Right pane').getByText('Read-only')).toBeVisible();
-		await page.getByLabel('Right pane').getByText(path).click({ button: 'middle' });
-		await expect(page.getByLabel('Right pane')).toHaveCount(0);
+		await expect(page.getByLabel('Second pane').getByText('Read-only')).toBeVisible();
+		await page.getByLabel('Second pane').getByText(path).click({ button: 'middle' });
+		await expect(page.getByLabel('Second pane')).toHaveCount(0);
 		await page.getByLabel('Close ' + path).click();
 		await expect(body).toHaveCount(0);
 	} finally {

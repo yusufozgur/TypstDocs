@@ -53,6 +53,10 @@
 	--guide: #777;
 	--drawing: invert(1) hue-rotate(180deg);
 }
+/* Swiping sideways opens the sidebars instead of the previous page. */
+html {
+	overscroll-behavior-x: none;
+}
 button {
 	cursor: pointer;
 }

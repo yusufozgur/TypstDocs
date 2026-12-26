@@ -355,6 +355,103 @@ for (const device of ['Pixel 7', 'iPad (gen 7)'])
 		await context.close();
 	});
 
+test('opens sidebars by swiping and splits within reach on a phone', async ({
+	browser,
+	baseURL
+}) => {
+	const context = await browser.newContext({ ...devices['Pixel 7'], baseURL });
+	const page = await context.newPage();
+	const { problems } = await openExample(page);
+	const touch = await context.newCDPSession(page);
+	const size = page.viewportSize()!;
+	async function swipe(from: number, to: number, y = size.height / 2, down = 0) {
+		await touch.send('Input.dispatchTouchEvent', {
+			type: 'touchStart',
+			touchPoints: [{ x: from, y }]
+		});
+		for (const part of [0.3, 0.6, 1])
+			await touch.send('Input.dispatchTouchEvent', {
+				type: 'touchMove',
+				touchPoints: [{ x: from + (to - from) * part, y: y + down * part }]
+			});
+		await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	}
+	const left = page.getByRole('complementary', { name: 'Left sidebar' });
+	const right = page.getByRole('complementary', { name: 'Right sidebar' });
+	await swipe(100, 300);
+	await expect(left).toBeVisible();
+	await swipe(300, 100);
+	await expect(left).toHaveCount(0);
+	await expect(right).toHaveCount(0);
+	await swipe(300, 100);
+	await expect(right).toBeVisible();
+	await swipe(100, 300);
+	await expect(right).toHaveCount(0);
+
+	// Scrolling the page or the toolbar opens nothing.
+	await swipe(300, 200, 500, -200);
+	const tools = (await page.getByRole('button', { name: 'Bold', exact: true }).boundingBox())!;
+	await swipe(300, 100, tools.y + 20);
+	await expect(page.getByRole('complementary')).toHaveCount(0);
+
+	const tab = page.getByRole('navigation', { name: 'Open files' }).getByTitle('example.typdoc');
+	await tab.click({ button: 'right' });
+	await page.getByRole('button', { name: 'Split below' }).tap();
+	const second = page.getByRole('region', { name: 'Second pane' });
+	const close = second.getByRole('button', { name: 'Close split' });
+	await expect(close).toBeInViewport({ ratio: 1 });
+	const box = (await close.boundingBox())!;
+	expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+	expect((await second.boundingBox())!.y).toBeGreaterThan(size.height / 3);
+	await page.setViewportSize({ width: size.height, height: size.width });
+	await expect.poll(async () => (await second.boundingBox())!.x).toBeGreaterThan(size.height / 3);
+	await close.tap();
+	await expect(second).toHaveCount(0);
+	await tab.click({ button: 'right' });
+	await expect(page.getByRole('button', { name: 'Split right' })).toBeVisible();
+	expect(problems).toEqual([]);
+	await context.close();
+});
+
+test('opens the files of the last visit again', async ({ page }) => {
+	await openExample(page);
+	const files = page.getByRole('complementary', { name: 'Left sidebar' });
+	const close = (name: string) => page.getByLabel('Close ' + name, { exact: true });
+	await files.getByRole('button', { name: 'sample.bib', exact: true }).click();
+	await expect(page.getByLabel('File source')).toBeVisible();
+	await page.goto('./');
+	await expect(page.getByLabel('File source')).toBeVisible();
+	await expect(close('example.typdoc')).toBeVisible();
+	await close('example.typdoc').click();
+	await expect(close('example.typdoc')).toHaveCount(0);
+	await page.goto('./');
+	await expect(page.getByLabel('File source')).toBeVisible();
+	await expect(close('example.typdoc')).toHaveCount(0);
+	await close('sample.bib').click();
+	await expect(close('sample.bib')).toHaveCount(0);
+	await page.goto('./');
+	await expect(page.getByText('No manuscript open')).toBeVisible();
+	await expect(files.getByRole('button', { name: 'sample.bib', exact: true })).toBeVisible();
+	await expect(close('sample.bib')).toHaveCount(0);
+});
+
+test('remembers dark mode and otherwise follows the device', async ({ page }) => {
+	const { body } = await openExample(page);
+	const root = page.locator('html');
+	const button = page.getByRole('button', { name: 'Dark mode' });
+	await expect(root).toHaveAttribute('data-theme', 'light');
+	await button.click();
+	await expect(root).toHaveAttribute('data-theme', 'dark');
+	await expect(page.locator('.sheet')).toHaveCSS('background-color', 'rgb(30, 30, 30)');
+	await expect(body.locator('[data-kind="equation"] img').first()).toHaveCSS('filter', /invert/);
+	await page.reload();
+	await expect(root).toHaveAttribute('data-theme', 'dark');
+	await button.click();
+	await expect(root).toHaveAttribute('data-theme', 'light');
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await expect(root).toHaveAttribute('data-theme', 'dark');
+});
+
 test('keeps a selected reference when text is typed', async ({ page }) => {
 	const { body, problems } = await openExample(page);
 	const paragraph = body.locator('p', { hasText: 'was added this way' });

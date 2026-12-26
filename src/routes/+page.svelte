@@ -40,6 +40,9 @@
 	let paths = $state<string[]>([]);
 	let active = $state('');
 	let split = $state('');
+	let width = $state(0);
+	// Two panes need this much room beside each other, which a phone has only when held sideways.
+	const stacked = $derived(width < 560);
 	let secondary = $state(false);
 	let bibs = $state.raw<string[]>([]);
 	let broken = $state.raw<Use[]>([]);
@@ -213,14 +216,29 @@
 			if (moved) sourceImages = sourceImages.filter((file) => !contains(file));
 		}
 	}
-	async function openFirst(path: string) {
-		// The author may have deleted the example of the browser version.
-		if (browserOnly) {
-			const response = await request('/api/files?path=.');
-			const entries = response.ok ? ((await response.json()) as WorkspaceEntry[]) : [];
-			if (!entries.some((entry) => entry.path === path) || paths.length) return;
+	type OpenFiles = { paths: string[]; active: string };
+	const openKey = $derived('typstdocs.open.' + data.workspaceId);
+	let restored = $state(false);
+	function lastOpen(): OpenFiles | undefined {
+		try {
+			const saved = JSON.parse(localStorage.getItem(openKey) ?? 'null') as OpenFiles | null;
+			if (saved && Array.isArray(saved.paths)) return saved;
+		} catch {
+			/* Storage can be disabled. */
 		}
-		openFile(path);
+	}
+	async function exists(path: string) {
+		const response = await request('/api/files?path=' + encodeURIComponent(dirname(path)));
+		const entries = response.ok ? ((await response.json()) as WorkspaceEntry[]) : [];
+		return entries.some((entry) => entry.path === path);
+	}
+	// Opens the files that were open last time, except those deleted since then.
+	async function reopen(last: OpenFiles) {
+		const found = await Promise.all(last.paths.map((path) => exists(path).catch(() => false)));
+		if (paths.length) return;
+		const files = last.paths.filter((_, i) => found[i]);
+		for (const file of files) openFile(file);
+		if (files.includes(last.active)) openFile(last.active);
 	}
 	onMount(() => {
 		const query = new URLSearchParams(location.search);
@@ -228,7 +246,21 @@
 		for (const file of files) openFile(file);
 		const current = query.get('active');
 		if (current && files.includes(current)) openFile(current);
-		if (!files.length && data.document) void openFirst(data.document);
+		const { document } = data;
+		// In the browser version, the document is only the example for the first visit.
+		if (!files.length && document && !browserOnly) openFile(document);
+		const last = lastOpen() ?? { paths: document ? [document] : [], active: '' };
+		if (paths.length) restored = true;
+		else void reopen(last).finally(() => (restored = true));
+	});
+	$effect(() => {
+		if (!restored) return;
+		const value = JSON.stringify({ paths, active });
+		try {
+			localStorage.setItem(openKey, value);
+		} catch {
+			/* The address still keeps them during a reload. */
+		}
 	});
 	// Keep open files in the address so a reload restores them.
 	$effect(() => {
@@ -393,7 +425,6 @@
 					</button>
 				</div>
 			{/each}
-			{#if split}<button type="button" onclick={() => void unsplit()}> Close split </button>{/if}
 		</nav>
 	{/if}
 	{#if splitMenu}
@@ -418,10 +449,10 @@
 			}}
 			onblur={() => (splitMenu = undefined)}
 		>
-			Split right
+			{stacked ? 'Split below' : 'Split right'}
 		</button>
 	{/if}
-	<div class={['panes', { split: !!split, empty: !active }]}>
+	<div class={['panes', { split: !!split, empty: !active, stacked }]} bind:clientWidth={width}>
 		{#each paths as path (path)}
 			<article
 				hidden={active !== path}
@@ -452,38 +483,45 @@
 					/>{/if}
 			</article>
 		{/each}
-		{#if split}<article
-				aria-label="Right pane"
+		{#if split}<section
+				class="second"
+				aria-label="Second pane"
 				onfocusin={() => (secondary = true)}
 				onpointerdown={() => (secondary = true)}
 			>
-				<div
-					role="presentation"
-					class="truncate py-1 text-xs"
-					{...middleClick(() => void unsplit())}
-				>
-					{split}
-				</div>
-				{#if split.endsWith('.typdoc')}<Manuscript
-						workspaceId={data.workspaceId}
-						path={split}
-						active={secondary}
-						onoutline={(items: Section[], cited: Record<string, Use[]>) =>
-							([sections, uses] = [items, cited])}
-						oncounts={(value: Counts) => (counts = value)}
-						onpreview={(value?: typeof previewing) => (previewing = value)}
-						onsettings={(value: typeof settings) => (settings = value)}
-						oncomments={(value: typeof commentary) => (commentary = value)}
-						{bibVersion}
-						onrefs={(value: string[], invalid: Use[]) => ([bibs, broken] = [value, invalid])}
-						onbibchange={() => (bibVersion += 1)}
-						onfileschange={() => explorer.refresh()}
-						bind:this={second}
-					/>{:else if isImage(split)}<ImagePreview path={split} />{/if}
-			</article>{/if}
+				<header role="presentation" {...middleClick(() => void unsplit())}>
+					<span title={split}>{split}</span>
+					<button
+						type="button"
+						aria-label="Close split"
+						title="Close split"
+						onclick={() => void unsplit()}
+					>
+						×
+					</button>
+				</header>
+				<article>
+					{#if split.endsWith('.typdoc')}<Manuscript
+							workspaceId={data.workspaceId}
+							path={split}
+							active={secondary}
+							onoutline={(items: Section[], cited: Record<string, Use[]>) =>
+								([sections, uses] = [items, cited])}
+							oncounts={(value: Counts) => (counts = value)}
+							onpreview={(value?: typeof previewing) => (previewing = value)}
+							onsettings={(value: typeof settings) => (settings = value)}
+							oncomments={(value: typeof commentary) => (commentary = value)}
+							{bibVersion}
+							onrefs={(value: string[], invalid: Use[]) => ([bibs, broken] = [value, invalid])}
+							onbibchange={() => (bibVersion += 1)}
+							onfileschange={() => explorer.refresh()}
+							bind:this={second}
+						/>{:else if isImage(split)}<ImagePreview path={split} />{/if}
+				</article>
+			</section>{/if}
 	</div>
 	{#if !active && !split}
-		<section>
+		<section class="welcome">
 			<svg width="184" height="126" viewBox="0 0 184 126" fill="none" aria-hidden="true">
 				<ellipse cx="92" cy="109" rx="79" ry="6" fill="var(--hover)" />
 				<g stroke="#666" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
@@ -521,21 +559,54 @@
 		width: 100%;
 		min-height: 0;
 	}
+	/* Keeps its width, which decides where a split goes. */
 	.panes.empty:not(.split) {
-		display: none;
+		flex: none;
+		height: 0;
 	}
 	.panes article {
 		min-width: 0;
 	}
-	.split article:last-child {
+	.second {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
 		border-left: 1px solid var(--line);
 	}
-	@media (max-width: 980px) {
-		.panes {
-			flex-direction: column;
-		}
+	.second header {
+		display: flex;
+		flex: none;
+		align-items: center;
+		gap: 8px;
+		padding-left: 18px;
+		border-bottom: 1px solid var(--line);
+		font-size: 12px;
 	}
-	section {
+	.second header span {
+		flex: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.second header button {
+		flex: none;
+		min-width: 40px;
+		padding: 5px;
+		font-size: 16px;
+	}
+	.second header button:hover {
+		background: var(--hover);
+	}
+	.stacked {
+		flex-direction: column;
+	}
+	.stacked .second {
+		border-top: 2px solid var(--line);
+		border-left: 0;
+	}
+	.welcome {
 		width: min(100%, 740px);
 		flex: 1;
 		background: var(--panel);
@@ -655,7 +726,7 @@
 		overflow: auto;
 		padding: 0 18px 18px;
 	}
-	section {
+	.welcome {
 		margin: 24px 0;
 	}
 </style>

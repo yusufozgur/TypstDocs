@@ -99,6 +99,41 @@
 			}
 		}
 	});
+	let swipe: { x: number; y: number; time: number } | undefined;
+	// Whether a sideways movement of the finger already has a meaning there.
+	function movesSideways(target: EventTarget | null) {
+		let element = target instanceof Element ? target : null;
+		if (element?.closest('input, textarea, select')) return true;
+		for (; element; element = element.parentElement) {
+			const { overflowX, touchAction } = getComputedStyle(element);
+			if (touchAction === 'none') return true;
+			if (/auto|scroll/.test(overflowX) && element.scrollWidth > element.clientWidth) return true;
+		}
+		return false;
+	}
+	function startSwipe(event: TouchEvent) {
+		const [touch] = event.touches;
+		// A page that is zoomed in moves under the finger.
+		const zoomed = (visualViewport?.scale ?? 1) > 1.01;
+		swipe =
+			narrow && event.touches.length === 1 && !zoomed && !movesSideways(event.target)
+				? { x: touch.clientX, y: touch.clientY, time: event.timeStamp }
+				: undefined;
+	}
+	// Swiping moves the sidebars with the finger: the left one comes in from the left.
+	function endSwipe(event: TouchEvent) {
+		if (!swipe) return;
+		const [touch] = event.changedTouches;
+		const x = touch.clientX - swipe.x;
+		const y = touch.clientY - swipe.y;
+		// Slower movements select text.
+		const quick = event.timeStamp - swipe.time < 500;
+		swipe = undefined;
+		if (!quick || Math.abs(x) < 60 || Math.abs(x) < 2 * Math.abs(y)) return;
+		const side = x > 0 ? 'left' : 'right';
+		if (!overlay) overlay = side;
+		else if (overlay !== side) overlay = null;
+	}
 	onMount(() => theme.listen());
 	function shortcut(e: KeyboardEvent) {
 		if (e.key === 'Escape') overlay = null;
@@ -162,7 +197,13 @@
 			{@render control('right')}
 		</div>
 	</header>
-	<div class="body">
+	<div
+		class="body"
+		role="presentation"
+		ontouchstart={startSwipe}
+		ontouchend={endSwipe}
+		ontouchcancel={() => (swipe = undefined)}
+	>
 		{#if overlay}<button
 				class="shade"
 				type="button"
