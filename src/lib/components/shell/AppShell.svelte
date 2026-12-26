@@ -103,7 +103,7 @@
 	// Whether a sideways movement of the finger already has a meaning there.
 	function movesSideways(target: EventTarget | null) {
 		let element = target instanceof Element ? target : null;
-		if (element?.closest('input, textarea, select')) return true;
+		if (element?.closest('input, textarea, select, [role="toolbar"]')) return true;
 		for (; element; element = element.parentElement) {
 			const { overflowX, touchAction } = getComputedStyle(element);
 			if (touchAction === 'none') return true;

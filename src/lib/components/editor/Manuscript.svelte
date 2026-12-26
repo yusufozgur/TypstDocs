@@ -193,7 +193,7 @@
 	);
 	const replacements = $derived(
 		chosen === 'citation'
-			? (citationKeys.known ?? []).map((key): [string, string] => [key, key])
+			? (citationKeys.known ?? []).map((key): [string, string] => [key, '@' + key])
 			: sections
 					.filter(({ id }) => id)
 					.map(({ id, title, detail }): [string, string] => [
@@ -805,6 +805,7 @@
 	}
 	.sheet :global(.tiptap :is([data-kind='equation'], [data-kind='inlineEquation']) img) {
 		filter: var(--drawing);
+		mix-blend-mode: var(--drawing-blend);
 	}
 	.sheet :global(.tiptap [data-kind='inlineEquation'] img) {
 		display: inline-block;

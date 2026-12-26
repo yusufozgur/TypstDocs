@@ -68,7 +68,7 @@
 	const headingSymbols = ['¶', 'H₁', 'H₂', 'H₃', 'H₄', 'H₅', 'H₆'];
 </script>
 
-<div class="tools">
+<div class="tools" role="toolbar" aria-label="Editing tools">
 	{#if editor && !publishing.preview}
 		<div class="editing">
 			<fieldset disabled={!session.token}>

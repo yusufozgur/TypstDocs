@@ -38,6 +38,23 @@
 </script>
 
 <SideCard label="Equation" {editor} {document} {position}>
+	<div class="title">
+		Typst math
+		<a
+			href="https://typst.app/docs/reference/math/"
+			target="_blank"
+			rel="noreferrer"
+			aria-label="Help with equations"
+			aria-describedby="math-help"
+		>
+			?
+		</a>
+		<div class="help" role="tooltip" id="math-help">
+			<code>x^2</code>, <code>a_1</code>, <code>a/b</code>, <code>sqrt(x)</code>,
+			<code>sum_(i=1)^n</code>, <code>alpha</code>, <code>"text"</code>. Click for the full
+			reference.
+		</div>
+	</div>
 	<textarea
 		aria-label="Typst math"
 		aria-invalid={!!problem}
@@ -94,6 +111,58 @@
 	}
 	p {
 		color: var(--muted);
+	}
+	.title {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		color: var(--muted);
+	}
+	a {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 18px;
+		height: 18px;
+		border: 1px solid currentColor;
+		border-radius: 50%;
+		font-weight: 600;
+		line-height: 1;
+	}
+	a:is(:hover, :focus-visible) {
+		color: var(--panel);
+		background: var(--accent);
+	}
+	/* Fingers need a larger target than the circle. */
+	a::after {
+		content: '';
+		position: absolute;
+		inset: -11px;
+	}
+	.help {
+		display: none;
+		position: absolute;
+		z-index: 1;
+		top: calc(100% + 4px);
+		right: 0;
+		width: max-content;
+		max-width: 230px;
+		padding: 6px 8px;
+		border-radius: 4px;
+		background: var(--accent);
+		color: var(--panel);
+		line-height: 1.6;
+		pointer-events: none;
+	}
+	a:focus-visible + .help {
+		display: block;
+	}
+	/* On touch screens, a tap opens the reference. */
+	@media (hover: hover) {
+		a:hover + .help {
+			display: block;
+		}
 	}
 	.problem {
 		color: var(--danger);

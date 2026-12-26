@@ -62,6 +62,11 @@ test('exports every format', async ({ page }) => {
 test('explains equation errors', async ({ page }) => {
 	const { body } = await openExample(page);
 	await body.locator('[data-kind="equation"]').first().click();
+	const help = page.getByRole('link', { name: 'Help with equations' });
+	await expect(help).toHaveAttribute('href', 'https://typst.app/docs/reference/math/');
+	await expect(page.getByRole('tooltip')).toHaveCount(0);
+	await help.hover();
+	await expect(page.getByRole('tooltip')).toContainText('sqrt(x)');
 	await page.getByLabel('Typst math').fill('x + foo');
 	await expect(
 		page.getByRole('group', { name: 'Equation', exact: true }).getByRole('status')

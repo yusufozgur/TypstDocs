@@ -21,11 +21,11 @@ export const referenceable = ['heading', ...Object.keys(numbered)];
 
 export type Citation = { key: string; form: 'parenthetical' | 'prose'; supplement: string };
 
-// How the editor shows a citation: [key, p. 12], or key [p. 12] in prose.
+// How the editor shows a citation: [@key, p. 12], or @key [p. 12] in prose, as in Typst.
 export function citationText({ key, form, supplement }: Citation) {
 	const place = supplement.trim();
-	if (form === 'prose') return key + (place && ' [' + place + ']');
-	return '[' + key + (place && ', ' + place) + ']';
+	if (form === 'prose') return '@' + key + (place && ' [' + place + ']');
+	return '[@' + key + (place && ', ' + place) + ']';
 }
 
 function parsePanels(element: HTMLElement): Panel[] {

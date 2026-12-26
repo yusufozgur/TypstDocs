@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 
 test('loads folders on demand and keeps the selection when the sidebar is reopened', async ({
 	page
@@ -163,5 +163,49 @@ test('creates and edits source files, renames open entries and sends deleted fol
 			const contents = await readdir('.typstdocs-trash/' + item).catch((): string[] => []);
 			if (contents.includes(renamed)) await rm('.typstdocs-trash/' + item, { recursive: true });
 		}
+	}
+});
+
+test('moves a manuscript with unsaved edits into another folder', async ({ page }) => {
+	const folder = 'test-' + randomUUID();
+	await mkdir(folder + '/drafts', { recursive: true });
+	await writeFile(folder + '/dot.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
+	const panels = [{ src: 'dot.svg', width: 100, breakBefore: false }];
+	const manuscript = {
+		schemaVersion: 7,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'default', options: { fontSize: 11 } },
+		content: {
+			type: 'doc',
+			content: [
+				{ type: 'figure', attrs: { id: 'a', caption: '', panels } },
+				{ type: 'paragraph', content: [{ type: 'text', text: 'Text' }] }
+			]
+		}
+	};
+	await writeFile(folder + '/paper.typdoc', JSON.stringify(manuscript));
+	try {
+		await page.goto('/?open=' + folder + '/paper.typdoc');
+		const body = page.getByLabel('Manuscript body');
+		await body.getByText('Text').click();
+		await page.keyboard.press('End');
+		await page.keyboard.type(' typed');
+		const files = page.getByRole('complementary', { name: 'Left sidebar' });
+		await files.getByRole('button', { name: folder, exact: true }).click();
+		const row = files.getByRole('button', { name: 'paper.typdoc', exact: true });
+		await row.click({ button: 'right' });
+		await files.getByRole('button', { name: 'Move', exact: true }).click();
+		await files.getByRole('button', { name: 'Move to drafts', exact: true }).click();
+		const moved = folder + '/drafts/paper.typdoc';
+		await expect(page.getByLabel('Close ' + moved)).toBeVisible();
+		await expect(body.getByText('Text typed')).toBeVisible();
+		await expect(files.locator('[data-path="' + moved + '"]')).toBeVisible();
+		const text = await readFile(moved, 'utf8');
+		expect(text).toContain('Text typed');
+		expect(text).toContain('"../dot.svg"');
+		expect(await readdir(folder)).toEqual(['dot.svg', 'drafts']);
+	} finally {
+		await page.goto('about:blank');
+		await rm(folder, { recursive: true, force: true });
 	}
 });

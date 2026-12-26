@@ -562,7 +562,7 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(references).toContainText(bib);
 		await page.getByRole('tab', { name: 'References' }).click();
 		await page.getByRole('button', { name: 'testkey' }).click();
-		await expect(body.getByText('[testkey]')).toBeVisible();
+		await expect(body.getByText('[@testkey]')).toBeVisible();
 		await expect(references.getByRole('listitem')).toHaveText('[1] A. Test, A Book. Press, 2020.');
 		await expect(references.locator('em')).toHaveText('A Book');
 		const words = (await references.locator('em').boundingBox())!;
@@ -586,9 +586,9 @@ test('previews images, builds a figure, inserts a citation and opens a read-only
 		await expect(reference).toHaveClass(/ProseMirror-selectednode/);
 		await body.press('ArrowRight');
 		await page.getByRole('tab', { name: 'References' }).click();
-		await page.getByRole('button', { name: 'Show where testkey is cited' }).click();
-		await expect(page.getByRole('list', { name: 'Places that cite testkey' })).toContainText(
-			'[testkey]'
+		await page.getByRole('button', { name: 'Show where @testkey is cited' }).click();
+		await expect(page.getByRole('list', { name: 'Places that cite @testkey' })).toContainText(
+			'[@testkey]'
 		);
 		await page.getByRole('tab', { name: 'Outline' }).click();
 		await body.press('End');
@@ -848,20 +848,20 @@ test('edits authors and BibTeX files inline and chooses between references block
 		await expect(citation).toBeVisible();
 		await expect(pane.getByRole('button', { name: 'existingkey' })).toHaveCount(0);
 		await citation.click();
-		await expect(body.getByText('[newkey]')).toBeVisible();
+		await expect(body.getByText('[@newkey]')).toBeVisible();
 		const cited = body.locator('[data-kind="citation"]');
 		const card = page.getByRole('group', { name: 'Citation', exact: true });
 		await cited.click();
 		await card.getByRole('button', { name: 'Prose' }).click();
-		await expect(cited).toHaveText('newkey');
+		await expect(cited).toHaveText('@newkey');
 		await card.getByLabel('Page or section').fill('p. 12');
-		await expect(cited).toHaveText('newkey [p. 12]');
+		await expect(cited).toHaveText('@newkey [p. 12]');
 		await card.getByRole('button', { name: 'Parenthetical' }).click();
-		await expect(cited).toHaveText('[newkey, p. 12]');
+		await expect(cited).toHaveText('[@newkey, p. 12]');
 		await card.getByLabel('Page or section').press('Enter');
 		await expect(body).toBeFocused();
 		await choice.selectOption(existing);
-		await pane.getByRole('button', { name: 'existingkey', exact: true }).click();
+		await pane.getByRole('button', { name: '@existingkey', exact: true }).click();
 		// Numbers continue across blocks, as in exports.
 		await expect(blocks.first().getByRole('listitem')).toHaveText(/^\[1\]/);
 		await expect(blocks.last().getByRole('listitem')).toHaveText(/^\[2\]/);
@@ -1443,7 +1443,7 @@ test('highlights broken citations and cross-references until they are replaced',
 		// Another program renames the entry.
 		await writeFile(bib, entry('new') + entry('kept'));
 		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-		await expect(broken).toHaveText(['[old]', '[old]']);
+		await expect(broken).toHaveText(['[@old]', '[@old]']);
 		await body.getByText('Second', { exact: true }).click({ clickCount: 3 });
 		await page.keyboard.press('Backspace');
 		await page.keyboard.press('Backspace');
@@ -1458,7 +1458,11 @@ test('highlights broken citations and cross-references until they are replaced',
 		await expect(citation).toContainText('no entry “old”');
 		await citation.getByLabel('Replace everywhere with').selectOption('new');
 		await expect(broken).toHaveCount(1);
-		await expect(body.locator('[data-kind="citation"]')).toHaveText(['[new]', '[new]', '[kept]']);
+		await expect(body.locator('[data-kind="citation"]')).toHaveText([
+			'[@new]',
+			'[@new]',
+			'[@kept]'
+		]);
 		await expect(citation).not.toContainText('no entry');
 
 		await list.getByRole('button').click();

@@ -89,8 +89,10 @@
 	</p>
 {:else}
 	<input placeholder="Search citation keys" aria-label="Search citation keys" bind:value={query} />
-	{#each keys.filter((k) => k.toLowerCase().includes(query.toLowerCase())) as key (key)}
-		<UsedIn name={key} uses={uses[key]} {jump}>
+	{#each keys.filter((k) => ('@' + k)
+			.toLowerCase()
+			.includes(query.trim().toLowerCase())) as key (key)}
+		<UsedIn name={'@' + key} uses={uses[key]} {jump}>
 			<button
 				type="button"
 				class="key"
@@ -98,7 +100,7 @@
 				ondragstart={(e) => e.dataTransfer?.setData('application/x-typstdocs-cite', key)}
 				onclick={() => insert(key)}
 			>
-				{key}
+				@{key}
 			</button>
 		</UsedIn>
 	{:else}<p>No matching citation keys</p>{/each}

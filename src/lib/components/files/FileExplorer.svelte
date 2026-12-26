@@ -325,9 +325,13 @@
 					disabled={creating}
 					onclick={() => void begin(item, 'folder')}
 				>
-					<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M3 5h6l2 3h10v11H3zM12 10.5v6m-3-3h6" />
-					</svg>
+					{#if canMove(moving, item.path)}
+						<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+							<path d="M3 5h6l2 3h10v11H3zM12 10.5v6m-3-3h6" />
+						</svg>
+					{:else}
+						New folder
+					{/if}
 				</button>
 			{/if}
 		{:else if folder && oncreate}
@@ -496,7 +500,7 @@
 				Cancel
 			</button>
 			{#if !moving.name.endsWith('.typdoc')}
-				<small>Manuscripts outside it that use it will need it chosen again.</small>
+				<small>Manuscripts that use it will need it chosen again.</small>
 			{/if}
 		</div>
 	{/if}

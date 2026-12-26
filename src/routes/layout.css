@@ -31,6 +31,7 @@
 	--guide: #aaa;
 	/* Turns black drawings, such as equations, into light ones on a dark page. */
 	--drawing: none;
+	--drawing-blend: normal;
 	--serif: 'Source Serif 4', Georgia, serif;
 	color: var(--ink);
 	background: var(--panel);
@@ -52,6 +53,8 @@
 	--commented: #4d4014;
 	--guide: #777;
 	--drawing: invert(1) hue-rotate(180deg);
+	/* Hides the background of the drawing, which the filter made black. */
+	--drawing-blend: screen;
 }
 /* Swiping sideways opens the sidebars instead of the previous page. */
 html {
