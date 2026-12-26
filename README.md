@@ -107,7 +107,8 @@ Source to "GitHub Actions".
 - Put several images in one figure, arrange them in rows, and resize them by
   dragging.
 - Write inline or block equations in Typst math notation. They render as you
-  type, and syntax errors are shown next to the equation.
+  type, syntax errors are shown next to the equation, and a help button links to
+  Typst's math reference.
 - Find and replace text, move around with the outline, collapse sections, and
   open two files side by side.
 
@@ -130,5 +131,13 @@ Source to "GitHub Actions".
 **Files**
 
 - Manuscripts are JSON files (`.typdoc`) in a folder on your computer.
+- Create, rename, move and delete files in the sidebar. A moved manuscript keeps
+  its images and BibTeX files.
+- Continue with the files that were open last time.
 - Changes save automatically, and unsaved work is also kept in the browser as a
   backup.
+
+**Display**
+
+- Switch between light and dark mode, or follow your device.
+- On a phone, swipe sideways to open the sidebars.
