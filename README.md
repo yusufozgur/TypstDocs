@@ -12,10 +12,6 @@ You can **[try the demo in your
 browser](https://yusufozgur.github.io/TypstDocs/?open=example.typdoc)**, no
 installation is required for the demo.
 
-To install it as an app on a phone or computer, open the site and choose
-"Install app" below the file list or in the browser's menu. It also works without
-a connection once the site says that it is ready to use offline.
-
 <img src="docs/typstdocs-editor.png" alt="TypstDocs editor showing the first and second halves of the example manuscript" width="840">
 
 Figure 1: TypstDocs, editor mode.
@@ -47,6 +43,19 @@ writing experience, and an easier way to produce the final typesetted paper.
 Figure 3: Example of classical two-pane setup in code-based typesetters. ([Image
 Source and
 license](https://commons.wikimedia.org/wiki/File:Screenshot_of_Overleaf.png))
+
+## Android
+
+TypstDocs also works on phones, without a computer. Open [the
+site](https://yusufozgur.github.io/TypstDocs/) in Chrome and tap "Install app"
+below the file list. Once the site says that it is ready to use offline, you can
+write and export without a connection. The same steps work on a computer.
+
+<img src="docs/typstdocs-android.png" alt="TypstDocs on a phone, with two screens of the editor and two of the preview, showing the start of the example manuscript and its equations" width="840">
+
+Figure 4: TypstDocs on a phone, editor mode (left) and preview mode (right).
+
+Your files are stored in the app on the phone, so download a copy of your work.
 
 ## Building
 
