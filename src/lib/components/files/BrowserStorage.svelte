@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { download } from '#lib/components/editor/download.js';
 	import { installation } from '#lib/browser/install.svelte.js';
+	import { uploadPath } from '#lib/browser/upload.js';
 	import { request } from '#lib/request.js';
 
 	let { onupload }: { onupload: () => void } = $props();
@@ -13,7 +14,8 @@
 		busy = true;
 		problems = [];
 		for (const file of [...(input.files ?? [])]) {
-			const path = file.webkitRelativePath || file.name;
+			const path = uploadPath(file);
+			if (!path) continue;
 			const response = await request('/api/upload?path=' + encodeURIComponent(path), {
 				method: 'POST',
 				body: file

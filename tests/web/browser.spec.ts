@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { devices, expect, test, type Page } from '@playwright/test';
 
 async function openExample(page: Page) {
@@ -393,4 +393,18 @@ test('can be installed and works without a connection', async ({ page, context }
 	]);
 	expect((await readFile(await pdf.path())).subarray(0, 4).toString()).toBe('%PDF');
 	expect(problems).toEqual([]);
+});
+
+test('uploads a folder without the files of Git', async ({ page }, testInfo) => {
+	const folder = testInfo.outputPath('Thesis');
+	for (const name of ['images', '.git']) await mkdir(folder + '/' + name, { recursive: true });
+	for (const name of ['notes.typ', 'images/plot.svg', '.git/config'])
+		await writeFile(folder + '/' + name, 'text');
+	await openExample(page);
+	await page.getByLabel('Folder to upload').setInputFiles(folder);
+	const file = (name: string) => page.getByRole('button', { name, exact: true });
+	await file('Thesis').click();
+	await expect(file('notes.typ')).toBeVisible();
+	await expect(file('images')).toBeVisible();
+	await expect(file('.git')).toHaveCount(0);
 });
