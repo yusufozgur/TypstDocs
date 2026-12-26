@@ -785,6 +785,21 @@ test('uploads a folder without the files of Git', async ({ page }, testInfo) => 
 	await expect(file('notes.typ')).toBeVisible();
 	await expect(file('images')).toBeVisible();
 	await expect(file('.git')).toHaveCount(0);
+
+	async function save(name: string) {
+		await file(name).click({ button: 'right' });
+		const [download] = await Promise.all([page.waitForEvent('download'), file('Download').click()]);
+		return {
+			name: download.suggestedFilename(),
+			text: await readFile(await download.path(), 'latin1')
+		};
+	}
+	expect(await save('notes.typ')).toEqual({ name: 'notes.typ', text: 'text' });
+	const archive = await save('Thesis');
+	expect(archive.name).toBe('Thesis.zip');
+	expect(archive.text).toMatch(/^PK/);
+	for (const name of ['Thesis/notes.typ', 'Thesis/images/plot.svg'])
+		expect(archive.text).toContain(name);
 });
 
 test('removes the example files unless they were edited', async ({ page }) => {

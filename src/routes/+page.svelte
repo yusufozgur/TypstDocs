@@ -34,6 +34,7 @@
 	import { deviceFolder } from '#lib/browser/folder.svelte.js';
 	import { browserOnly, request } from '#lib/request.js';
 	import type { WorkspaceEntry } from '#lib/server/workspace.js';
+	import { download } from '#lib/components/editor/download.js';
 	import { requestFile } from '#lib/components/files/api.js';
 	import { requestDocument } from '#lib/components/editor/api.js';
 	import { relocate } from '#lib/document/relocate.js';
@@ -153,6 +154,16 @@
 			if (file && !(await file.save())) throw new Error('Save or close ' + path + ' first.');
 		}
 		if (second && !(await second.save())) throw new Error('Save or close ' + split + ' first.');
+	}
+	async function downloadEntry(path: string) {
+		for (const file of paths.filter((file) => file === path || file.startsWith(path + '/'))) {
+			const editor = editors[file] ?? sources[file];
+			if (editor && !(await editor.save())) throw new Error('Save or close ' + file + ' first.');
+		}
+		const response = await request('/api/download?path=' + encodeURIComponent(path));
+		if (!response.ok) throw new Error(await response.text());
+		const archive = response.headers.get('Content-Type') === 'application/zip';
+		download(path.split('/').at(-1)! + (archive ? '.zip' : ''), await response.blob());
 	}
 	async function create(path: string, manuscript: boolean) {
 		if (manuscript) await requestDocument('create', path);
@@ -306,7 +317,14 @@
 		/>{/if}
 {/snippet}
 {#snippet files()}
-	<FileExplorer {workspace} {explorer} onfile={openFile} oncreate={create} onmutate={mutate} />
+	<FileExplorer
+		{workspace}
+		{explorer}
+		onfile={openFile}
+		oncreate={create}
+		onmutate={mutate}
+		ondownload={browserOnly ? downloadEntry : undefined}
+	/>
 	{#if browserOnly}
 		<BrowserStorage
 			onremove={mutate}

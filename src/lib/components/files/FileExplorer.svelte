@@ -11,6 +11,7 @@
 		onfile,
 		oncreate,
 		onmutate,
+		ondownload,
 		accept
 	}: {
 		workspace: string;
@@ -19,6 +20,7 @@
 		oncreate?: (path: string, manuscript: boolean) => Promise<void>;
 		// Without a name, the entry goes to the trash. The folder receives a moved entry.
 		onmutate?: (path: string, name?: string, folder?: string) => Promise<void>;
+		ondownload?: (path: string) => Promise<void>;
 		accept?: RegExp;
 	} = $props();
 	let tree: HTMLDivElement;
@@ -181,6 +183,19 @@
 			entryButton(item.path)?.focus();
 		} finally {
 			creating = false;
+		}
+	}
+
+	async function save(item: WorkspaceEntry) {
+		menu = operationError = undefined;
+		entryButton(item.path)?.focus();
+		try {
+			await ondownload?.(item.path);
+		} catch (error) {
+			operationError = {
+				path: item.path,
+				message: error instanceof Error ? error.message : 'Cannot download this entry.'
+			};
 		}
 	}
 
@@ -376,6 +391,15 @@
 						onkeydown={(event) => menuEscape(event, item.path)}
 					>
 						New file
+					</button>
+				{/if}
+				{#if parent !== null && ondownload}
+					<button
+						type="button"
+						onclick={() => void save(item)}
+						onkeydown={(event) => menuEscape(event, item.path)}
+					>
+						Download
 					</button>
 				{/if}
 				{#if parent !== null && onmutate}

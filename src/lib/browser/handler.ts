@@ -14,6 +14,7 @@ import { folderStore } from './folder-store.js';
 import * as browserStore from './store.js';
 import { StoreError, type Storage } from './store.js';
 import { compileTypst } from './typst.js';
+import { isInternal } from './upload.js';
 
 let store: Storage = browserStore;
 
@@ -191,6 +192,21 @@ async function bibliographyAction({ action, path, bib, text, revision }: Fields)
 	return readText(file);
 }
 
+// A file as it is, or a folder as an archive without the files of Git and Syncthing.
+async function downloadEntry(path: string) {
+	const files = (await store.filesIn(path)).filter(
+		(file) => !file.slice(path.length).split('/').some(isInternal)
+	);
+	if (files.length === 1 && files[0] === path)
+		return new Response((await store.read(path)).bytes, {
+			headers: { 'Content-Type': 'application/octet-stream' }
+		});
+	const start = path.lastIndexOf('/') + 1;
+	const contents = new Map<string, Bytes>();
+	for (const file of files) contents.set(file.slice(start), (await store.read(file)).bytes);
+	return new Response(await zip(contents), { headers: { 'Content-Type': 'application/zip' } });
+}
+
 async function readAsset(path: string) {
 	return (await store.read(normalize(path))).bytes;
 }
@@ -221,7 +237,9 @@ async function route(request: Request) {
 			const headers = { 'Content-Type': 'image/' + type };
 			return new Response(await readAsset(path), { headers });
 		}
-		// Only this version has these three.
+		// Only this version has these four.
+		case 'GET /api/download':
+			return downloadEntry(checkPath(path));
 		case 'GET /api/examples':
 			return Response.json(await browserStore.unusedExamples());
 		case 'POST /api/upload':
