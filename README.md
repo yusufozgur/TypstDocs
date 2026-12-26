@@ -145,6 +145,8 @@ Source to "GitHub Actions".
   keep the files in the browser.
 - Changes save automatically, and unsaved work is also kept in the browser as a
   backup.
+- If a manuscript changes somewhere else while you edit it, choose which version
+  to use. The other one is kept too.
 
 **Display**
 

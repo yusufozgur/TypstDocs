@@ -10,6 +10,7 @@ import {
 	serializeDocument,
 	type TypDoc
 } from '../document/schema.js';
+import { otherVersion } from '../document/versions.js';
 import type { openWorkspace } from './workspace.js';
 
 export function documents(workspace: Awaited<ReturnType<typeof openWorkspace>>) {
@@ -33,13 +34,21 @@ export function documents(workspace: Awaited<ReturnType<typeof openWorkspace>>) 
 		const document = parseDocument(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
 		return { document, revision: revision(bytes) };
 	}
-	async function save(path: string, document: TypDoc, expectedRevision: string, token: string) {
+	// The previous version can stay beside the new one, as a manuscript of its own.
+	async function save(
+		path: string,
+		document: TypDoc,
+		expectedRevision: string,
+		token: string,
+		keepOther = false
+	) {
 		if (!expectedRevision) throw new Error('A revision is required to save.');
 		const bytes = Buffer.from(serializeDocument(document));
 		const file = fileFor(token);
 		await withLease(file, token, async () => {
 			if ((await existing(path)) !== file) throw new Error('Document path changed.');
 			await publish(file, bytes, expectedRevision, async (previous) => {
+				if (keepOther) await publish(otherVersion(file), previous);
 				const stored = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(previous)) as {
 					schemaVersion: number;
 				};

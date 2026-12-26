@@ -22,6 +22,9 @@ export class ManuscriptSession {
 	available = $state.raw<Draft[]>([]);
 	storageError = $state(false);
 
+	// The version of the file that another program saved while there were unsaved edits here.
+	conflict = $state.raw<Snapshot>();
+	private keepOther = false;
 	private snapshot = $state.raw<Snapshot>();
 	private loading = false;
 	private disposed = false;
@@ -195,6 +198,57 @@ export class ManuscriptSession {
 		return true;
 	}
 
+	private async findConflict() {
+		const current = await requestDocument('load', this.path).catch(() => undefined);
+		this.conflict = current?.revision === this.snapshot?.revision ? undefined : current;
+	}
+
+	// Saves this version over the other one, which stays beside it as a separate manuscript.
+	async keepMine() {
+		await this.saving;
+		if (!this.conflict || !this.token) return;
+		// This holds until a save succeeds, so that no later attempt drops the other version.
+		this.keepOther = true;
+		this.snapshot = { ...this.snapshot!, revision: this.conflict.revision };
+		await this.save();
+	}
+
+	// Loads the other version. The edits made here become a draft that can be restored.
+	async useOther() {
+		await this.saving;
+		const other = await requestDocument('load', this.path).catch(() => undefined);
+		if (!this.conflict || !this.token || !other) return;
+		try {
+			let version: number;
+			do {
+				version = this.version;
+				await changeDraft(this.draftId, {
+					id: this.draftId,
+					file: this.draftKey,
+					document: this.contents(),
+					revision: other.revision,
+					time: Date.now()
+				});
+				await this.saving;
+			} while (version !== this.version);
+		} catch {
+			this.storageFailed();
+			return;
+		}
+		if (this.disposed || !this.token) return;
+		this.stopTimers();
+		this.snapshot = other;
+		this.conflict = undefined;
+		this.keepOther = false;
+		this.dirty = false;
+		this.status = 'Saved';
+		this.problem = '';
+		this.draftId = crypto.randomUUID();
+		this.loadSettings(other.document);
+		this.content.load(other.document.content, true);
+		this.available = await drafts(this.draftKey).catch(() => this.available);
+	}
+
 	private loadSettings(document: TypDoc) {
 		this.authors = document.metadata.authors.join('\n');
 		this.template = document.publication.template;
@@ -231,8 +285,11 @@ export class ManuscriptSession {
 				const result = await requestDocument<{ revision: string }>('save', this.path, {
 					token: this.token,
 					revision: this.snapshot!.revision,
-					document: this.contents()
+					document: this.contents(),
+					keepOther: this.keepOther
 				});
+				this.keepOther = false;
+				this.conflict = undefined;
 				this.snapshot = { ...this.snapshot!, revision: result.revision };
 				this.dirty = this.version !== submitted;
 				if (!this.dirty) void changeDraft(this.draftId).catch(() => this.storageFailed());
@@ -244,6 +301,7 @@ export class ManuscriptSession {
 				this.problem = String(error);
 				this.status = 'Save failed';
 				if (expired) this.loseLock();
+				else await this.findConflict();
 				break;
 			}
 		}

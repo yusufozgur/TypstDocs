@@ -218,7 +218,7 @@
 			onclick={togglePreview}
 		/>
 	{/if}
-	{#if session.token && session.status === 'Save failed'}
+	{#if session.token && !session.conflict && session.status === 'Save failed'}
 		<button class="retry" type="button" onclick={() => void session.save()}>Retry save</button>
 	{:else if editor && !session.token && !session.dirty}
 		<button class="take-control" type="button" onclick={() => void session.open(true)}>

@@ -691,8 +691,31 @@ test('edits the files in a folder of the device', async ({ page }) => {
 	await device(page, { 'paper.typdoc': example });
 	await body.locator('[data-kind="abstract"]').click();
 	await page.keyboard.type('Conflict. ');
-	await expect(page.getByText('The file changed outside this tab.')).toBeVisible();
+	const conflict = page.getByRole('alert').filter({ hasText: 'changed somewhere else' });
+	await expect(conflict).toBeVisible();
 	expect((await device(page))['paper.typdoc']).toBe(example);
+
+	// Keeps the edits, and the other version as a manuscript of its own.
+	const others = files.getByRole('button', { name: /^paper \(other version .*\)\.typdoc$/ });
+	await conflict.getByRole('button', { name: 'Keep mine' }).click();
+	await expect(conflict).toHaveCount(0);
+	await expect(others).toHaveCount(1);
+	const mine = await device(page);
+	expect(mine['paper.typdoc']).toContain('Conflict.');
+	expect(mine[(await others.textContent())!.trim()]).toBe(example);
+
+	// Loads the other version, and keeps the edits as a draft.
+	await device(page, { 'paper.typdoc': example });
+	await body.locator('[data-kind="abstract"]').click();
+	await page.keyboard.type('Second. ');
+	await conflict.getByRole('button', { name: 'Use the other version' }).click();
+	await expect(conflict).toHaveCount(0);
+	await expect(body.locator('[data-kind="abstract"]')).toHaveText('Your abstract.');
+	expect((await device(page))['paper.typdoc']).toBe(example);
+	await page.getByRole('button', { name: 'Restore draft' }).click();
+	await expect(body.locator('[data-kind="abstract"]')).toContainText('Second.');
+	await expect.poll(async () => (await device(page))['paper.typdoc']).toContain('Second.');
+	await expect(others).toHaveCount(1);
 	await button('Refresh files').click();
 	await page.getByLabel('Close paper.typdoc').click();
 	await expect(page.getByLabel('Close paper.typdoc')).toHaveCount(0);
@@ -715,11 +738,8 @@ test('edits the files in a folder of the device', async ({ page }) => {
 	await button('Delete').click();
 	await expect(button('texts')).toHaveCount(0);
 	const left = await device(page);
-	expect(
-		Object.keys(left)
-			.filter((path) => !path.startsWith('.'))
-			.toSorted()
-	).toEqual(['frog.svg', 'paper.typdoc', 'sample.bib']);
+	const visible = Object.keys(left).filter((path) => !/^\.|other version/.test(path));
+	expect(visible.toSorted()).toEqual(['frog.svg', 'paper.typdoc', 'sample.bib']);
 	const trashed = Object.keys(left).find((path) => path.endsWith('/texts/old/plan.txt'));
 	expect(trashed).toMatch(/^\.typstdocs-trash\//);
 	expect(left['.git/config']).toBe('git');

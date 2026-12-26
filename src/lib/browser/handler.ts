@@ -5,6 +5,7 @@ import {
 	serializeDocument,
 	type TypDoc
 } from '../document/schema.js';
+import { otherVersion } from '../document/versions.js';
 import { beside, extname, normalize, type Bytes } from '../paths.js';
 import { formatReferences, listKeys, publish } from '../typst/publish.js';
 import { zip } from '../typst/zip.js';
@@ -95,7 +96,13 @@ async function edit(path: string, takeover: boolean) {
 	}
 }
 
-function saveDocument(path: string, document: TypDoc, expected: string, token: string) {
+function saveDocument(
+	path: string,
+	document: TypDoc,
+	expected: string,
+	token: string,
+	keepOther: boolean
+) {
 	assertHeld(token);
 	if (!isHeld(token, path)) throw new Refusal('Document path changed.');
 	return store.replace(
@@ -103,13 +110,21 @@ function saveDocument(path: string, document: TypDoc, expected: string, token: s
 		browserStore.encode(serializeDocument(document)),
 		expected,
 		(previous) => {
+			if (keepOther) return otherVersion(path);
 			const { schemaVersion: stored } = JSON.parse(decode(previous)) as { schemaVersion: number };
 			if (stored < schemaVersion) return path + '.v' + stored + '.' + crypto.randomUUID() + '.bak';
 		}
 	);
 }
 
-async function documentAction({ action, path: given, token, revision, document }: Fields) {
+async function documentAction({
+	action,
+	path: given,
+	token,
+	revision,
+	document,
+	keepOther
+}: Fields) {
 	const path = checkPath(given);
 	if (!path.endsWith('.typdoc')) throw new Refusal('Expected a .typdoc file.');
 	switch (action) {
@@ -131,7 +146,13 @@ async function documentAction({ action, path: given, token, revision, document }
 			return {};
 		case 'save':
 			return {
-				revision: await saveDocument(path, document as TypDoc, revision as string, token as string)
+				revision: await saveDocument(
+					path,
+					document as TypDoc,
+					revision as string,
+					token as string,
+					keepOther === true
+				)
 			};
 	}
 	throw new Refusal('Unknown action.');

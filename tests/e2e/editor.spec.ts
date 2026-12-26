@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 
 async function createManuscript(page: Page, path: string) {
 	const root = page.locator('button[data-path="."]');
@@ -322,6 +322,49 @@ test('restores open files and the active tab after a reload', async ({ page }) =
 	} finally {
 		await rm(first, { force: true });
 		await rm(second, { force: true });
+	}
+});
+
+test('keeps both versions when the file changes on disk during editing', async ({ page }) => {
+	const folder = 'test-' + randomUUID();
+	const path = folder + '/paper.typdoc';
+	await mkdir(folder);
+	try {
+		await page.goto('/');
+		await createManuscript(page, folder + '.typdoc');
+		await expect(page.getByLabel('Manuscript body')).toBeEditable();
+		await page.goto('about:blank');
+		await rename(folder + '.typdoc', path);
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.fill('First');
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		const other = (await readFile(path, 'utf8')).replace('First', 'From elsewhere');
+		await writeFile(path, other);
+		await body.fill('Mine');
+		const conflict = page.getByRole('alert').filter({ hasText: 'changed somewhere else' });
+		await expect(conflict).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Retry save' })).toHaveCount(0);
+		expect(await readFile(path, 'utf8')).toBe(other);
+		await conflict.getByRole('button', { name: 'Keep mine' }).click();
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		await expect(conflict).toHaveCount(0);
+		expect(await readFile(path, 'utf8')).toContain('Mine');
+		const kept = (await readdir(folder)).filter((name) => name.includes('other version'));
+		expect(kept).toHaveLength(1);
+		expect(await readFile(folder + '/' + kept[0], 'utf8')).toBe(other);
+
+		await writeFile(path, other);
+		await body.fill('Mine again');
+		await conflict.getByRole('button', { name: 'Use the other version' }).click();
+		await expect(body).toHaveText('From elsewhere');
+		await expect(page.getByRole('button', { name: 'Restore draft' })).toBeVisible();
+		expect(await readFile(path, 'utf8')).toBe(other);
+	} finally {
+		await page.goto('about:blank');
+		await rm(folder, { recursive: true, force: true });
+		await rm(folder + '.typdoc', { force: true });
 	}
 });
 

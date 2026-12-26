@@ -27,6 +27,7 @@
 	import { BibSources } from './bib-sources.svelte.js';
 	import { componentViews } from './component-views.svelte.js';
 	import { FormattedReferences } from './formatted-references.svelte.js';
+	import Conflict from './Conflict.svelte';
 	import EditorStatus from './EditorStatus.svelte';
 	import Preview from './Preview.svelte';
 	import type PreviewControls from './PreviewControls.svelte';
@@ -420,6 +421,9 @@
 		toggleFind={() => (findOpen = !findOpen)}
 		{togglePreview}
 	/>
+	{#if session.conflict && session.token}
+		<Conflict {session} onkept={() => onfileschange()} />
+	{/if}
 	{#if findOpen && editor && currentDocument && !publishing.preview}
 		<FindReplace
 			{editor}
@@ -432,7 +436,7 @@
 		/>
 	{/if}
 </div>
-{#if session.problem}<p role="alert">{session.problem}</p>{/if}
+{#if session.problem && !session.conflict}<p role="alert">{session.problem}</p>{/if}
 {#if publishing.preview}
 	<Preview {publishing} />
 {/if}

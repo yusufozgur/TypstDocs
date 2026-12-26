@@ -13,12 +13,13 @@ export const POST: RequestHandler = async ({ request, url }) => {
 	)
 		return new Response(null, { status: 403 });
 	try {
-		const { action, path, token, revision, document } = (await request.json()) as {
+		const { action, path, token, revision, document, keepOther } = (await request.json()) as {
 			action: string;
 			path: string;
 			token: string;
 			revision: string;
 			document: TypDoc;
+			keepOther?: boolean;
 		};
 		if (typeof path !== 'string') return new Response(null, { status: 400 });
 		const store = documents(await openWorkspace());
@@ -42,7 +43,9 @@ export const POST: RequestHandler = async ({ request, url }) => {
 				await store.close(token);
 				return json({});
 			case 'save':
-				return json({ revision: await store.save(path, document, revision, token) });
+				return json({
+					revision: await store.save(path, document, revision, token, keepOther === true)
+				});
 			default:
 				return new Response(null, { status: 400 });
 		}

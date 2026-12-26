@@ -18,7 +18,7 @@
 		<button type="button" onclick={() => void session.discard(draft)}>Discard draft</button>
 	</p>
 {/each}
-{#if session.dirty && (session.problem || !session.token)}
+{#if session.dirty && !(session.conflict && session.token) && (session.problem || !session.token)}
 	<button type="button" onclick={() => session.downloadCopy(session.contents())}>
 		Download unsaved copy
 	</button>
