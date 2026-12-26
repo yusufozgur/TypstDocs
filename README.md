@@ -142,8 +142,8 @@ Source to "GitHub Actions".
   its images and BibTeX files.
 - Continue with the files that were open last time.
 - In the browser version, edit a folder of your phone or computer directly, or
-  keep the files in the browser. Right-click or hold a file or folder to download
-  it.
+  keep the files in the browser. Right-click a file or folder, or tap ⋮ on a phone,
+  to download it.
 - Changes save automatically, and unsaved work is also kept in the browser as a
   backup.
 - If a manuscript changes somewhere else while you edit it, choose which version

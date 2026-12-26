@@ -273,7 +273,7 @@
 			type="button"
 			class={['row', { manuscript: item.name.endsWith('.typdoc') }]}
 			data-path={item.path}
-			draggable={insertable || (mouse && !!onmutate && parent !== null)}
+			draggable={mouse && (insertable || (!!onmutate && parent !== null))}
 			ondragstart={(event) => {
 				if (insertable) dragFile(event, item.path);
 				if (onmutate) dragged = item;
@@ -373,6 +373,23 @@
 				<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
 					<path d="M5 2h9l5 5v15H5ZM14 2v6h5M11 12l-3 3 3 3m2-6 3 3-3 3" />
 				</svg>
+			</button>
+		{/if}
+		{#if !moving && ((folder && oncreate) || (onmutate && parent !== null))}
+			<button
+				class="more"
+				type="button"
+				aria-label={'Actions for ' + item.name}
+				aria-expanded={menu === item.path}
+				disabled={creating}
+				onclick={(event) => {
+					// The window closes the menu on every click that reaches it.
+					event.stopPropagation();
+					if (menu === item.path) menu = undefined;
+					else void showMenu(event, item.path);
+				}}
+			>
+				⋮
 			</button>
 		{/if}
 		{#if menu === item.path}
@@ -585,9 +602,23 @@
 	.add:hover:not(:disabled) {
 		background: var(--selected);
 	}
+	.more {
+		display: none;
+		flex: none;
+		border-radius: 5px;
+		font-size: 18px;
+		line-height: 1;
+	}
+	/* Without a mouse, one button opens the menu, which also creates files. */
 	@media (hover: none) {
+		.root {
+			width: calc(100% - 42px);
+		}
 		.add {
-			opacity: 1;
+			display: none;
+		}
+		.more {
+			display: block;
 		}
 	}
 	.folder-menu {

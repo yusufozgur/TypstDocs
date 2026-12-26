@@ -226,8 +226,8 @@ for (const device of ['Pixel 7', 'iPad']) {
 		await page.getByRole('button', { name: 'Switch to editor' }).click();
 		await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
 		if (!phone) await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
-		await page.locator('button[data-path="."]').hover();
-		await page.getByRole('button', { name: /^New manuscript in / }).click();
+		await page.getByRole('button', { name: 'Actions for My papers' }).click();
+		await page.getByRole('button', { name: 'New manuscript', exact: true }).click();
 		await page.getByLabel('Manuscript filename').fill('paper');
 		await page.getByLabel('Manuscript filename').press('Enter');
 		await expect(page.getByLabel('Close paper.typdoc')).toBeVisible();
@@ -416,6 +416,37 @@ test('opens sidebars by swiping and splits within reach on a phone', async ({
 	await expect(second).toHaveCount(0);
 	await tab.click({ button: 'right' });
 	await expect(page.getByRole('button', { name: 'Split right' })).toBeVisible();
+	expect(problems).toEqual([]);
+	await context.close();
+});
+
+test('offers the same actions for every file on a phone', async ({ browser, baseURL }) => {
+	const context = await browser.newContext({ ...devices['Pixel 7'], baseURL });
+	const page = await context.newPage();
+	const { problems } = await openExample(page);
+	await page.getByRole('button', { name: 'Toggle left sidebar' }).tap();
+	const files = page.getByRole('complementary', { name: 'Left sidebar' });
+	const button = (name: string) => files.getByRole('button', { name, exact: true });
+	for (const name of ['example.typdoc', 'frog.svg', 'sample.bib']) {
+		await button('Actions for ' + name).tap();
+		for (const action of ['Download', 'Rename', 'Move', 'Delete'])
+			await expect(button(action)).toBeInViewport({ ratio: 1 });
+		await button('Actions for ' + name).tap();
+		await expect(button('Rename')).toHaveCount(0);
+
+		// Android would drag a draggable file instead of opening its menu when the author holds it.
+		// Playwright cannot simulate that.
+		await expect(button(name)).toHaveAttribute('draggable', 'false');
+	}
+	await button('Actions for frog.svg').tap();
+	const [download] = await Promise.all([page.waitForEvent('download'), button('Download').tap()]);
+	expect(download.suggestedFilename()).toBe('frog.svg');
+	await button('Actions for My papers').tap();
+	await expect(button('New manuscript')).toBeVisible();
+	const more = (await button('Actions for My papers').boundingBox())!;
+	const refresh = (await button('Refresh files').boundingBox())!;
+	expect(more.x + more.width).toBeLessThanOrEqual(refresh.x);
+	await page.screenshot({ path: test.info().outputPath('menu.png') });
 	expect(problems).toEqual([]);
 	await context.close();
 });
