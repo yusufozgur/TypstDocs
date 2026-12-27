@@ -9,6 +9,12 @@ fi
 
 node_version=24.22.3
 typst_version=0.15.1
+# The tests ran with the versions of the Nix shell, so the release must contain the same ones.
+if [[ $(node --version) != "v$node_version" || $(typst --version) != "typst $typst_version "* ]]; then
+	echo "Node $node_version and Typst $typst_version differ from the Nix shell:" \
+		"Node $(node --version), $(typst --version). Update the versions and checksums here." >&2
+	exit 1
+fi
 node_archive="node-v$node_version-linux-x64.tar.xz"
 typst_archive=typst-x86_64-unknown-linux-musl.tar.xz
 mkdir -p dist/runtime-downloads
