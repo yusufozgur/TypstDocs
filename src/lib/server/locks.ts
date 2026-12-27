@@ -9,6 +9,12 @@ export class DocumentBusy extends Error {
 	}
 }
 
+export class LeaseExpired extends Error {
+	constructor() {
+		super('Editing permission expired.');
+	}
+}
+
 export function isSidecar(name: string) {
 	return name.startsWith('.') && /\.(typdoc|bib)\.lock$|^\.typstdocs-source-.*\.lock$/i.test(name);
 }
@@ -149,13 +155,12 @@ export function acquire<T>(file: string, takeover: boolean, load: () => Promise<
 
 export function fileFor(token: string) {
 	for (const [file, lease] of leases) if (lease.token === token) return file;
-	throw new Error('Editing permission expired.');
+	throw new LeaseExpired();
 }
 export function withLease<T>(file: string, token: string, action: () => Promise<T> | T) {
 	return exclusive(file, () => {
 		const lease = leases.get(file);
-		if (!lease || lease.token !== token || !lease.lock.current())
-			throw new Error('Editing permission expired.');
+		if (!lease || lease.token !== token || !lease.lock.current()) throw new LeaseExpired();
 		lease.timer.refresh();
 		return action();
 	});

@@ -1,8 +1,9 @@
 import { json } from '@sveltejs/kit';
 import { documents } from '#lib/server/documents.js';
 import { RevisionConflict } from '#lib/server/file-revisions.js';
-import { DocumentBusy } from '#lib/server/locks.js';
+import { DocumentBusy, LeaseExpired } from '#lib/server/locks.js';
 import { openWorkspace } from '#lib/server/workspace.js';
+import { leaseExpired } from '#lib/request.js';
 import type { TypDoc } from '#lib/document/schema.js';
 import type { RequestHandler } from './$types';
 
@@ -54,8 +55,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 			return new Response('File changed on disk. Your edits are still here.', { status: 409 });
 		if (error instanceof Error && 'code' in error && error.code === 'EEXIST')
 			return new Response('That file already exists.', { status: 409 });
-		if (error instanceof Error && error.message === 'Editing permission expired.')
-			return new Response(error.message, { status: 423 });
+		if (error instanceof LeaseExpired) return new Response(error.message, { status: leaseExpired });
 		return new Response('Cannot access this manuscript. Check its format and permissions.', {
 			status: 400
 		});

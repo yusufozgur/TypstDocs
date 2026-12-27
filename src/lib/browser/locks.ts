@@ -1,3 +1,9 @@
+export class LeaseExpired extends Error {
+	constructor() {
+		super('Editing permission expired.');
+	}
+}
+
 // The browser releases these locks when a tab closes or crashes.
 const held = new Map<string, { path: string; release: () => void }>();
 let prefix = 'typstdocs:';
@@ -12,7 +18,7 @@ export function isHeld(token: string, path: string) {
 }
 
 export function assertHeld(token: string) {
-	if (!held.has(token)) throw new Error('Editing permission expired.');
+	if (!held.has(token)) throw new LeaseExpired();
 }
 
 export function release(token: string) {

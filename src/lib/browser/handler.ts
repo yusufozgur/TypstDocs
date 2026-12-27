@@ -9,7 +9,16 @@ import { otherVersion } from '../document/versions.js';
 import { beside, extname, normalize, type Bytes } from '../paths.js';
 import { formatReferences, listKeys, publish } from '../typst/publish.js';
 import { zip } from '../typst/zip.js';
-import { acquire, anyLocked, assertHeld, isHeld, release, separateLocks } from './locks.js';
+import { leaseExpired } from '../request.js';
+import {
+	acquire,
+	anyLocked,
+	assertHeld,
+	isHeld,
+	LeaseExpired,
+	release,
+	separateLocks
+} from './locks.js';
 import { folderStore } from './folder-store.js';
 import * as browserStore from './store.js';
 import { StoreError, type Storage } from './store.js';
@@ -273,8 +282,7 @@ export async function handle(request: Request) {
 			return reply('There is no space left on this device.', 507);
 		if (error instanceof DOMException && error.name === 'QuotaExceededError')
 			return reply("The browser's storage is full. Download your files, then delete some.", 507);
-		if (error instanceof Error && error.message === 'Editing permission expired.')
-			return reply(error.message, 423);
+		if (error instanceof LeaseExpired) return reply(error.message, leaseExpired);
 		return reply('Cannot access this file.', 400);
 	}
 }

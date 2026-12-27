@@ -1,4 +1,4 @@
-import { request as send } from '#lib/request.js';
+import { requestJson } from '#lib/request.js';
 import { SvelteMap } from 'svelte/reactivity';
 
 class Source {
@@ -33,14 +33,12 @@ export class BibSources {
 		return [...this.editors.values()].some((source) => source.dirty);
 	}
 
-	private async request<T>(action: string, bib: string, fields = {}) {
-		const response = await send('/api/bibliography', {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ action, path: this.path, bib, ...fields })
-		});
-		if (!response.ok) throw new Error((await response.text()) || 'Cannot access the BibTeX file.');
-		return (await response.json()) as T;
+	private request<T>(action: string, bib: string, fields = {}) {
+		return requestJson<T>(
+			'/api/bibliography',
+			{ action, path: this.path, bib, ...fields },
+			'Cannot access the BibTeX file.'
+		);
 	}
 
 	// Creates a missing file. A new or empty file opens for editing.

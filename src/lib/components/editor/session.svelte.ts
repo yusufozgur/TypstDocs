@@ -3,6 +3,11 @@ import { fontSizes } from '#lib/document/typography.js';
 import { requestDocument, type Snapshot } from './api.js';
 import { changeDraft, drafts, type Draft } from './drafts.js';
 import { download } from './download.js';
+import { leaseExpired, RequestError } from '#lib/request.js';
+
+function isExpired(error: unknown) {
+	return error instanceof RequestError && error.status === leaseExpired;
+}
 
 interface EditorContent {
 	read: () => TypDoc['content'];
@@ -296,7 +301,7 @@ export class ManuscriptSession {
 				this.status = 'Saved';
 				this.problem = '';
 			} catch (error) {
-				const expired = String(error).includes('permission expired');
+				const expired = isExpired(error);
 				if (expired && (await this.reacquire())) continue;
 				this.problem = String(error);
 				this.status = 'Save failed';
@@ -344,7 +349,7 @@ export class ManuscriptSession {
 		try {
 			await requestDocument('renew', this.path, { token });
 		} catch (error) {
-			if (token !== this.token || !String(error).includes('expired')) return;
+			if (token !== this.token || !isExpired(error)) return;
 			if (!(await this.reacquire()) && token === this.token) this.loseLock();
 		}
 	}
