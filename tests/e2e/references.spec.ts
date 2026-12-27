@@ -294,3 +294,33 @@ test('highlights broken citations and cross-references until they are replaced',
 		for (const file of [path, bib]) await rm(file, { force: true });
 	}
 });
+
+test('keeps the Windows line endings of a BibTeX file', async ({ page }) => {
+	const id = 'test-' + randomUUID();
+	const [path, bib] = [id + '.typdoc', id + '.bib'];
+	const entry = '@book{key,\r\n  title = {Title}\r\n}\r\n';
+	const manuscript = {
+		schemaVersion: 7,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: {} },
+		content: { type: 'doc', content: [{ type: 'bibliography', attrs: { files: [bib] } }] }
+	};
+	try {
+		await writeFile(bib, entry);
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		await body.getByRole('button', { name: 'Edit ' + bib }).click();
+		const source = body.getByLabel('BibTeX source of ' + bib);
+		const save = body.getByRole('button', { name: 'Save BibTeX' });
+		await expect(save).toBeDisabled();
+		await source.press('Control+End');
+		await source.pressSequentially('% note');
+		await save.click();
+		await expect(body.getByText('BibTeX saved')).toBeVisible();
+		expect(await readFile(bib, 'utf8')).toBe(entry + '% note');
+		await expect(save).toBeDisabled();
+	} finally {
+		for (const file of [path, bib]) await rm(file, { force: true });
+	}
+});

@@ -1,3 +1,4 @@
+import { forFile, forTextField } from '#lib/components/files/line-endings.js';
 import { requestJson } from '#lib/request.js';
 import { SvelteMap } from 'svelte/reactivity';
 
@@ -8,9 +9,12 @@ class Source {
 	issue = $state('');
 	justSaved = $state(false);
 	revision: string;
+	readonly eol: string;
 
 	constructor(snapshot: Snapshot) {
-		this.text = this.stored = snapshot.text;
+		const { text, eol } = forTextField(snapshot.text);
+		this.text = this.stored = text;
+		this.eol = eol;
 		this.revision = snapshot.revision;
 	}
 	get dirty() {
@@ -61,7 +65,10 @@ export class BibSources {
 		source.issue = '';
 		source.justSaved = false;
 		try {
-			const result = await this.request<{ revision: string }>('save', bib, { text, revision });
+			const result = await this.request<{ revision: string }>('save', bib, {
+				text: forFile(text, source.eol),
+				revision
+			});
 			source.stored = text;
 			source.revision = result.revision;
 			source.justSaved = true;

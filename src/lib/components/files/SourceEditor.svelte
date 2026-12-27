@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { requestFile } from './api.js';
+	import { forFile, forTextField } from './line-endings.js';
 
 	let { path, onchange }: { path: string; onchange: () => void } = $props();
 	const file = untrack(() => path);
@@ -25,8 +26,9 @@
 		issue = '';
 		try {
 			const snapshot = await requestFile<{ text: string; revision: string }>('read', file);
-			eol = snapshot.text.includes('\r\n') ? '\r\n' : '\n';
-			source = saved = snapshot.text.replace(/\r\n?/g, '\n');
+			const opened = forTextField(snapshot.text);
+			eol = opened.eol;
+			source = saved = opened.text;
 			revision = snapshot.revision;
 		} catch (error) {
 			issue = (error as Error).message;
@@ -42,7 +44,7 @@
 		issue = '';
 		try {
 			const result = await requestFile<{ revision: string }>('save', file, {
-				text: source.replaceAll('\n', eol),
+				text: forFile(source, eol),
 				revision
 			});
 			saved = source;
