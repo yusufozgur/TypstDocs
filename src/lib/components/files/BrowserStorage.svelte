@@ -121,11 +121,14 @@
 				local build
 			</a>, which keeps your files on your computer.
 		</p>
-		{#if deviceFolder.supported}
-			<button type="button" disabled={busy} onclick={() => void change('choose')}>
-				Open a folder
-			</button>
-		{/if}
+		<button
+			type="button"
+			disabled={busy || !deviceFolder.supported}
+			title={deviceFolder.supported ? undefined : 'Not available in this browser'}
+			onclick={() => void change('choose')}
+		>
+			Open a folder
+		</button>
 	{/if}
 	<button type="button" disabled={busy} onclick={() => files?.click()}>Upload files</button>
 	<button type="button" disabled={busy} onclick={() => folder?.click()}>Upload a folder</button>

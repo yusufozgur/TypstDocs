@@ -679,6 +679,14 @@ async function device(page: Page, change?: Record<string, string>) {
 	}, change);
 }
 
+test('shows that a browser cannot open a folder', async ({ page }) => {
+	await page.addInitScript(() => Reflect.deleteProperty(window, 'showDirectoryPicker'));
+	await openExample(page);
+	const button = page.getByRole('button', { name: 'Open a folder', exact: true });
+	await expect(button).toBeDisabled();
+	await expect(button).toHaveAttribute('title', 'Not available in this browser');
+});
+
 test('edits the files in a folder of the device', async ({ page }) => {
 	await offerFolder(page);
 	page.on('dialog', (dialog) => void dialog.accept());
