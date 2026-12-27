@@ -1,88 +1,58 @@
 import { json } from '@sveltejs/kit';
-import { lstat, readFile } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join } from 'node:path';
-import { publish, revision, RevisionConflict } from '#lib/server/file-revisions.js';
-import { DocumentBusy, withFileLock } from '#lib/server/locks.js';
+import { dirname, join } from 'node:path';
+import { FileError, isBibPath } from '#lib/files.js';
+import { RevisionConflict } from '#lib/server/file-revisions.js';
+import { DocumentBusy } from '#lib/server/locks.js';
 import { openWorkspace } from '#lib/server/workspace.js';
+import { workspaceFiles } from '#lib/server/workspace-files.js';
 import type { RequestHandler } from './$types';
 
-const limit = 1024 * 1024;
 const headers = { 'Cache-Control': 'no-store' };
 
-export const POST: RequestHandler = async ({ request, url }) => {
-	if (
-		request.headers.get('origin') !== url.origin ||
-		request.headers.get('content-type') !== 'application/json'
-	)
-		return new Response(null, { status: 403 });
+function hasCode(error: unknown, code: string) {
+	return error instanceof Error && 'code' in error && error.code === code;
+}
+
+export const POST: RequestHandler = async ({ request }) => {
 	try {
-		const {
-			action,
-			path,
-			bib,
-			text,
-			revision: expected
-		} = (await request.json()) as Record<string, unknown>;
-		if (
-			typeof path !== 'string' ||
-			!path.endsWith('.typdoc') ||
-			typeof bib !== 'string' ||
-			!bib.toLowerCase().endsWith('.bib') ||
-			isAbsolute(bib) ||
-			/^[a-z]:|[\\\0\r\n]/i.test(bib)
-		)
+		const { action, path, bib, text, revision } = (await request.json()) as Record<string, unknown>;
+		if (typeof path !== 'string' || !path.endsWith('.typdoc') || !isBibPath(bib))
 			return new Response('Enter a relative .bib path.', { status: 400 });
 		const workspace = await openWorkspace();
 		if ((await workspace.metadata(path)).kind !== 'file') throw new Error();
-		const relativePath = join(dirname(path), bib);
-		const candidate = join(await workspace.locate(dirname(relativePath)), basename(relativePath));
+		const files = workspaceFiles(workspace);
+		const file = join(dirname(path), bib);
+		// A link must not lead to another type of file.
+		const check = async () => {
+			if (!/\.bib$/i.test(await workspace.locate(file))) throw new Error();
+		};
 
-		async function resolveFile() {
-			const file = await workspace.locate(relativePath);
-			const info = await lstat(file);
-			if (!file.toLowerCase().endsWith('.bib') || !info.isFile() || info.size > limit)
-				throw new Error();
-			return file;
-		}
-		async function snapshot() {
-			const bytes = await readFile(await resolveFile());
-			if (bytes.length > limit) throw new Error();
-			return json(
-				{
-					text: new TextDecoder('utf-8', { fatal: true }).decode(bytes),
-					revision: revision(bytes)
-				},
-				{ headers }
-			);
-		}
+		const read = async () => {
+			await check();
+			return json(await files.read(file), { headers });
+		};
 
-		if (action === 'open') return await snapshot();
+		if (action === 'open') return await read();
 		if (action === 'select') {
 			try {
-				return await snapshot();
+				return await read();
 			} catch (error) {
-				if (!(error instanceof Error && 'code' in error && error.code === 'ENOENT')) throw error;
+				if (!hasCode(error, 'ENOENT')) throw error;
 			}
 			try {
-				await publish(candidate, Buffer.alloc(0));
+				await files.create(file);
 			} catch (error) {
-				if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
+				if (!hasCode(error, 'EEXIST')) throw error;
 			}
-			return await snapshot();
+			return await read();
 		}
-		if (action === 'save' && typeof text === 'string' && typeof expected === 'string') {
-			const bytes = Buffer.from(text);
-			if (bytes.length > limit)
-				return new Response('BibTeX files are limited to 1 MiB.', { status: 413 });
-			const file = await resolveFile();
-			await withFileLock(file, async () => {
-				if ((await resolveFile()) !== file) throw new RevisionConflict();
-				await publish(file, bytes, expected);
-			});
-			return json({ revision: revision(bytes) }, { headers });
+		if (action === 'save' && typeof text === 'string' && typeof revision === 'string') {
+			await check();
+			return json(await files.save(file, text, revision), { headers });
 		}
 		return new Response(null, { status: 400 });
 	} catch (error) {
+		if (error instanceof FileError) return new Response(error.message, { status: error.status });
 		if (error instanceof RevisionConflict)
 			return new Response('The BibTeX file changed on disk. Copy your edits before reloading it.', {
 				status: 409

@@ -1,7 +1,7 @@
 import bib from '../../../example/sample.bib?raw';
 import frog from '../../../example/frog.svg?raw';
 import manuscript from '../../../example/example.typdoc?raw';
-import type { WorkspaceEntry } from '../server/workspace.js';
+import { sortEntries, type WorkspaceEntry } from '../files.js';
 import { dirname, type Bytes } from '../paths.js';
 
 // Files live in IndexedDB, keyed by path. Folders exist while they contain files.
@@ -153,9 +153,7 @@ export async function list(folder: string) {
 		entries.set(name, { name, path: prefix + name, kind: rest.length ? 'directory' : 'file' });
 	}
 	if (prefix && !entries.size) throw new StoreError('missing');
-	return [...entries.values()].sort(
-		(a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)
-	);
+	return sortEntries([...entries.values()]);
 }
 
 // The path itself, or the files in that folder.

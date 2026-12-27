@@ -7,12 +7,7 @@ import { leaseExpired } from '#lib/request.js';
 import type { TypDoc } from '#lib/document/schema.js';
 import type { RequestHandler } from './$types';
 
-export const POST: RequestHandler = async ({ request, url }) => {
-	if (
-		request.headers.get('origin') !== url.origin ||
-		request.headers.get('content-type') !== 'application/json'
-	)
-		return new Response(null, { status: 403 });
+export const POST: RequestHandler = async ({ request }) => {
 	try {
 		const { action, path, token, revision, document, keepOther } = (await request.json()) as {
 			action: string;

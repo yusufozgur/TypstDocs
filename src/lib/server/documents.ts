@@ -10,6 +10,7 @@ import {
 	serializeDocument,
 	type TypDoc
 } from '../document/schema.js';
+import { decodeJson } from '../files.js';
 import { otherVersion } from '../document/versions.js';
 import type { openWorkspace } from './workspace.js';
 
@@ -31,7 +32,7 @@ export function documents(workspace: Awaited<ReturnType<typeof openWorkspace>>) 
 	}
 	async function snapshot(file: string) {
 		const bytes = await readFile(file);
-		const document = parseDocument(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+		const document = parseDocument(decodeJson(bytes));
 		return { document, revision: revision(bytes) };
 	}
 	// The previous version can stay beside the new one, as a manuscript of its own.
@@ -49,7 +50,7 @@ export function documents(workspace: Awaited<ReturnType<typeof openWorkspace>>) 
 			if ((await existing(path)) !== file) throw new Error('Document path changed.');
 			await publish(file, bytes, expectedRevision, async (previous) => {
 				if (keepOther) await publish(otherVersion(file), previous);
-				const stored = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(previous)) as {
+				const stored = JSON.parse(decodeJson(previous)) as {
 					schemaVersion: number;
 				};
 				if (stored.schemaVersion < schemaVersion) {

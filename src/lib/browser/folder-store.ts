@@ -1,4 +1,4 @@
-import type { WorkspaceEntry } from '../server/workspace.js';
+import { sortEntries, type WorkspaceEntry } from '../files.js';
 import { dirname, type Bytes } from '../paths.js';
 import { StoreError, toFile, trash, type Storage } from './store.js';
 import { isInternal } from './upload.js';
@@ -172,12 +172,12 @@ export function folderStore(root: FileSystemDirectoryHandle, id: string): Storag
 				return file.revision;
 			}),
 		async list(path) {
-			return (await entries(await open(path)))
-				.filter(({ name }) => !hidden(name))
-				.map(({ name, kind }): WorkspaceEntry => {
+			const shown = (await entries(await open(path))).filter(({ name }) => !hidden(name));
+			return sortEntries(
+				shown.map(({ name, kind }) => {
 					return { name, path: path === '.' ? name : path + '/' + name, kind };
 				})
-				.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+			);
 		},
 		async filesIn(path) {
 			if ((await kindOf(path)) === 'file') return [path];

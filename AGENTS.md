@@ -24,6 +24,8 @@ Node, pnpm and Typst come from the Nix shell. Run everything as `nix develop -c 
 - `src/lib/typst/`: conversion to Typst, and the export templates as `.typ` files.
 - `src/lib/components/editor/`: the editor.
 - `src/lib/server/`: workspace files, locks, saving and Typst compilation.
+- `src/lib/files.ts`: the rules for workspace files that the server and the browser version share.
+  `tests/integration/backends.spec.ts` sends both the same requests.
 - `src/lib/browser/`: the worker that replaces the server in the browser version. It answers the
   same requests, so a change to `src/routes/api` usually needs one here too. It keeps files in
   IndexedDB (`store.ts`) or in a folder of the device (`folder-store.ts`).

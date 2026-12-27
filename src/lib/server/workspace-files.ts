@@ -11,20 +11,10 @@ import {
 } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { basename, dirname, join, sep } from 'node:path';
+import { checkSize, decodeText, encodeText, FileError } from '../files.js';
 import { publish, revision, RevisionConflict } from './file-revisions.js';
 import { assertSidecarIdle, isSidecar, withFileLock } from './locks.js';
 import { type openWorkspace, validEntryName } from './workspace.js';
-
-export class FileOperationError extends Error {
-	constructor(
-		message: string,
-		readonly status = 400
-	) {
-		super(message);
-	}
-}
-
-const textLimit = 1024 * 1024;
 
 function inspectLocks(path: string) {
 	for (const entry of readdirSync(path, { withFileTypes: true })) {
@@ -61,7 +51,7 @@ export function workspaceFiles(workspace: Awaited<ReturnType<typeof openWorkspac
 		if (path !== '.') {
 			const folder = await workspace.entry(path);
 			if (folder === source || folder.startsWith(source + sep))
-				throw new FileOperationError('A folder cannot move into itself.');
+				throw new FileError('A folder cannot move into itself.');
 			try {
 				mkdirSync(folder);
 				return { folder, created: true };
@@ -70,19 +60,19 @@ export function workspaceFiles(workspace: Awaited<ReturnType<typeof openWorkspac
 			}
 		}
 		const folder = await workspace.locate(path);
-		if (!lstatSync(folder).isDirectory()) throw new FileOperationError('Expected a folder.');
+		if (!lstatSync(folder).isDirectory()) throw new FileError('Expected a folder.');
 		return { folder, created: false };
 	}
 
 	// Renames an entry, also into another folder. Without a name, moves it to the trash.
 	async function mutate(path: string, name?: string, folder?: string) {
 		if (name !== undefined && !validEntryName(name))
-			throw new FileOperationError('Enter a name without folders.');
+			throw new FileError('Enter a name without folders.');
 		const source = await workspace.entry(path);
 		const info = lstatSync(source);
 		if (folder === undefined || name === undefined)
 			return change(source, info, name && join(dirname(source), name));
-		if (info.isSymbolicLink()) throw new FileOperationError('Links cannot move to another folder.');
+		if (info.isSymbolicLink()) throw new FileError('Links cannot move to another folder.');
 		const target = await prepareFolder(source, folder);
 		try {
 			await change(source, info, join(target.folder, name));
@@ -100,7 +90,7 @@ export function workspaceFiles(workspace: Awaited<ReturnType<typeof openWorkspac
 			});
 		}
 		if (info.isDirectory()) inspectLocks(source);
-		else if (!info.isSymbolicLink()) throw new FileOperationError('Unsupported file type.');
+		else if (!info.isSymbolicLink()) throw new FileError('Unsupported file type.');
 		move(source, info.isDirectory(), target);
 	}
 
@@ -116,8 +106,7 @@ export function workspaceFiles(workspace: Awaited<ReturnType<typeof openWorkspac
 		} catch (error) {
 			if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error;
 		}
-		if (!lstatSync(trash).isDirectory())
-			throw new FileOperationError('Cannot open workspace trash.');
+		if (!lstatSync(trash).isDirectory()) throw new FileError('Cannot open workspace trash.');
 		const destination = mkdtempSync(join(trash, 'deleted-'));
 		try {
 			renameSync(source, join(destination, basename(source)));
@@ -128,7 +117,7 @@ export function workspaceFiles(workspace: Awaited<ReturnType<typeof openWorkspac
 	}
 
 	function allowSource(path: string) {
-		if (/\.typdoc$/i.test(path)) throw new FileOperationError('Open this file as a manuscript.');
+		if (/\.typdoc$/i.test(path)) throw new FileError('Open this file as a manuscript.');
 	}
 
 	async function locateSource(path: string) {
@@ -136,23 +125,14 @@ export function workspaceFiles(workspace: Awaited<ReturnType<typeof openWorkspac
 		const file = await workspace.locate(path);
 		allowSource(file);
 		const info = await lstat(file);
-		if (!info.isFile()) throw new FileOperationError('Expected a text file.');
-		if (info.size > textLimit)
-			throw new FileOperationError('Text files are limited to 1 MiB.', 413);
+		if (!info.isFile()) throw new FileError('Expected a text file.');
+		checkSize(info.size);
 		return file;
 	}
 
 	async function readSource(file: string) {
 		const bytes = await readFile(file);
-		if (bytes.length > textLimit)
-			throw new FileOperationError('Text files are limited to 1 MiB.', 413);
-		try {
-			const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-			if (text.includes('\0')) throw new Error();
-			return { text, revision: revision(bytes) };
-		} catch {
-			throw new FileOperationError('This file is not UTF-8 text.', 415);
-		}
+		return { text: decodeText(bytes), revision: revision(bytes) };
 	}
 
 	async function read(path: string) {
@@ -166,10 +146,7 @@ export function workspaceFiles(workspace: Awaited<ReturnType<typeof openWorkspac
 
 	async function save(path: string, text: string, expected: string) {
 		const file = await locateSource(path);
-		const bytes = Buffer.from(text);
-		if (bytes.length > textLimit)
-			throw new FileOperationError('Text files are limited to 1 MiB.', 413);
-		if (text.includes('\0')) throw new FileOperationError('Expected UTF-8 text.');
+		const bytes = Buffer.from(encodeText(text));
 		return withFileLock(file, async () => {
 			if ((await locateSource(path)) !== file) throw new RevisionConflict();
 			// Use the same format checks for direct API writes and browser edits.

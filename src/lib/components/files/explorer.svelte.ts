@@ -1,6 +1,6 @@
 import { request } from '#lib/request.js';
 import { SvelteMap } from 'svelte/reactivity';
-import type { WorkspaceEntry } from '#lib/server/workspace.js';
+import type { WorkspaceEntry } from '#lib/files.js';
 
 type Folder =
 	{ state: 'loading' } | { state: 'error' } | { state: 'ready'; entries: WorkspaceEntry[] };

@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { openWorkspace } from '#lib/server/workspace.js';
-import { FileOperationError, workspaceFiles } from '#lib/server/workspace-files.js';
+import { FileError } from '#lib/files.js';
+import { workspaceFiles } from '#lib/server/workspace-files.js';
 import { RevisionConflict } from '#lib/server/file-revisions.js';
 import { DocumentBusy } from '#lib/server/locks.js';
 import type { RequestHandler } from './$types';
@@ -24,12 +25,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	}
 };
 
-export const POST: RequestHandler = async ({ request, url }) => {
-	if (
-		request.headers.get('origin') !== url.origin ||
-		request.headers.get('content-type') !== 'application/json'
-	)
-		return new Response(null, { status: 403 });
+export const POST: RequestHandler = async ({ request }) => {
 	try {
 		const { action, path, name, folder, text, revision } = (await request.json()) as Record<
 			string,
@@ -52,8 +48,7 @@ export const POST: RequestHandler = async ({ request, url }) => {
 		else return new Response(null, { status: 400 });
 		return json({});
 	} catch (error) {
-		if (error instanceof FileOperationError)
-			return new Response(error.message, { status: error.status });
+		if (error instanceof FileError) return new Response(error.message, { status: error.status });
 		if (error instanceof RevisionConflict)
 			return new Response('File changed on disk. Your edits are still here.', { status: 409 });
 		if (error instanceof DocumentBusy)

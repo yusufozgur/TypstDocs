@@ -1,19 +1,14 @@
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { plainName, sortEntries, type WorkspaceEntry } from '../files.js';
 import { isSidecar } from './locks.js';
-
-export type WorkspaceEntry = {
-	name: string;
-	path: string;
-	kind: 'directory' | 'file';
-};
 
 function reserved(name: string) {
 	return name === '.typstdocs-trash' || isSidecar(name) || /^\.typstdocs-.*\.tmp$/u.test(name);
 }
 
 export function validEntryName(name: string) {
-	return !!name && name !== '.' && name !== '..' && !/[\\/\0\r\n]/u.test(name) && !reserved(name);
+	return plainName(name) && !reserved(name);
 }
 
 // Reject both lexical escapes and links that resolve outside the workspace.
@@ -62,7 +57,7 @@ export async function openWorkspace(directory = process.env.TYPSTDOCS_WORKSPACE 
 				kind: info.isDirectory() ? 'directory' : 'file'
 			});
 		}
-		return entries.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+		return sortEntries(entries);
 	}
 
 	async function metadata(path: string) {

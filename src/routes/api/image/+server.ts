@@ -1,20 +1,10 @@
 import { openWorkspace } from '#lib/server/workspace.js';
-import { extname } from 'node:path';
+import { imageType } from '#lib/files.js';
 import type { RequestHandler } from './$types';
 
-const formats = new Map(
-	Object.entries({
-		'.png': 'png',
-		'.jpg': 'jpeg',
-		'.jpeg': 'jpeg',
-		'.webp': 'webp',
-		'.gif': 'gif',
-		'.svg': 'svg+xml'
-	})
-);
 export const GET: RequestHandler = async ({ request, url }) => {
 	const path = url.searchParams.get('path') ?? '';
-	const type = formats.get(extname(path).toLowerCase());
+	const type = imageType(path);
 	if (!type) return new Response(null, { status: 415 });
 	try {
 		const workspace = await openWorkspace();
@@ -26,7 +16,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		const bytes = await workspace.read(path);
 		return new Response(new Uint8Array(bytes), {
 			headers: {
-				'Content-Type': 'image/' + type,
+				'Content-Type': type,
 				'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
 				'X-Content-Type-Options': 'nosniff',
 				'Cross-Origin-Resource-Policy': 'same-origin',

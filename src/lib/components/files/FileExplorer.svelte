@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import type { WorkspaceEntry } from '#lib/server/workspace.js';
+	import type { WorkspaceEntry } from '#lib/files.js';
 	import { dragFile } from '#lib/components/editor/drop-cursor.js';
 	import { imageFile } from '#lib/document/panels.js';
 	import type { Explorer } from './explorer.svelte.js';

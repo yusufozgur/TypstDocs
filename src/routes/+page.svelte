@@ -33,7 +33,7 @@
 	import BrowserStorage from '#lib/components/files/BrowserStorage.svelte';
 	import { deviceFolder } from '#lib/browser/folder.svelte.js';
 	import { browserOnly, request } from '#lib/request.js';
-	import type { WorkspaceEntry } from '#lib/server/workspace.js';
+	import type { WorkspaceEntry } from '#lib/files.js';
 	import { download } from '#lib/components/editor/download.js';
 	import { requestFile } from '#lib/components/files/api.js';
 	import { requestDocument } from '#lib/components/editor/api.js';

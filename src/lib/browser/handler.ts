@@ -6,7 +6,16 @@ import {
 	type TypDoc
 } from '../document/schema.js';
 import { otherVersion } from '../document/versions.js';
-import { beside, extname, normalize, type Bytes } from '../paths.js';
+import {
+	decodeText,
+	decodeJson,
+	encodeText,
+	FileError,
+	imageType,
+	isBibPath,
+	plainName
+} from '../files.js';
+import { beside, normalize, type Bytes } from '../paths.js';
 import { formatReferences, listKeys, publish } from '../typst/publish.js';
 import { zip } from '../typst/zip.js';
 import { leaseExpired } from '../request.js';
@@ -33,65 +42,30 @@ export function useFolder(folder: FileSystemDirectoryHandle, id: string) {
 	separateLocks(id);
 }
 
-class Refusal extends Error {
-	constructor(
-		message: string,
-		readonly status = 400
-	) {
-		super(message);
-	}
-}
-
 type Fields = Record<string, unknown>;
-const textLimit = 1024 * 1024;
-const images: Record<string, string> = {
-	'.png': 'png',
-	'.jpg': 'jpeg',
-	'.jpeg': 'jpeg',
-	'.webp': 'webp',
-	'.gif': 'gif',
-	'.svg': 'svg+xml'
-};
-
-function validName(name: string) {
-	return !!name && name !== '.' && name !== '..' && !/[\\/\0\r\n]/u.test(name);
-}
 
 function checkPath(path: unknown) {
 	if (
 		typeof path !== 'string' ||
-		!path.split('/').every(validName) ||
+		!path.split('/').every(plainName) ||
 		path.startsWith('.typstdocs-')
 	)
-		throw new Refusal('Invalid path.');
+		throw new FileError('Invalid path.');
 	return path;
-}
-
-function decode(bytes: Bytes) {
-	return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
 }
 
 async function readText(path: string) {
 	const { bytes, revision } = await store.read(path);
-	if (bytes.length > textLimit) throw new Refusal('Text files are limited to 1 MiB.', 413);
-	try {
-		const text = decode(bytes);
-		if (!text.includes('\0')) return { text, revision };
-	} catch {
-		// Reported below.
-	}
-	throw new Refusal('This file is not UTF-8 text.', 415);
+	return { text: decodeText(bytes), revision };
 }
 
-async function saveText(path: string, text: string, expected: string) {
-	const bytes = browserStore.encode(text);
-	if (bytes.length > textLimit) throw new Refusal('Text files are limited to 1 MiB.', 413);
-	return { revision: await store.replace(path, bytes, expected) };
+async function saveText(path: string, text: unknown, expected: string) {
+	return { revision: await store.replace(path, encodeText(text), expected) };
 }
 
 async function load(path: string) {
 	const { bytes, revision } = await store.read(path);
-	return { document: parseDocument(decode(bytes)), revision };
+	return { document: parseDocument(decodeJson(bytes)), revision };
 }
 
 async function edit(path: string, takeover: boolean) {
@@ -114,14 +88,16 @@ function saveDocument(
 	keepOther: boolean
 ) {
 	assertHeld(token);
-	if (!isHeld(token, path)) throw new Refusal('Document path changed.');
+	if (!isHeld(token, path)) throw new FileError('Document path changed.');
 	return store.replace(
 		path,
 		browserStore.encode(serializeDocument(document)),
 		expected,
 		(previous) => {
 			if (keepOther) return otherVersion(path);
-			const { schemaVersion: stored } = JSON.parse(decode(previous)) as { schemaVersion: number };
+			const { schemaVersion: stored } = JSON.parse(decodeJson(previous)) as {
+				schemaVersion: number;
+			};
 			if (stored < schemaVersion) return path + '.v' + stored + '.' + crypto.randomUUID() + '.bak';
 		}
 	);
@@ -136,7 +112,7 @@ async function documentAction({
 	keepOther
 }: Fields) {
 	const path = checkPath(given);
-	if (!path.endsWith('.typdoc')) throw new Refusal('Expected a .typdoc file.');
+	if (!path.endsWith('.typdoc')) throw new FileError('Expected a .typdoc file.');
 	switch (action) {
 		case 'create': {
 			const created = createDocument();
@@ -165,35 +141,34 @@ async function documentAction({
 				)
 			};
 	}
-	throw new Refusal('Unknown action.');
+	throw new FileError('Unknown action.');
 }
 
 async function fileAction({ action, path: given, name, folder, text, revision }: Fields) {
 	const path = checkPath(given);
 	if (action === 'rename' || action === 'delete') {
-		if (action === 'rename' && !(typeof name === 'string' && validName(name)))
-			throw new Refusal('Enter a name without folders.');
+		if (action === 'rename' && !(typeof name === 'string' && plainName(name)))
+			throw new FileError('Enter a name without folders.');
 		const target = folder === undefined || folder === '.' ? folder : checkPath(folder);
 		if (target === path || (typeof target === 'string' && target.startsWith(path + '/')))
-			throw new Refusal('A folder cannot move into itself.');
+			throw new FileError('A folder cannot move into itself.');
 		if (await anyLocked(await store.filesIn(path)))
-			throw new Refusal('An editor is using this file or folder. Close it and try again.', 409);
+			throw new FileError('An editor is using this file or folder. Close it and try again.', 409);
 		await store.move(path, action === 'rename' ? (name as string) : undefined, target);
 		return {};
 	}
-	if (/\.typdoc$/i.test(path)) throw new Refusal('Open this file as a manuscript.');
+	if (/\.typdoc$/i.test(path)) throw new FileError('Open this file as a manuscript.');
 	if (action === 'read') return readText(path);
-	if (action === 'save') return saveText(path, text as string, revision as string);
-	if (action !== 'create') throw new Refusal('Unknown action.');
+	if (action === 'save') return saveText(path, text, revision as string);
+	if (action !== 'create') throw new FileError('Unknown action.');
 	await store.create(path, new Uint8Array());
 	return {};
 }
 
 async function bibliographyAction({ action, path, bib, text, revision }: Fields) {
-	if (typeof bib !== 'string' || !/\.bib$/i.test(bib) || /^\/|[\\\0\r\n]/.test(bib))
-		throw new Refusal('Enter a relative .bib path.');
+	if (!isBibPath(bib)) throw new FileError('Enter a relative .bib path.');
 	const file = checkPath(beside(checkPath(path), bib));
-	if (action === 'save') return saveText(file, text as string, revision as string);
+	if (action === 'save') return saveText(file, text, revision as string);
 	if (action === 'select')
 		await store.create(file, new Uint8Array()).catch((error: unknown) => {
 			if (!(error instanceof StoreError && error.code === 'exists')) throw error;
@@ -241,9 +216,9 @@ async function route(request: Request) {
 		case 'GET /api/files':
 			return Response.json(await store.list(path));
 		case 'GET /api/image': {
-			const type = images[extname(path).toLowerCase()];
+			const type = imageType(path);
 			if (!type) return new Response(null, { status: 415 });
-			const headers = { 'Content-Type': 'image/' + type };
+			const headers = { 'Content-Type': type };
 			return new Response(await readAsset(path), { headers });
 		}
 		// Only this version has these four.
@@ -266,7 +241,7 @@ export async function handle(request: Request) {
 		return await route(request);
 	} catch (error) {
 		const reply = (message: string, status: number) => new Response(message, { status });
-		if (error instanceof Refusal) return reply(error.message, error.status);
+		if (error instanceof FileError) return reply(error.message, error.status);
 		if (error instanceof StoreError) {
 			if (error.code === 'exists') return reply('That name already exists.', 409);
 			if (error.code === 'missing') return reply('This file no longer exists.', 404);
