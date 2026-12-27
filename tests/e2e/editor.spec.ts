@@ -1323,6 +1323,35 @@ test('moves a list item out with Backspace, then joins it to the list above', as
 	}
 });
 
+test('moves lines with Alt and the arrow keys', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('One');
+		for (const text of ['Two', 'Three']) {
+			await page.keyboard.press('Enter');
+			await page.keyboard.type(text);
+		}
+		const lines = body.locator(':scope > p');
+		await page.keyboard.press('Alt+ArrowUp');
+		await expect(lines).toHaveText(['One', 'Three', 'Two']);
+		// The cursor stays where it was in the line.
+		await page.keyboard.type('!');
+		await page.keyboard.press('Shift+ArrowUp');
+		await page.keyboard.press('Alt+ArrowDown');
+		await expect(lines).toHaveText(['Two', 'One', 'Three!']);
+		await page.keyboard.press('Control+z');
+		await expect(lines).toHaveText(['One', 'Three!', 'Two']);
+	} finally {
+		await page.goto('about:blank');
+		await rm(path, { force: true });
+	}
+});
+
 test('starts a line after the last block with Tab or the arrow keys', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	const paragraph = (text: string) => ({

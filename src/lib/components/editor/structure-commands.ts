@@ -12,6 +12,7 @@ import {
 	toggleHeaderRow
 } from '@tiptap/pm/tables';
 import { NodeSelection, Selection, TextSelection, type Command } from '@tiptap/pm/state';
+import { moveLines } from './move-lines.js';
 
 export function run(editor: Editor, command: Command) {
 	if (!editor.isEditable) return false;
@@ -129,6 +130,8 @@ export function structureShortcuts(editor: Editor) {
 		'Mod-Enter': () => run(editor, exitCode),
 		ArrowRight: () => run(editor, leaveLastBlock('ArrowRight')),
 		ArrowDown: () => run(editor, leaveLastBlock('ArrowDown')),
+		'Alt-ArrowUp': () => run(editor, moveLines('up')),
+		'Alt-ArrowDown': () => run(editor, moveLines('down')),
 		Tab: () =>
 			run(editor, goToNextCell(1)) ||
 			run(editor, sinkListItem(item)) ||

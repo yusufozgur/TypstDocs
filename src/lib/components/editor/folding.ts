@@ -31,6 +31,15 @@ export function listFolds(doc: Node) {
 	return folds.filter(({ from, to }) => to > from);
 }
 
+/** Tells whether the block at this position is in a collapsed section. */
+export function isHidden(state: EditorState, position: number) {
+	const folded = key.getState(state)?.folded;
+	if (!folded?.size) return false;
+	return listFolds(state.doc).some(
+		({ id, from, to }) => folded.has(id) && position >= from && position < to
+	);
+}
+
 function decorate(doc: Node, folds: Fold[], folded: Set<string>) {
 	const decorations: Decoration[] = [];
 	let hiddenUntil = 0;

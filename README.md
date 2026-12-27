@@ -111,6 +111,7 @@ Source to "GitHub Actions".
 - Edit the paper as a formatted page, with headings, lists, block quotes, code
   blocks and footnotes.
 - Drag figures, tables, equations and reference lists into place.
+- Move a line or the selected lines with Alt+↑ and Alt+↓.
 - Put several images in one figure, arrange them in rows, and resize them by
   dragging.
 - Write inline or block equations in Typst math notation. They render as you
