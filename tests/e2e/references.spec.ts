@@ -1,0 +1,296 @@
+import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { createManuscript } from './manuscript.js';
+
+test('numbers the references block like a heading', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.addInitScript(() => localStorage.setItem('typstdocs.headingNumbers', 'decimal'));
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Heading 1', exact: true }).click();
+		await page.keyboard.type('Introduction');
+		await page.getByRole('button', { name: 'References', exact: true }).click();
+		const title = body.locator('[data-kind="bibliography"] strong');
+		const number = () => title.evaluate((element) => getComputedStyle(element, '::before').content);
+		await expect.poll(number).toContain('2.');
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await expect(page.getByRole('button', { name: '2. References', exact: true })).toBeVisible();
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await body.locator('h1').click();
+		await page.getByRole('button', { name: 'Paragraph', exact: true }).click();
+		await expect.poll(number).toContain('1.');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('edits authors and BibTeX files inline and chooses between references blocks', async ({
+	page
+}) => {
+	const base = 'test-' + randomUUID();
+	const path = base + '.typdoc';
+	const bib = base + '.bib';
+	const existing = base + '-existing.bib';
+	const entry = '@book{newkey, title={A Book}, author={Test, Alice}, year={2020}}';
+	await writeFile(existing, '@book{existingkey, title={Existing}}', { flag: 'wx' });
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		const pane = page.getByRole('complementary', { name: 'Right sidebar' });
+		const elements = pane.getByRole('tab', { name: 'Elements' });
+		const referencesTab = pane.getByRole('tab', { name: 'References' });
+		await elements.click();
+		await pane.getByRole('button', { name: 'Authors' }).click();
+		const authors = body.getByLabel('Authors');
+		await authors.fill('Ada Lovelace');
+		await authors.press('Enter');
+		await authors.pressSequentially('Alan Turing');
+		await expect(authors).toHaveValue('Ada Lovelace\nAlan Turing');
+
+		const blocks = body.locator('[data-kind="bibliography"]');
+		const element = pane.getByRole('button', { name: 'References', exact: true });
+		await element.click();
+		await blocks.getByRole('button', { name: 'Browse workspace' }).click();
+		await blocks.getByRole('button', { name: existing, exact: true }).click();
+		await expect(blocks.getByLabel('BibTeX file')).toHaveCount(0);
+		await referencesTab.click();
+		const choice = pane.getByLabel('References block');
+		await expect(pane.getByRole('button', { name: 'existingkey' })).toBeVisible();
+		await expect(choice).toHaveCount(0);
+
+		await elements.click();
+		await element.click();
+		await expect(blocks).toHaveCount(2);
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		const listed = page
+			.getByRole('complementary', { name: 'Left sidebar' })
+			.getByRole('button', { name: 'References', exact: true });
+		await expect(listed).toHaveCount(2);
+		await expect(page.getByRole('button', { name: 'Insert reference to References' })).toHaveCount(
+			0
+		);
+		await listed.first().click();
+		await expect(blocks.first()).toBeInViewport();
+		await blocks.getByLabel('BibTeX file').fill(bib);
+		await blocks.getByRole('button', { name: 'Use or create file' }).click();
+		const source = body.getByLabel('BibTeX source of ' + bib);
+		await expect(source).toHaveValue('');
+		await expect.poll(() => readFile(bib, 'utf8')).toBe('');
+		await source.fill(entry);
+		await source.press('Control+s');
+		await expect(body.getByText('BibTeX saved')).toBeVisible();
+
+		await referencesTab.click();
+		await choice.selectOption(bib);
+		const citation = pane.getByRole('button', { name: 'newkey' });
+		await expect(citation).toBeVisible();
+		await expect(pane.getByRole('button', { name: 'existingkey' })).toHaveCount(0);
+		await citation.click();
+		await expect(body.getByText('[@newkey]')).toBeVisible();
+		const cited = body.locator('[data-kind="citation"]');
+		const card = page.getByRole('group', { name: 'Citation', exact: true });
+		await cited.click();
+		await card.getByRole('button', { name: 'Prose' }).click();
+		await expect(cited).toHaveText('@newkey');
+		await card.getByLabel('Page or section').fill('p. 12');
+		await expect(cited).toHaveText('@newkey [p. 12]');
+		await card.getByRole('button', { name: 'Parenthetical' }).click();
+		await expect(cited).toHaveText('[@newkey, p. 12]');
+		await card.getByLabel('Page or section').press('Enter');
+		await expect(body).toBeFocused();
+		await choice.selectOption(existing);
+		await pane.getByRole('button', { name: '@existingkey', exact: true }).click();
+		// Numbers continue across blocks, as in exports.
+		await expect(blocks.first().getByRole('listitem')).toHaveText(/^\[1\]/);
+		await expect(blocks.last().getByRole('listitem')).toHaveText(/^\[2\]/);
+
+		await writeFile(bib, entry + '\n% externally edited');
+		const draft = entry + '\n% editor draft';
+		await source.fill(draft);
+		await body.getByRole('button', { name: 'Save BibTeX' }).click();
+		await expect(body.getByRole('alert')).toContainText('changed on disk');
+		// The toolbar must not cover the drop target.
+		await body.evaluate((element) => element.closest('article')!.scrollTo(0, 0));
+		// Moving the block recreates its view. The draft must survive.
+		await blocks.filter({ hasText: bib }).getByText('References').dragTo(authors);
+		await expect(blocks.first()).toContainText(bib);
+		await expect(source).toHaveValue(draft);
+		await expect(blocks.first().getByRole('listitem')).toHaveText(/^\[1\]/);
+		expect(await readFile(bib, 'utf8')).toBe(entry + '\n% externally edited');
+
+		await page.getByRole('tab', { name: 'Files' }).click();
+		await page
+			.locator('aside')
+			.getByRole('button', { name: bib, exact: true })
+			.dragTo(blocks.last().getByText('References'));
+		await expect(blocks.last()).toContainText(bib);
+		await expect(blocks).toHaveCount(2);
+		await expect(choice).toHaveCount(0);
+		await page.keyboard.press('Control+z');
+		await expect(blocks.last()).toContainText(existing);
+
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		const document = JSON.parse(await readFile(path, 'utf8')) as {
+			metadata: { authors: string[] };
+			content: { content: { type: string; attrs?: { files: string[] } }[] };
+		};
+		expect(document.metadata.authors).toEqual(['Ada Lovelace', 'Alan Turing']);
+		expect(
+			document.content.content
+				.filter((block) => block.type === 'bibliography')
+				.map((block) => block.attrs?.files)
+		).toEqual([[bib], [existing]]);
+		page.once('dialog', (dialog) => dialog.accept());
+		await page.getByLabel('Close ' + path).click();
+		await expect(body).toHaveCount(0);
+	} finally {
+		for (const file of [path, bib, existing]) await rm(file, { force: true });
+	}
+});
+
+test('pastes academic nodes with fresh IDs and retargets the copied cross-reference', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await body.click();
+		const paste = (html: string) =>
+			body.evaluate((element, html) => {
+				const clipboardData = new DataTransfer();
+				clipboardData.setData('text/html', html);
+				element.dispatchEvent(
+					new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+				);
+			}, html);
+		await paste(
+			'<h1 id="old">Methods</h1><p><span data-kind="crossReference" data-value="old">[old]</span></p>'
+		);
+		await expect(body.locator('h1')).toHaveText('Methods');
+		await page.keyboard.press('Control+a');
+		const copy = await body.evaluate((element) => {
+			const clipboardData = new DataTransfer();
+			element.dispatchEvent(
+				new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true })
+			);
+			return clipboardData.getData('text/html');
+		});
+		expect(copy).toContain('data-pm-slice');
+		await page.keyboard.press('Control+End');
+		await page.keyboard.press('Enter');
+		await paste(copy);
+		await expect(body.locator('h1')).toHaveCount(2);
+		await page.keyboard.press('Control+s');
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		const saved = await readFile(path, 'utf8');
+		const headings = [...saved.matchAll(/"id": "([^"]+)"/gu)].map((match) => match[1]);
+		const refs = [...saved.matchAll(/"target": "([^"]+)"/gu)].map((match) => match[1]);
+		expect(new Set(headings).size).toBe(2);
+		expect(refs).toEqual(headings);
+		await page.getByLabel('Close ' + path).click();
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('highlights broken citations and cross-references until they are replaced', async ({
+	page
+}) => {
+	const base = 'test-' + randomUUID();
+	const path = base + '.typdoc';
+	const bib = base + '.bib';
+	const entry = (key: string) =>
+		'@book{' + key + ', title={A Book}, author={Test, Al}, year={2020}}\n';
+	const cite = (key: string) => ({
+		type: 'citation',
+		attrs: { key, form: 'parenthetical', supplement: '' }
+	});
+	const refer = (target: string) => ({ type: 'crossReference', attrs: { target } });
+	const heading = (id: string, text: string) => ({
+		type: 'heading',
+		attrs: { id, level: 1 },
+		content: [{ type: 'text', text }]
+	});
+	const manuscript = {
+		schemaVersion: 7,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 10 } },
+		content: {
+			type: 'doc',
+			content: [
+				heading('one', 'First'),
+				heading('two', 'Second'),
+				{ type: 'paragraph', content: [cite('old'), cite('old'), cite('kept'), refer('two')] },
+				{ type: 'bibliography', attrs: { files: [bib] } }
+			]
+		}
+	};
+	try {
+		await writeFile(bib, entry('old') + entry('kept'));
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/');
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await expect(body.getByRole('listitem')).toHaveCount(2);
+		const broken = body.locator('.broken-reference');
+		await expect(broken).toHaveCount(0);
+
+		// Another program renames the entry.
+		await writeFile(bib, entry('new') + entry('kept'));
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		await expect(broken).toHaveText(['[@old]', '[@old]']);
+		await body.getByText('Second', { exact: true }).click({ clickCount: 3 });
+		await page.keyboard.press('Backspace');
+		await page.keyboard.press('Backspace');
+		await expect(broken).toHaveCount(3);
+
+		const pane = page.getByRole('complementary', { name: 'Right sidebar' });
+		await pane.getByRole('tab', { name: 'References' }).click();
+		const list = pane.getByRole('region', { name: 'Broken references' });
+		await expect(list).toContainText('3 broken references');
+		await list.getByRole('button').first().click();
+		const citation = page.getByRole('group', { name: 'Citation', exact: true });
+		await expect(citation).toContainText('no entry “old”');
+		await citation.getByLabel('Replace everywhere with').selectOption('new');
+		await expect(broken).toHaveCount(1);
+		await expect(body.locator('[data-kind="citation"]')).toHaveText([
+			'[@new]',
+			'[@new]',
+			'[@kept]'
+		]);
+		await expect(citation).not.toContainText('no entry');
+
+		await list.getByRole('button').click();
+		const reference = page.getByRole('group', { name: 'Cross-reference', exact: true });
+		await reference.getByLabel('Replace everywhere with').selectOption('First');
+		await expect(broken).toHaveCount(0);
+		await expect(list).toHaveCount(0);
+		await expect(body.locator('[data-kind="crossReference"]')).toHaveAttribute(
+			'data-reference-title',
+			'[First]'
+		);
+
+		// One undo brings back both citations that were replaced together.
+		await page.keyboard.press('Control+z');
+		await page.keyboard.press('Control+z');
+		await expect(broken).toHaveCount(3);
+
+		// A file that cannot be read says nothing about its keys.
+		await rm(bib);
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		await expect(broken).toHaveCount(1);
+	} finally {
+		for (const file of [path, bib]) await rm(file, { force: true });
+	}
+});

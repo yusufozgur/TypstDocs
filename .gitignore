@@ -27,8 +27,9 @@ vite.config.ts.timestamp-*
 # Local editor settings
 .vscode/
 
-# Playwright
+# Playwright, and the files that its tests create
 test-results
+/test-*
 
 # Files deleted in TypstDocs
 .typstdocs-trash/

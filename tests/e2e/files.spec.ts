@@ -126,6 +126,8 @@ test('creates and edits source files, renames open entries and sends deleted fol
 		await files.getByLabel('New name').fill('updated.typ');
 		await files.getByLabel('New name').press('Enter');
 		await expect(source).toHaveValue('= Updated');
+		// The explorer opens no menu until it has finished, and then focuses the entry.
+		await expect(files.getByRole('button', { name: 'updated.typ', exact: true })).toBeFocused();
 
 		await directory.click({ button: 'right' });
 		await files.getByRole('button', { name: 'Rename', exact: true }).click();
@@ -135,6 +137,7 @@ test('creates and edits source files, renames open entries and sends deleted fol
 			page.getByRole('navigation', { name: 'Open files' }).getByTitle(renamed + '/updated.typ')
 		).toBeVisible();
 		await expect(source).toHaveValue('= Updated');
+		await expect(files.getByRole('button', { name: renamed, exact: true })).toBeFocused();
 
 		await files
 			.getByRole('button', { name: 'updated.typ', exact: true })

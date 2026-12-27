@@ -1,0 +1,370 @@
+import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { readFile, rm, writeFile } from 'node:fs/promises';
+import { createManuscript } from './manuscript.js';
+
+test('keeps the scroll position when the first click is on an equation', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const paragraphs = Array.from({ length: 80 }, (_, i) => ({
+		type: 'paragraph',
+		content: [{ type: 'text', text: 'Paragraph ' + i }]
+	}));
+	const manuscript = {
+		schemaVersion: 7,
+		metadata: { authors: ['You'], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 10 } },
+		content: {
+			type: 'doc',
+			content: [
+				...paragraphs,
+				{ type: 'equation', attrs: { id: 'sum', source: 'x + y' } },
+				...paragraphs
+			]
+		}
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/');
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		const equation = page.getByLabel('Manuscript body').locator('[data-kind="equation"]');
+		await expect(page.getByAltText('x + y')).toBeVisible();
+		await equation.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+		const before = (await equation.boundingBox())!;
+		// The browser scrolls while the button is down, which an instant click skips.
+		await equation.click({ delay: 100 });
+		await expect(page.getByLabel('Typst math')).toBeVisible();
+		expect(Math.abs((await equation.boundingBox())!.y - before.y)).toBeLessThan(2);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('inserts a rendered equation, reopens it and typesets the result', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		await page.getByLabel('Manuscript body').click();
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Equation', exact: true }).click();
+		await page.getByLabel('Typst math').fill('x^2 + y^2');
+		await expect(page.getByAltText('x^2 + y^2')).toBeVisible();
+		const body = page.getByLabel('Manuscript body');
+		const equation = body.locator('[data-kind="equation"]');
+		const card = page.getByRole('group', { name: 'Equation', exact: true });
+		const math = page.getByLabel('Typst math');
+		await math.fill('x^2 + y^2 +* ^');
+		await expect(card.getByRole('status')).toContainText(/ \(character \d+\)/);
+		await expect(page.getByAltText('x^2 + y^2')).toBeVisible();
+		await math.fill('x + foo');
+		await expect(card.getByRole('status')).toContainText('Unknown variable: foo (character 5)');
+		await expect(card.getByRole('status')).toContainText('Hint: ');
+		await page.getByRole('button', { name: 'Paragraph', exact: true }).click();
+		await expect(card).toHaveCount(0);
+		await expect(equation).toHaveText('Unknown variable: foo (character 5)');
+		await expect(equation.locator('img')).toBeHidden();
+		await equation.click();
+		await math.fill('a &= b');
+		await math.press('Shift+Enter');
+		await math.pressSequentially('&= foo');
+		await expect(math).toHaveValue('a &= b \\\n&= foo');
+		await expect(card.getByRole('status')).toContainText('(line 2, character 4)');
+		await math.fill('x^2 + y^2');
+		await expect(card.getByRole('status')).toHaveCount(0);
+		await page.setViewportSize({ width: 1700, height: 800 });
+		await expect
+			.poll(async () => {
+				const [text, side, node] = [body, card, equation].map((item) => item.boundingBox());
+				return (
+					(await side)!.x > (await text)!.x + (await text)!.width &&
+					Math.abs((await side)!.y - (await node)!.y) < 2
+				);
+			})
+			.toBe(true);
+		await card.getByRole('button', { name: 'Inline' }).click();
+		await expect(equation).toHaveCount(0);
+		await expect(body.locator('p > [data-kind="inlineEquation"] img')).toBeVisible();
+		await card.getByRole('button', { name: 'Block' }).click();
+		await expect(equation.locator('img')).toBeVisible();
+		await page.getByLabel('Close ' + path).click();
+		// Closing saves first. Opening the file before that ends would not keep it open.
+		await expect(body).toHaveCount(0);
+		await page.getByRole('tab', { name: 'Files' }).click();
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		await expect(page.getByAltText('x^2 + y^2')).toBeVisible();
+		await page.getByRole('button', { name: 'Switch to preview' }).click();
+		await expect(page.getByTitle('PDF preview')).toBeVisible();
+		await page.getByLabel('Close ' + path).click();
+		await expect(page.getByTitle('PDF preview')).toHaveCount(0);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('previews images, builds a figure, inserts a citation and opens a read-only split', async ({
+	page
+}) => {
+	const base = 'test-' + randomUUID();
+	const path = base + '.typdoc';
+	const image = base + '.svg';
+	const bib = base + '.bib';
+	await writeFile(
+		image,
+		'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><circle cx="30" cy="30" r="10"/></svg>',
+		{ flag: 'wx' }
+	);
+	await writeFile(
+		bib,
+		'@book{testkey, title={A Book}, author={Test, Alice}, year={2020}, publisher={Press}}',
+		{ flag: 'wx' }
+	);
+	try {
+		await page.goto('/');
+		const file = page.locator('aside').getByRole('button', { name: image });
+		await file.click();
+		await expect(page.getByAltText(image)).toBeVisible();
+		await page.getByLabel('Close ' + image).click();
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('Some text');
+		await file.dragTo(body);
+		const figure = body.locator('figure');
+		await expect(figure).toBeVisible();
+		await file.hover();
+		await page.mouse.down();
+		await body.getByText('Some text').hover({ position: { x: 20, y: 8 } });
+		await body.getByText('Some text').hover({ position: { x: 24, y: 8 } });
+		const cursor = page.locator('.drop-cursor');
+		await expect(cursor).toBeVisible();
+		const caret = (await cursor.boundingBox())!;
+		expect(caret.height).toBeGreaterThan(caret.width);
+		await figure.hover({ position: { x: 20, y: 20 } });
+		await figure.hover({ position: { x: 26, y: 26 } });
+		await expect(figure).toHaveClass(/drop-target/);
+		await expect(cursor).toBeHidden();
+		await page.mouse.up();
+		await expect(cursor).toHaveCount(0);
+		await expect(figure).not.toHaveClass(/drop-target/);
+		await expect(figure.locator('img')).toHaveCount(2);
+		await page.getByRole('button', { name: 'Start a new row at panel 2' }).click();
+		await expect(figure.locator('.panels')).toHaveCount(2);
+		await page.getByRole('button', { name: 'Add an image to row 2' }).first().click();
+		await figure.locator('.picker').getByRole('button', { name: image }).click();
+		await expect(figure.locator('.panels').last().locator('img')).toHaveCount(2);
+		const picture = figure.locator('.image').first();
+		const before = (await picture.boundingBox())!;
+		await picture.hover();
+		const corner = (await picture.locator('.corner').boundingBox())!;
+		await page.mouse.move(corner.x + 6, corner.y + 6);
+		await page.mouse.down();
+		await page.mouse.move(corner.x + 6 - before.width / 2, corner.y, { steps: 5 });
+		await page.mouse.up();
+		const after = (await picture.boundingBox())!;
+		expect(after.width / before.width).toBeCloseTo(0.5, 1);
+		expect(after.width / after.height).toBeCloseTo(before.width / before.height, 1);
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		expect(await readFile(path, 'utf8')).toMatch(/"width": ?(49|50|51)\b/);
+		await picture.locator('img').click();
+		const viewer = page.getByRole('dialog', { name: 'Image ' + image });
+		await expect(viewer).toBeVisible();
+		const enlarged = viewer.getByRole('img');
+		await enlarged.hover();
+		await page.mouse.wheel(0, -500);
+		await expect(enlarged).toHaveAttribute('style', /scale\(2\.7/);
+		await page.keyboard.press('Escape');
+		await expect(viewer).toHaveCount(0);
+		await page.getByLabel('Figure caption').fill('Optics');
+		await page.locator('aside').getByRole('button', { name: bib }).dragTo(body);
+		const references = body.locator('[data-kind="bibliography"]');
+		await expect(references).toContainText(bib);
+		await page.getByRole('tab', { name: 'References' }).click();
+		await page.getByRole('button', { name: 'testkey' }).click();
+		await expect(body.getByText('[@testkey]')).toBeVisible();
+		await expect(references.getByRole('listitem')).toHaveText('[1] A. Test, A Book. Press, 2020.');
+		await expect(references.locator('em')).toHaveText('A Book');
+		const words = (await references.locator('em').boundingBox())!;
+		await page.mouse.move(words.x + 1, words.y + words.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(words.x + words.width, words.y + words.height / 2, { steps: 4 });
+		await page.mouse.up();
+		expect(await page.evaluate(() => getSelection()?.toString())).toBe('A Book');
+		await body.getByText('Some text').click();
+		await page.keyboard.press('End');
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await page.getByRole('button', { name: 'Figure 1 Optics' }).waitFor();
+		await page.getByRole('button', { name: 'Insert reference to Figure 1' }).click();
+		const reference = body.locator('[data-reference-title="[Figure 1]"]');
+		await expect(reference).toBeVisible();
+		await page.getByRole('button', { name: 'Show where Figure 1 is cited' }).click();
+		await page
+			.getByRole('list', { name: 'Places that cite Figure 1' })
+			.getByRole('button', { name: '[Figure 1]' })
+			.click();
+		await expect(reference).toHaveClass(/ProseMirror-selectednode/);
+		await body.press('ArrowRight');
+		await page.getByRole('tab', { name: 'References' }).click();
+		await page.getByRole('button', { name: 'Show where @testkey is cited' }).click();
+		await expect(page.getByRole('list', { name: 'Places that cite @testkey' })).toContainText(
+			'[@testkey]'
+		);
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await body.press('End');
+		await body.press('Enter');
+		await page.keyboard.type('Methods');
+		await page.getByLabel('Block style').selectOption('1');
+		await body.press('End');
+		await body.press('Enter');
+		await page.getByRole('button', { name: 'Insert reference to Methods' }).click();
+		await expect(body.locator('[data-reference-title="[Methods]"]')).toBeVisible();
+		await page.getByRole('tab', { name: 'Document' }).click();
+		await page.getByLabel('Section numbers').selectOption('1.a');
+		const number = await body
+			.locator('h1')
+			.evaluate((heading) => getComputedStyle(heading, '::before').content);
+		expect(number).toContain('1');
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await expect(page.getByRole('button', { name: '1. Methods', exact: true })).toBeVisible();
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		const element = page.getByRole('button', { name: 'References', exact: true });
+		await element.dragTo(body.locator('h1'));
+		await expect(references).toHaveCount(2);
+		await expect(figure).toBeVisible();
+		await expect(page.getByRole('status')).toHaveText('Saved');
+		await page.getByRole('button', { name: 'Switch to preview' }).click();
+		await expect(page.getByTitle('PDF preview')).toBeVisible();
+		await page.getByRole('tab', { name: 'Files' }).click();
+		await file.click();
+		await expect(page.getByRole('tab', { name: 'Elements' })).toBeVisible();
+		const imagePreview = page
+			.locator('article:not([aria-label="Second pane"] *)')
+			.getByRole('img', { name: image, exact: true });
+		await expect(imagePreview).toBeVisible();
+		const splitRight = page.getByRole('button', { name: 'Split right' });
+		await expect(splitRight).toHaveCount(0);
+		await page
+			.getByRole('navigation', { name: 'Open files' })
+			.getByRole('button', { name: path, exact: true })
+			.click({ button: 'right' });
+		await splitRight.click();
+		await expect(imagePreview).toBeVisible();
+		await expect(page.getByLabel('Second pane').getByText('Read-only')).toBeVisible();
+		await page.getByLabel('Second pane').getByText(path).click({ button: 'middle' });
+		await expect(page.getByLabel('Second pane')).toHaveCount(0);
+		await page.getByLabel('Close ' + path).click();
+		await expect(body).toHaveCount(0);
+	} finally {
+		for (const f of [path, image, bib]) await rm(f, { force: true });
+	}
+});
+
+test('scrolls to search matches and moves figures into the margin', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const image = path.replace('typdoc', 'svg');
+	const figure = (id: string) => ({
+		type: 'figure',
+		attrs: { id, caption: id, panels: [{ src: image, width: 25, breakBefore: false }] }
+	});
+	const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+	await writeFile(
+		image,
+		'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="90"><rect width="100" height="90"/></svg>'
+	);
+	await writeFile(
+		path,
+		JSON.stringify({
+			schemaVersion: 5,
+			metadata: { authors: [], language: 'en' },
+			publication: { template: 'default', options: {} },
+			content: {
+				type: 'doc',
+				content: [
+					paragraph('Before'),
+					figure('one'),
+					figure('two'),
+					...Array.from({ length: 60 }, () => paragraph('Filler text')),
+					paragraph('The hidden Needle')
+				]
+			}
+		})
+	);
+	try {
+		await page.setViewportSize({ width: 1500, height: 800 });
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		const text = body.getByText('Before');
+		await expect(body.locator('figure img')).toHaveCount(2);
+		await page.getByRole('tab', { name: 'Document' }).click();
+		const toggle = page.getByRole('checkbox', { name: 'Show figures in the margin' });
+		const inline = (await body.locator('figure .image').first().boundingBox())!;
+		await toggle.check();
+		await expect(toggle).toBeChecked();
+		const box = async (name: string) =>
+			(await body
+				.locator('figure')
+				.nth(name === 'one' ? 0 : 1)
+				.boundingBox())!;
+		await expect.poll(async () => (await box('two')).y - (await box('one')).y).toBeGreaterThan(90);
+		const column = (await text.boundingBox())!;
+		expect((await box('one')).x).toBeGreaterThan(column.x + column.width);
+		const margin = body.locator('figure .image').first();
+		expect((await margin.boundingBox())!.width).toBeCloseTo(inline.width, 0);
+		await margin.hover();
+		const edge = (await margin.locator('.edge').boundingBox())!;
+		await page.mouse.move(edge.x + 4, edge.y + 20);
+		await page.mouse.down();
+		await page.mouse.move(edge.x + 34, edge.y + 20, { steps: 3 });
+		await page.mouse.up();
+		await expect
+			.poll(async () => Math.abs((await margin.boundingBox())!.width - inline.width - 30))
+			.toBeLessThan(5);
+		await page.reload();
+		await expect(toggle).toBeChecked();
+		await toggle.uncheck();
+		const { x, width } = (await text.boundingBox())!;
+		const pageEdge = page.getByRole('slider', { name: 'Page position', exact: true });
+		const grip = (await pageEdge.boundingBox())!;
+		await page.mouse.move(grip.x + 5, 400);
+		await page.mouse.down();
+		await page.mouse.move(grip.x - 25, 400, { steps: 3 });
+		await page.mouse.up();
+		const moved = (await text.boundingBox())!;
+		expect(moved.x).toBeCloseTo(x - 30, 0);
+		expect(moved.width).toBeCloseTo(width, 0);
+		await page.mouse.move(grip.x - 25, 400);
+		await page.mouse.down();
+		await page.mouse.move(0, 400, { steps: 3 });
+		await page.mouse.up();
+		await expect(pageEdge).toHaveAttribute('aria-valuenow', '-100');
+		await page.reload();
+		await expect(pageEdge).toHaveAttribute('aria-valuenow', '-100');
+		await pageEdge.dblclick();
+		await expect.poll(async () => (await text.boundingBox())!.x).toBeCloseTo(x, 0);
+		const zoom = page.getByRole('button', { name: 'Zoom' });
+		await zoom.click();
+		await page.getByLabel('Zoom level').fill('80');
+		await expect(body).toHaveCSS('font-size', '12.8px');
+		expect((await text.boundingBox())!.width / width).toBeCloseTo(0.8, 1);
+		await page.reload();
+		await expect(body).toHaveCSS('font-size', '12.8px');
+		await expect(page.getByLabel('Zoom level')).toHaveCount(0);
+		await expect(zoom).toHaveText('80%');
+		await zoom.click();
+		await page.getByLabel('Zoom level').dblclick();
+		await expect(body).toHaveCSS('font-size', '16px');
+
+		const needle = body.locator('.current-match');
+		await expect(body.getByText('Needle')).not.toBeInViewport();
+		await page.keyboard.press('Control+f');
+		await page.getByLabel('Find text').fill('needle');
+		await expect(needle).toHaveText('Needle');
+		await expect(needle).toBeInViewport();
+		await expect(page.getByLabel('Find text')).toBeInViewport();
+		await page.getByRole('button', { name: 'Close find' }).click();
+		await expect(needle).toHaveCount(0);
+	} finally {
+		await rm(path, { force: true });
+		await rm(image, { force: true });
+	}
+});
