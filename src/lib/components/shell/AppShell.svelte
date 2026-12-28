@@ -9,6 +9,7 @@
 	import Sidebar, { type Tab } from './Sidebar.svelte';
 	let {
 		workspace,
+		tabs: fileTabs,
 		children,
 		left,
 		right,
@@ -16,6 +17,8 @@
 		metrics
 	}: {
 		workspace: string;
+		// Without open files, the header shows the name of the workspace instead.
+		tabs?: Snippet;
 		children: Snippet;
 		left: Snippet<[number]>;
 		right: Snippet<[number]>;
@@ -182,11 +185,19 @@
 {/snippet}
 <div class="shell">
 	<header>
-		<img src={logo} width="26" height="26" alt="" />
-		<h1>TypstDocs</h1>
-		<span class="slash">/</span><span class="workspace">{workspace}</span>
-		<div class="controls">
-			{@render control('left')}
+		<a
+			href="https://github.com/yusufozgur/TypstDocs"
+			target="_blank"
+			rel="noreferrer"
+			title="TypstDocs on GitHub"
+		>
+			<img src={logo} width="26" height="26" alt="TypstDocs on GitHub" />
+		</a>
+		<div class="controls">{@render control('left')}</div>
+		<h1 class={{ 'sr-only': fileTabs }}>TypstDocs</h1>
+		{#if fileTabs}{@render fileTabs()}
+		{:else}<span class="slash">/</span><span class="workspace">{workspace}</span>{/if}
+		<div class="controls end">
 			<button
 				type="button"
 				aria-label="Dark mode"
@@ -253,9 +264,6 @@
 					: 'Local workspace'}
 		</span>
 		{@render metrics?.()}
-		<span class="hints">
-			Left sidebar <kbd>Alt 1</kbd> Right sidebar <kbd>Alt 2</kbd>
-		</span>
 	</footer>
 </div>
 
@@ -263,7 +271,14 @@
 	.shell {
 		height: 100dvh;
 		display: grid;
-		grid-template-rows: 54px minmax(0, 1fr) 30px;
+		grid-template-rows: 40px minmax(0, 1fr) 30px;
+		/* Many file tabs must scroll instead of widening the page. */
+		grid-template-columns: minmax(0, 1fr);
+	}
+	@media (pointer: coarse) {
+		.shell {
+			grid-template-rows: 44px minmax(0, 1fr) 30px;
+		}
 	}
 	header,
 	footer,
@@ -277,6 +292,13 @@
 		padding: 0 16px;
 		gap: 9px;
 		border-bottom: 1px solid var(--line);
+	}
+	a {
+		flex: none;
+		border-radius: 5px;
+	}
+	a:hover {
+		background: var(--hover);
 	}
 	img {
 		filter: var(--drawing);
@@ -298,8 +320,11 @@
 		font-size: 13px;
 	}
 	.controls {
-		margin-left: auto;
+		flex: none;
 		gap: 6px;
+	}
+	.end {
+		margin-left: auto;
 	}
 	.controls button {
 		padding: 6px;
@@ -353,19 +378,5 @@
 		height: 6px;
 		background: var(--accent);
 		border-radius: 50%;
-	}
-	kbd {
-		border: 1px solid var(--line);
-		border-radius: 4px;
-		padding: 0 4px;
-		font: inherit;
-	}
-	kbd:first-child {
-		margin-right: 10px;
-	}
-	@media (max-width: 520px), (pointer: coarse) {
-		.hints {
-			display: none;
-		}
 	}
 </style>

@@ -4,11 +4,11 @@ Use these names in the code, the documentation and bug reports.
 
 | Name         | What it is                                                                                                              |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------- |
-| Header       | The bar at the top, with the workspace name, the sidebar buttons and the dark mode button.                              |
+| Header       | The bar at the top, with the file tabs, the sidebar buttons and the dark mode button.                                   |
 | Sidebar      | The column on the left or right of the page. On a phone, it slides over the page.                                       |
 | Sidebar tab  | One of the tools in a sidebar. Left: Files, Outline. Right: Elements, References, Comments, Document.                   |
 | Preview tabs | What the right sidebar shows during a preview: Preview, Document.                                                       |
-| File tabs    | The row of open files above the page.                                                                                   |
+| File tabs    | The open files, in the header.                                                                                          |
 | Pane         | An area that shows one open file. There is one, or two after a split.                                                   |
 | Second pane  | The pane that a split adds, to the right or, where there is little room, below.                                         |
 | Toolbar      | The row of formatting buttons at the top of a pane.                                                                     |

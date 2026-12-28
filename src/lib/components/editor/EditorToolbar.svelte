@@ -65,146 +65,188 @@
 		superscript: 'Mod+.',
 		subscript: 'Mod+,'
 	};
+	// Whether tools are hidden beyond each edge of the row.
+	let hidden = $state({ left: false, right: false });
+	let row = $state.raw<HTMLElement>();
+	function watch(tools: HTMLElement) {
+		row = tools;
+		const update = () => {
+			const rest = tools.scrollWidth - tools.clientWidth - tools.scrollLeft;
+			hidden = { left: tools.scrollLeft > 1, right: rest > 1 };
+		};
+		// The tools change their width too, such as when the zoom slider opens.
+		const sizes = new ResizeObserver(update);
+		for (const element of [tools, ...tools.children]) sizes.observe(element);
+		tools.addEventListener('scroll', update);
+		return () => {
+			sizes.disconnect();
+			tools.removeEventListener('scroll', update);
+		};
+	}
+	function wheel(event: WheelEvent & { currentTarget: HTMLElement }) {
+		const tools = event.currentTarget;
+		if (!event.deltaY || tools.scrollWidth <= tools.clientWidth) return;
+		event.preventDefault();
+		tools.scrollLeft += event.deltaY;
+	}
 	const headingSymbols = ['¶', 'H₁', 'H₂', 'H₃', 'H₄', 'H₅', 'H₆'];
 </script>
 
+{#snippet more(side: 'left' | 'right')}
+	<!-- The keyboard reaches the tools without it. -->
+	<button
+		type="button"
+		class={['more', side]}
+		aria-hidden="true"
+		tabindex="-1"
+		onpointerdown={(event) => event.preventDefault()}
+		onclick={() =>
+			row?.scrollBy({ left: (side === 'left' ? -0.7 : 0.7) * row.clientWidth, behavior: 'smooth' })}
+	>
+		<Icon name="chevron" size={16} />
+	</button>
+{/snippet}
 <div class="tools" role="toolbar" aria-label="Editing tools">
 	{#if editor && !publishing.preview}
-		<div class="editing">
-			<fieldset disabled={!session.token}>
-				<div class="group">
-					<ToolbarControl
-						label="Block style"
-						shortcut="Mod+Alt+0–3"
-						symbol={headingSymbols[Number(format)] ?? '¶'}
-						options={blockStyles}
-						value={format}
-						onchange={(event: SelectEvent) => {
-							const level = Number(event.currentTarget.value);
-							if (level)
-								editor
-									?.chain()
-									.focus()
-									.setHeading({ level: level as Level })
-									.run();
-							else editor?.chain().focus().setParagraph().run();
-						}}
-					/>
-					{#each styles as [mark, symbol] (mark)}
+		<div class="row">
+			<div class="editing" {@attach watch} onwheel={wheel}>
+				<fieldset disabled={!session.token}>
+					<div class="group">
 						<ToolbarControl
-							label={markNames[mark]}
-							shortcut={markShortcuts[mark]}
-							{symbol}
-							pressed={marks.includes(mark)}
-							onclick={() => editor?.chain().focus().toggleMark(mark).run()}
-						/>
-					{/each}
-				</div>
-				<div class="group">
-					<ToolbarControl
-						label="Bulleted list"
-						shortcut="Mod+Shift+8"
-						icon="bulletList"
-						onclick={() => {
-							editor?.commands.focus();
-							if (editor) toggleList(editor, 'bulletList');
-						}}
-					/>
-					<ToolbarControl
-						label="Numbered list"
-						shortcut="Mod+Shift+7"
-						icon="orderedList"
-						onclick={() => {
-							editor?.commands.focus();
-							if (editor) toggleList(editor, 'orderedList');
-						}}
-					/>
-					<ToolbarControl
-						label="Block quote"
-						shortcut="Mod+Shift+9"
-						icon="quote"
-						onclick={() => editor?.chain().focus().toggleWrap('blockquote').run()}
-					/>
-					<ToolbarControl
-						label="Code block"
-						icon="code"
-						onclick={() => {
-							if (editor) toggleCodeBlock(editor);
-						}}
-					/>
-					<ToolbarControl
-						label="Insert table"
-						icon="table"
-						onclick={() => {
-							if (editor) {
-								editor.commands.focus();
-								insertTable(editor);
-							}
-						}}
-					/>
-					{#if inTable}
-						<ToolbarControl
-							label="Table actions"
-							icon="tableActions"
-							options={tableOptions}
-							value=""
+							label="Block style"
+							shortcut="Mod+Alt+0–3"
+							symbol={headingSymbols[Number(format)] ?? '¶'}
+							options={blockStyles}
+							value={format}
 							onchange={(event: SelectEvent) => {
-								const command =
-									tableActions[event.currentTarget.value as keyof typeof tableActions];
-								event.currentTarget.value = '';
-								if (editor && command) {
+								const level = Number(event.currentTarget.value);
+								if (level)
+									editor
+										?.chain()
+										.focus()
+										.setHeading({ level: level as Level })
+										.run();
+								else editor?.chain().focus().setParagraph().run();
+							}}
+						/>
+						{#each styles as [mark, symbol] (mark)}
+							<ToolbarControl
+								label={markNames[mark]}
+								shortcut={markShortcuts[mark]}
+								{symbol}
+								pressed={marks.includes(mark)}
+								onclick={() => editor?.chain().focus().toggleMark(mark).run()}
+							/>
+						{/each}
+					</div>
+					<div class="group">
+						<ToolbarControl
+							label="Bulleted list"
+							shortcut="Mod+Shift+8"
+							icon="bulletList"
+							onclick={() => {
+								editor?.commands.focus();
+								if (editor) toggleList(editor, 'bulletList');
+							}}
+						/>
+						<ToolbarControl
+							label="Numbered list"
+							shortcut="Mod+Shift+7"
+							icon="orderedList"
+							onclick={() => {
+								editor?.commands.focus();
+								if (editor) toggleList(editor, 'orderedList');
+							}}
+						/>
+						<ToolbarControl
+							label="Block quote"
+							shortcut="Mod+Shift+9"
+							icon="quote"
+							onclick={() => editor?.chain().focus().toggleWrap('blockquote').run()}
+						/>
+						<ToolbarControl
+							label="Code block"
+							icon="code"
+							onclick={() => {
+								if (editor) toggleCodeBlock(editor);
+							}}
+						/>
+						<ToolbarControl
+							label="Insert table"
+							icon="table"
+							onclick={() => {
+								if (editor) {
 									editor.commands.focus();
-									run(editor, command);
+									insertTable(editor);
 								}
 							}}
 						/>
-					{/if}
-					<ToolbarControl label="Inline math" symbol="Σ" onclick={insertMath} />
-				</div>
+						{#if inTable}
+							<ToolbarControl
+								label="Table actions"
+								icon="tableActions"
+								options={tableOptions}
+								value=""
+								onchange={(event: SelectEvent) => {
+									const command =
+										tableActions[event.currentTarget.value as keyof typeof tableActions];
+									event.currentTarget.value = '';
+									if (editor && command) {
+										editor.commands.focus();
+										run(editor, command);
+									}
+								}}
+							/>
+						{/if}
+						<ToolbarControl label="Inline math" symbol="Σ" onclick={insertMath} />
+					</div>
+					<div class="group">
+						<ToolbarControl
+							label="Undo"
+							shortcut="Mod+Z"
+							icon="undo"
+							onclick={() => {
+								if (editor) undo(editor.state, editor.view.dispatch);
+							}}
+						/>
+						<ToolbarControl
+							label="Redo"
+							shortcut="Mod+Shift+Z"
+							icon="redo"
+							onclick={() => {
+								if (editor) redo(editor.state, editor.view.dispatch);
+							}}
+						/>
+					</div>
+				</fieldset>
 				<div class="group">
-					<ToolbarControl
-						label="Undo"
-						shortcut="Mod+Z"
-						icon="undo"
-						onclick={() => {
-							if (editor) undo(editor.state, editor.view.dispatch);
-						}}
-					/>
-					<ToolbarControl
-						label="Redo"
-						shortcut="Mod+Shift+Z"
-						icon="redo"
-						onclick={() => {
-							if (editor) redo(editor.state, editor.view.dispatch);
-						}}
-					/>
+					<ToolbarControl label="Find" shortcut="Mod+F" icon="find" onclick={toggleFind} />
 				</div>
-			</fieldset>
-			<div class="group">
-				<ToolbarControl label="Find" shortcut="Mod+F" icon="find" onclick={toggleFind} />
-			</div>
-			<div class="group zoom">
-				<ToolbarControl
-					label="Zoom"
-					icon="zoom"
-					detail={zoom.percent + '%'}
-					expanded={zooming}
-					onclick={() => (zooming = !zooming)}
-				/>
-				{#if zooming}
-					<input
-						type="range"
-						{@attach (slider: HTMLElement) =>
-							slider.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
-						aria-label="Zoom level"
-						title="Double-click for 100%"
-						{...zoomRange}
-						value={zoom.percent}
-						oninput={(event) => zoom.set(event.currentTarget.valueAsNumber)}
-						ondblclick={() => zoom.set(100)}
+				<div class="group zoom">
+					<ToolbarControl
+						label="Zoom"
+						icon="zoom"
+						detail={zoom.percent + '%'}
+						expanded={zooming}
+						onclick={() => (zooming = !zooming)}
 					/>
-				{/if}
+					{#if zooming}
+						<input
+							type="range"
+							{@attach (slider: HTMLElement) =>
+								slider.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
+							aria-label="Zoom level"
+							title="Double-click for 100%"
+							{...zoomRange}
+							value={zoom.percent}
+							oninput={(event) => zoom.set(event.currentTarget.valueAsNumber)}
+							ondblclick={() => zoom.set(100)}
+						/>
+					{/if}
+				</div>
 			</div>
+			{#if hidden.left}{@render more('left')}{/if}
+			{#if hidden.right}{@render more('right')}{/if}
 		</div>
 	{/if}
 	<span class="status" role="status">{session.status}</span>
@@ -235,7 +277,6 @@
 		display: flex;
 		align-items: center;
 		gap: 2px;
-		flex-wrap: wrap;
 	}
 	.tools {
 		padding: 6px 8px;
@@ -251,8 +292,50 @@
 		border-left: 1px solid var(--line);
 		padding-left: 3px;
 	}
+	.row {
+		position: relative;
+		display: flex;
+		min-width: 0;
+	}
+	/* The editing tools share one row that scrolls sideways. */
 	.editing {
-		display: contents;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		min-width: 0;
+		overflow-x: auto;
+		scrollbar-width: none;
+		/* Keeps a focused tool clear of the faded edges. */
+		scroll-padding-inline: 44px;
+	}
+	.editing > * {
+		flex: none;
+	}
+	/* A mask would fade the tools too, but it would also hide their tooltips. */
+	.more {
+		position: absolute;
+		inset-block: 0;
+		display: flex;
+		align-items: center;
+		width: 56px;
+		color: var(--accent);
+	}
+	.more.right {
+		right: 0;
+		justify-content: flex-end;
+		background: linear-gradient(to left, var(--panel) 40%, transparent);
+	}
+	.more.left {
+		left: 0;
+		justify-content: flex-start;
+		background: linear-gradient(to right, var(--panel) 40%, transparent);
+	}
+	/* The icon points down. */
+	.more.right :global(svg) {
+		rotate: -90deg;
+	}
+	.more.left :global(svg) {
+		rotate: 90deg;
 	}
 	.take-control {
 		display: flex;
@@ -270,29 +353,9 @@
 	.take-control:hover {
 		filter: brightness(1.25);
 	}
-	/* On touch screens, the editing tools share one row that scrolls sideways. */
 	@media (pointer: coarse) {
 		.take-control {
 			min-height: 40px;
-		}
-		.tools,
-		.editing,
-		.editing :is(fieldset, .group) {
-			flex-wrap: nowrap;
-		}
-		.editing {
-			display: flex;
-			align-items: center;
-			gap: 2px;
-			min-width: 0;
-			overflow-x: auto;
-			scrollbar-width: none;
-			/* The faded edge shows that there is more. */
-			padding-right: 24px;
-			mask-image: linear-gradient(to left, transparent, black 24px);
-		}
-		.editing > * {
-			flex: none;
 		}
 	}
 	.zoom input {

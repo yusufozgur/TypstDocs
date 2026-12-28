@@ -132,7 +132,10 @@
 		margin: 8px 0 0 calc((100cqi - var(--sheet)) / 2 * (1 + var(--shift)));
 		background: var(--panel);
 		border: 1px solid var(--line);
+		/* Less than at the sides, to leave more of the screen for the text. */
+		--top: calc(clamp(20px, 2.5vw, 28px) * var(--zoom));
 		padding: calc(clamp(20px, 5vw, 72px) * var(--zoom));
+		padding-top: var(--top);
 	}
 	.page {
 		position: relative;
@@ -149,7 +152,7 @@
 			--pad: calc(clamp(20px, 5cqi, 64px) * var(--zoom));
 			--sheet: min(740px * var(--zoom), 100cqi - var(--side) - var(--gap));
 			width: var(--sheet);
-			padding: var(--pad);
+			padding: var(--top) var(--pad) var(--pad);
 			margin-left: calc(
 				(100cqi - var(--sheet) - var(--side) - var(--gap)) / 2 * (1 + var(--shift))
 			);
@@ -221,6 +224,9 @@
 		font-size: var(--title);
 		line-height: 1.25;
 		margin: 0.75em 0;
+	}
+	.sheet :global(.tiptap > :is(h1, h2, h3, h4, h5, h6):first-child) {
+		margin-top: 0;
 	}
 	.sheet :global(.tiptap h1[data-kind='title']:has(> .ProseMirror-trailingBreak)::before) {
 		content: attr(data-placeholder);

@@ -208,9 +208,45 @@
 		<p>Section headings will appear here.</p>
 	{/if}
 {/snippet}
+{#snippet fileTabs()}
+	<nav
+		aria-label="Open files"
+		onscroll={() => (splitMenu = undefined)}
+		onwheel={(event) => (event.currentTarget.scrollLeft += event.deltaY)}
+	>
+		{#each open.paths as path (path)}
+			<div
+				role="presentation"
+				class={open.active === path ? 'current' : ''}
+				{@attach (tab: HTMLElement) => {
+					if (open.active === path) tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+				}}
+				{...middleClick(() => void open.close(path))}
+			>
+				<button
+					type="button"
+					title={path}
+					aria-expanded={open.canSplit(path) ? splitMenu?.path === path : undefined}
+					onclick={() => open.open(path)}
+					oncontextmenu={(event) => void openSplitMenu(event, path)}
+					onkeydown={(event) => {
+						if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
+							void openSplitMenu(event, path);
+					}}
+				>
+					{path.split('/').at(-1)}
+				</button>
+				<button type="button" aria-label={'Close ' + path} onclick={() => void open.close(path)}>
+					×
+				</button>
+			</div>
+		{/each}
+	</nav>
+{/snippet}
 <AppShell
 	bind:this={shell}
 	{workspace}
+	tabs={open.paths.length ? fileTabs : undefined}
 	preview={previewing && manuscriptShown ? previewPane : undefined}
 >
 	{#snippet metrics()}
@@ -249,34 +285,6 @@
 			<p>Cited works will appear here.</p>
 		{/if}
 	{/snippet}
-	{#if open.paths.length || open.split}
-		<nav aria-label="Open files" onscroll={() => (splitMenu = undefined)}>
-			{#each open.paths as path (path)}
-				<div
-					role="presentation"
-					class={open.active === path ? 'current' : ''}
-					{...middleClick(() => void open.close(path))}
-				>
-					<button
-						type="button"
-						title={path}
-						aria-expanded={open.canSplit(path) ? splitMenu?.path === path : undefined}
-						onclick={() => open.open(path)}
-						oncontextmenu={(event) => void openSplitMenu(event, path)}
-						onkeydown={(event) => {
-							if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))
-								void openSplitMenu(event, path);
-						}}
-					>
-						{path.split('/').at(-1)}
-					</button>
-					<button type="button" aria-label={'Close ' + path} onclick={() => void open.close(path)}>
-						×
-					</button>
-				</div>
-			{/each}
-		</nav>
-	{/if}
 	{#if splitMenu}
 		<button
 			type="button"
@@ -434,19 +442,19 @@
 	nav,
 	nav div {
 		display: flex;
-		align-items: center;
-	}
-	nav {
-		background: var(--panel);
-		width: 100%;
-		border-bottom: 1px solid var(--line);
-		overflow: auto;
-		flex: none;
-		/* Lines up with the tabs of the sidebars. */
-		min-height: 45px;
 		align-items: stretch;
 	}
+	nav {
+		flex: 1;
+		min-width: 0;
+		align-self: stretch;
+		overflow: auto hidden;
+		/* A scrollbar would cover the names. The mouse wheel scrolls too. */
+		scrollbar-width: none;
+		border-left: 1px solid var(--line);
+	}
 	nav div {
+		flex: none;
 		border-right: 1px solid var(--line);
 		border-bottom: 2px solid transparent;
 	}
@@ -454,7 +462,7 @@
 		border-bottom-color: var(--accent);
 	}
 	nav button {
-		padding: 10px;
+		padding: 0 10px;
 		font-size: 13px;
 		white-space: nowrap;
 		max-width: 220px;

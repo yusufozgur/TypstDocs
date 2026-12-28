@@ -454,3 +454,34 @@ test('shows working keyboard shortcuts in the toolbar tooltips', async ({ page }
 		await rm(path, { force: true });
 	}
 });
+
+test('keeps the toolbar in one row and shows where it continues', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		await expect(page.getByLabel('Manuscript body')).toBeEditable();
+		const tools = page.getByRole('toolbar', { name: 'Editing tools' });
+		const [left, right] = [tools.locator('.more.left'), tools.locator('.more.right')];
+		await expect(right).toHaveCount(0);
+		await page.setViewportSize({ width: 390, height: 740 });
+		await expect(right).toBeVisible();
+		await expect(left).toHaveCount(0);
+		expect((await tools.boundingBox())!.height).toBeLessThan(50);
+		const tool = (name: string) => tools.getByRole('button', { name, exact: true });
+		await expect(tool('Switch to preview')).toBeInViewport({ ratio: 1 });
+		await expect(tool('Find')).not.toBeInViewport();
+		await tool('Bold').hover();
+		await expect(page.locator('.tooltip:visible')).toHaveText('Bold Ctrl+B');
+
+		await right.click();
+		await expect(left).toBeVisible();
+		await tool('Undo').hover();
+		await page.mouse.wheel(0, 1000);
+		await expect(right).toHaveCount(0);
+		await tool('Find').click();
+		await expect(page.getByLabel('Find text')).toBeVisible();
+	} finally {
+		await rm(path, { force: true });
+	}
+});

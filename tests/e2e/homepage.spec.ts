@@ -49,3 +49,24 @@ test('small screens show one sidebar at a time', async ({ page }) => {
 	await page.keyboard.press('Escape');
 	await expect(page.getByRole('complementary')).toHaveCount(0);
 });
+
+test('shows the open files in the header, beside the link to GitHub', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 740 });
+	const files = ['README.md', 'AGENTS.md', 'package.json', 'tsconfig.json', 'vite.config.ts'];
+	const query = files.map((file) => 'open=' + file).join('&');
+	await page.goto('/?' + query + '&active=README.md');
+	const header = page.locator('header').first();
+	const tabs = header.getByRole('navigation', { name: 'Open files' });
+	await expect(tabs.getByTitle('README.md')).toBeInViewport({ ratio: 1 });
+	await expect(tabs.getByTitle('vite.config.ts')).not.toBeInViewport();
+	await tabs.hover();
+	await page.mouse.wheel(0, 1000);
+	await expect(tabs.getByTitle('vite.config.ts')).toBeInViewport({ ratio: 1 });
+	await expect(header.getByRole('button', { name: 'Toggle right sidebar' })).toBeInViewport({
+		ratio: 1
+	});
+	const link = header.getByRole('link', { name: 'TypstDocs on GitHub' });
+	await expect(link).toHaveAttribute('href', 'https://github.com/yusufozgur/TypstDocs');
+	// A new tab leaves the open manuscript alone.
+	await expect(link).toHaveAttribute('target', '_blank');
+});
