@@ -3,6 +3,7 @@
 	import type { Panel } from '#lib/document/typdoc.generated.js';
 	import FileExplorer from '#lib/components/files/FileExplorer.svelte';
 	import { Explorer } from '#lib/components/files/explorer.svelte.js';
+	import { requestFile } from '#lib/components/files/api.js';
 	import {
 		addPanel,
 		imageFile,
@@ -41,6 +42,23 @@
 	let picking = $state<number>();
 	let drag = $state.raw<{ index: number; panels: Panel[]; from: Panel[] }>();
 	const rows = $derived(panelRows(drag?.panels ?? panels));
+
+	// The missing images, with the files of the same name elsewhere in the workspace.
+	let missing = $state.raw<Record<string, string[] | undefined>>({});
+
+	// Another program may have moved the image.
+	async function search(src: string) {
+		const ending = '/' + src.split('/').at(-1);
+		const found = await requestFile<string[]>('find', '.', { ending }).catch((): string[] => []);
+		// A file that is there but damaged is not missing.
+		if (!found.includes(resolve(src))) missing = { ...missing, [src]: found };
+	}
+
+	function repair(src: string, file: string) {
+		update({
+			panels: panels.map((panel) => (panel.src === src ? { ...panel, src: relative(file) } : panel))
+		});
+	}
 
 	function pick(row: number) {
 		picking = picking === row ? undefined : row;
@@ -103,6 +121,8 @@
 						{@attach showImage(resolve(panel.src))}
 						alt={panel.src}
 						title="Click to enlarge"
+						onload={() => (missing = { ...missing, [panel.src]: undefined })}
+						onerror={() => void search(panel.src)}
 						onclick={(event) => viewImage(event.currentTarget.src, panel.src)}
 					/>
 					{#if writable}
@@ -113,6 +133,16 @@
 						{#if drag?.index === i}<output>{panel.width}%</output>{/if}
 					{/if}
 				</div>
+				{#if missing[panel.src]}
+					<p role="alert">
+						{panel.src} is missing.
+						{#if writable}
+							{#each missing[panel.src]?.slice(0, 3) as file (file)}
+								<button type="button" onclick={() => repair(panel.src, file)}>Use {file}</button>
+							{/each}
+						{/if}
+					</p>
+				{/if}
 				{#if panels.length > 1}{String.fromCharCode(97 + i)}.{/if}
 				{#if writable}
 					<div class="controls">
@@ -203,6 +233,12 @@
 		cursor: zoom-in;
 		/* Plots without a background need a light one in dark mode too. */
 		background: white;
+	}
+	[role='alert'] {
+		padding: 6px;
+		background: var(--warning-soft);
+		font: 13px/20px system-ui;
+		overflow-wrap: anywhere;
 	}
 	.controls {
 		position: absolute;

@@ -123,8 +123,13 @@ export function showDropTarget() {
 				handleDOMEvents: {
 					dragover(view, event) {
 						const types = event.dataTransfer?.types ?? [];
+						const over = event.target instanceof Element ? event.target : undefined;
+						// Browsers also announce a file for a picture that is dragged inside the page.
+						const outside = types.includes('Files') && !view.dragging;
 						const between =
-							types.includes(betweenBlocks) || !!draggedBlock(view.state.doc, view.dragging?.slice);
+							types.includes(betweenBlocks) ||
+							(outside && !over?.closest('[data-kind="figure"]')) ||
+							!!draggedBlock(view.state.doc, view.dragging?.slice);
 						if (between && view.editable) {
 							const y = event.clientY;
 							const empty = types.includes(intoEmptyLines) ? emptyLine(view, y) : undefined;
@@ -133,10 +138,9 @@ export function showDropTarget() {
 							// Keeps the plugin below from also showing a cursor in the text.
 							event.stopImmediatePropagation();
 						}
-						const file = types.includes('application/x-typstdocs-file');
-						const kind = between ? 'bibliography' : 'figure';
-						const target = file && event.target instanceof Element ? event.target : undefined;
-						mark(target?.closest('[data-kind="' + kind + '"]') ?? undefined);
+						const file = outside || types.includes('application/x-typstdocs-file');
+						const kind = between && !outside ? 'bibliography' : 'figure';
+						mark((file && over?.closest('[data-kind="' + kind + '"]')) || undefined);
 						return false;
 					},
 					dragleave(view, event) {

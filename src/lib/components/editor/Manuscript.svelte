@@ -1,15 +1,24 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type ComponentProps } from 'svelte';
 	import { Editor } from '@tiptap/core';
-	import { NodeSelection, Selection } from '@tiptap/pm/state';
+	import { NodeSelection, Selection, type Transaction } from '@tiptap/pm/state';
 	import type { Attrs, Node as ProseMirrorNode, Slice } from '@tiptap/pm/model';
 	import type { Citation } from '#lib/document/academic.js';
 	import { beside, relativeTo } from '#lib/paths.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
+	import { relocate as relocateDocument } from '#lib/document/relocate.js';
 	import { editing, listSections, listUses, styles, type Section, type Use } from './extensions.js';
 	import { changedAuthors } from './authors-history.js';
-	import { dropBlock, dropElement, insertElement } from './insertion.js';
+	import {
+		dropBlock,
+		dropElement,
+		imagePlace,
+		insertElement,
+		placeImages,
+		type ImagePlace
+	} from './insertion.js';
+	import { carriedImages, storeImage } from './images.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
 	import { headingNumbers } from './heading-numbers.svelte.js';
@@ -108,6 +117,7 @@
 	let focused = $state('');
 	const current = $derived(focused || (range ? commentAt(range) : ''));
 	let scroll = 0;
+	let imageProblem = $state('');
 
 	// Each mounted pane is bound to a single document until it closes.
 	const { path, workspaceId } = untrack(() => ({ path: documentPath, workspaceId: workspace }));
@@ -135,6 +145,7 @@
 				editable,
 				editorProps: {
 					handleDrop: (_view, event, slice, moved) => drop(event, slice, moved),
+					handlePaste: (_view, event) => receiveImages(event.clipboardData),
 					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }
 				},
 				onTransaction: ({ editor: e, transaction }) => {
@@ -276,7 +287,38 @@
 
 	function drop(event: DragEvent, slice: Slice, moved: boolean) {
 		if (!editor || !session.token) return false;
-		return dropElement(editor, event, insert, relative) || dropBlock(editor, event, slice, moved);
+		if (dropElement(editor, event, insert, relative)) return true;
+		if (!editor.view.dragging && receiveImages(event.dataTransfer, event)) return true;
+		return dropBlock(editor, event, slice, moved);
+	}
+	// Takes images from another program. Returns whether there were any.
+	function receiveImages(data: DataTransfer | null, dropped?: DragEvent) {
+		const images = carriedImages(data);
+		if (!images.length || !editor || !session.token) return false;
+		dropped?.preventDefault();
+		void addImages(editor, images, imagePlace(editor, dropped), !dropped);
+		return true;
+	}
+	async function addImages(target: Editor, files: File[], place: ImagePlace, pasted: boolean) {
+		const stored: string[] = [];
+		imageProblem = '';
+		// The author can keep typing while the images are saved.
+		const follow = ({ transaction }: { transaction: Transaction }) =>
+			(place = { ...place, position: transaction.mapping.map(place.position) });
+		target.on('transaction', follow);
+		try {
+			for (const file of files) stored.push(await storeImage(file, path, pasted));
+		} catch (error) {
+			imageProblem =
+				'Could not add the image. ' + (error instanceof Error ? error.message : String(error));
+		} finally {
+			target.off('transaction', follow);
+		}
+		if (!stored.length) return;
+		onfileschange();
+		if (editor === target && session.token)
+			placeImages(target, stored.map(relative), place, pasted);
+		else imageProblem = 'Saved ' + stored.join(', ') + '. Drag it from Files into the manuscript.';
 	}
 	$effect(() => {
 		if (editor && currentDocument && figureView.aside) return stackFigures(editor.view.dom);
@@ -339,6 +381,38 @@
 	export async function save() {
 		await session.save();
 		return !session.dirty && !bibSources.dirty;
+	}
+
+	// The content with new paths for files that move, unless it uses none of them.
+	function relocated(moved: (path: string) => string) {
+		if (!editor) return;
+		const document = structuredClone(session.contents());
+		return relocateDocument(document, path, path, moved) ? document.content.content : undefined;
+	}
+
+	export function writable() {
+		return !!session.token;
+	}
+
+	export function usesMoved(moved: (path: string) => string) {
+		return !!relocated(moved);
+	}
+
+	export function relocate(moved: (path: string) => string) {
+		const blocks = relocated(moved);
+		if (!editor || !blocks) return;
+		// Undoing an earlier edit must not bring the old paths back.
+		const tr = editor.state.tr.setMeta('addToHistory', false);
+		editor.state.doc.forEach((node, position, i) => {
+			const block = blocks[i];
+			if (block.type === 'figure') tr.setNodeAttribute(position, 'panels', block.attrs.panels);
+			if (block.type === 'bibliography') tr.setNodeAttribute(position, 'files', block.attrs.files);
+		});
+		// A read-only pane shows the new paths, but the other editor saves them.
+		if (!session.token) tr.setMeta('preventUpdate', true);
+		editor.view.dispatch(tr);
+		if (session.token) void session.save();
+		else describe(editor);
 	}
 
 	export async function prepareMove() {
@@ -433,6 +507,12 @@
 	{/if}
 </div>
 {#if session.problem && !session.conflict}<p role="alert">{session.problem}</p>{/if}
+{#if imageProblem}
+	<p role="alert">
+		{imageProblem}
+		<button type="button" onclick={() => (imageProblem = '')}>Dismiss</button>
+	</p>
+{/if}
 {#if publishing.preview}
 	<Preview {publishing} />
 {/if}
@@ -493,5 +573,13 @@
 	[role='alert'] {
 		padding: 12px;
 		background: var(--warning-soft);
+	}
+	[role='alert'] button {
+		padding: 5px 9px;
+		border-radius: 4px;
+	}
+	[role='alert'] button:hover {
+		background: var(--hover);
+		color: var(--accent);
 	}
 </style>

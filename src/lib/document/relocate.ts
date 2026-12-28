@@ -1,13 +1,19 @@
 import { beside, relativeTo } from '../paths.js';
 import type { TypDoc } from './schema.js';
 
-// Points a manuscript that moved to another folder at the same images and BibTeX files as before.
-// Returns whether any path changed.
-export function relocate(document: TypDoc, from: string, to: string) {
+// Points a manuscript at the same images and BibTeX files as before, after it or they moved. The
+// callback returns the new path of a file. Returns whether any path changed.
+export function relocate(
+	document: TypDoc,
+	from: string,
+	to: string,
+	moved = (path: string) => path
+) {
 	let changed = false;
 	const update = (src: string) => {
-		const path = relativeTo(to, beside(from, src));
-		if (path === relativeTo(from, beside(from, src))) return src;
+		const file = beside(from, src);
+		const path = relativeTo(to, moved(file));
+		if (path === relativeTo(from, file)) return src;
 		changed = true;
 		return path;
 	};

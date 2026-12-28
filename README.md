@@ -112,6 +112,8 @@ Source to "GitHub Actions".
   blocks and footnotes.
 - Drag figures, tables, equations and reference lists into place.
 - Move a line or the selected lines with Alt+↑ and Alt+↓.
+- Paste images with Ctrl+V, or drop them from other programs. They are saved
+  beside the manuscript.
 - Put several images in one figure, arrange them in rows, and resize them by
   dragging.
 - Write inline or block equations in Typst math notation. They render as you
@@ -139,8 +141,8 @@ Source to "GitHub Actions".
 **Files**
 
 - Manuscripts are JSON files (`.typdoc`) in a folder on your computer.
-- Create, rename, move and delete files in the sidebar. A moved manuscript keeps
-  its images and BibTeX files.
+- Create, rename, move and delete files in the sidebar. Manuscripts keep
+  their images and BibTeX files when either of them moves.
 - Continue with the files that were open last time.
 - In the browser version, edit a folder of your phone or computer directly, or
   keep the files in the browser. Right-click a file or folder, or tap ⋮ on a phone,

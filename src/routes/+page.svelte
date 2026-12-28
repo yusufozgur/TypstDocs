@@ -360,7 +360,16 @@
 	{#if deviceFolder.locked || !(open.active || open.split)}<Welcome {saveAll} />{/if}
 </AppShell>
 
-<svelte:window onclick={() => (splitMenu = undefined)} onresize={() => (splitMenu = undefined)} />
+<svelte:window
+	onclick={() => (splitMenu = undefined)}
+	onresize={() => (splitMenu = undefined)}
+	ondragover={(event: DragEvent) => {
+		// A file dropped beside the page would replace TypstDocs in this tab.
+		if (event.defaultPrevented || !event.dataTransfer?.types.includes('Files')) return;
+		event.preventDefault();
+		event.dataTransfer.dropEffect = 'none';
+	}}
+/>
 
 <style>
 	.panes {

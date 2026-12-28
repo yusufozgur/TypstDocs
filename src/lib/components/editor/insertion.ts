@@ -4,7 +4,7 @@ import { Fragment, Slice, type Node } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { dropPoint } from '@tiptap/pm/transform';
 import { blocks, singletons } from '#lib/document/academic.js';
-import { addPanel } from '#lib/document/panels.js';
+import { addPanel, panelRows } from '#lib/document/panels.js';
 import type { Panel } from '#lib/document/typdoc.generated.js';
 import { draggedBlock, emptyLine, nearestBoundary, textKinds } from './drop-cursor.js';
 import { listSections } from './extensions.js';
@@ -128,18 +128,66 @@ function dropBibliography(editor: Editor, event: DragEvent, file: string) {
 	editor.view.focus();
 }
 
-// Adds the image to the row it was dropped on, or to the last one.
-function dropOnFigure(editor: Editor, event: DragEvent, image: string) {
+// Where images go: into a row of the figure at the position, or into a new figure near it.
+export type ImagePlace = { position: number; row?: number };
+
+// Finds the row that an event hit, or the last one of the figure.
+function figureRow(editor: Editor, event: DragEvent): ImagePlace | undefined {
 	const figure = blockAt(editor, event, 'figure');
-	if (!figure) return false;
-	const { dom, position, node } = figure;
-	const rows = [...dom.querySelectorAll('.panels')];
+	if (!figure) return;
+	const rows = [...figure.dom.querySelectorAll('.panels')];
 	const row = (event.target as Element).closest('.panels');
-	const index = row ? rows.indexOf(row) : Math.max(0, rows.length - 1);
-	const panels = addPanel(node.attrs.panels as Panel[], image, index);
-	const tr = editor.state.tr.setNodeMarkup(position, undefined, { ...node.attrs, panels });
+	return {
+		position: figure.position,
+		row: row ? rows.indexOf(row) : Math.max(0, rows.length - 1)
+	};
+}
+
+function addToFigure(editor: Editor, { position, row }: ImagePlace, images: string[]) {
+	const node = editor.state.doc.nodeAt(position);
+	if (row === undefined || node?.type.name !== 'figure') return false;
+	const panels = images.reduce(
+		(added, image) => addPanel(added, image, row),
+		node.attrs.panels as Panel[]
+	);
+	const tr = closeHistory(editor.state.tr);
+	tr.setNodeMarkup(position, undefined, { ...node.attrs, panels });
 	editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, position)));
 	return true;
+}
+
+// Finds the place for images from another program: where they were dropped, or at the selection.
+export function imagePlace(editor: Editor, event?: DragEvent): ImagePlace {
+	if (event)
+		return (
+			figureRow(editor, event) ?? {
+				position: nearestBoundary(editor.view, event.clientY).position
+			}
+		);
+	const { selection } = editor.state;
+	if (!(selection instanceof NodeSelection)) return { position: selection.from };
+	if (selection.node.type.name !== 'figure') return { position: selection.to };
+	const rows = panelRows(selection.node.attrs.panels as Panel[]);
+	return { position: selection.from, row: Math.max(0, rows.length - 1) };
+}
+
+// Adds images to their figure, or puts them side by side in a new one. After a paste, the cursor
+// goes below the figure, so that the next paste adds another figure there.
+export function placeImages(editor: Editor, images: string[], place: ImagePlace, pasted: boolean) {
+	if (addToFigure(editor, place, images)) return;
+	const { figure, paragraph } = editor.schema.nodes;
+	const panels = images.reduce<Panel[]>((added, image) => addPanel(added, image, 0), []);
+	const block = figure.create({ id: crypto.randomUUID(), panels });
+	const position = boundary(editor, place.position, block) ?? editor.state.doc.content.size;
+	const after = position + block.nodeSize;
+	const tr = closeHistory(editor.state.tr).insert(position, block);
+	if (!pasted) tr.setSelection(NodeSelection.create(tr.doc, position));
+	else if (tr.selection.from < after) {
+		if (!tr.doc.nodeAt(after)?.isTextblock) tr.insert(after, paragraph.create());
+		tr.setSelection(TextSelection.create(tr.doc, after + 1));
+	}
+	editor.view.dispatch(tr.scrollIntoView());
+	editor.view.focus();
 }
 
 // Moves or copies a block of the manuscript to the boundary nearest to the pointer.
@@ -184,7 +232,8 @@ export function dropElement(
 		dropBibliography(editor, event, relative(file));
 		return true;
 	}
-	if (file && dropOnFigure(editor, event, relative(file))) return true;
+	const figure = file && figureRow(editor, event);
+	if (figure && addToFigure(editor, figure, [relative(file)])) return true;
 	if (textKinds.includes(kind ?? '')) {
 		const empty = emptyLine(editor.view, event.clientY);
 		if (empty) placeText(editor, empty.from, kind!, empty.to);

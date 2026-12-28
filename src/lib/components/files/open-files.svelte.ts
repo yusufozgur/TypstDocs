@@ -1,10 +1,10 @@
 import { tick } from 'svelte';
 import { imageFile } from '#lib/document/panels.js';
-import { relocate } from '#lib/document/relocate.js';
 import { dirname } from '#lib/paths.js';
 import { requestDocument } from '#lib/components/editor/api.js';
 import { requestFile } from './api.js';
 import type { Explorer } from './explorer.svelte.js';
+import { holdManuscripts } from './moved-references.js';
 
 export type EditorHandle = {
 	insert: (name: string, value?: string) => void;
@@ -12,28 +12,14 @@ export type EditorHandle = {
 	save: () => Promise<boolean>;
 	prepareMove: () => Promise<boolean>;
 	jump: (position: number) => void;
+	writable: () => boolean;
+	usesMoved: (moved: (path: string) => string) => boolean;
+	relocate: (moved: (path: string) => string) => void;
 };
 export type SourceHandle = { close: () => boolean; save: () => Promise<boolean> };
 
 export function isManuscript(path: string) {
 	return path.endsWith('.typdoc');
-}
-
-// Points a moved manuscript at the images and BibTeX files that it used before.
-async function relocateManuscript(from: string, to: string) {
-	try {
-		const { document, revision, token } = await requestDocument('edit', to);
-		try {
-			if (relocate(document, from, to))
-				await requestDocument('save', to, { document, revision, token });
-		} finally {
-			await requestDocument('close', to, { token });
-		}
-	} catch (error) {
-		throw new Error('The manuscript moved, but its images and BibTeX files must be chosen again.', {
-			cause: error
-		});
-	}
 }
 
 // The files in the file tabs and in the second pane.
@@ -116,8 +102,18 @@ export class OpenFiles {
 		this.open(path, !manuscript);
 	}
 
-	// Renames an entry, also into another folder, and keeps its files open. Without a name, moves
-	// it to the trash.
+	// The open manuscripts outside an entry. One can be open in both panes.
+	private manuscripts(outside: (path: string) => boolean) {
+		return [
+			...this.paths.map((path) => ({ path, editor: this.editors[path] })),
+			{ path: this.split, editor: this.second }
+		].flatMap(({ path, editor }) =>
+			editor && isManuscript(path) && outside(path) ? [{ path, editor }] : []
+		);
+	}
+
+	// Renames an entry, also into another folder, and keeps its files open. Manuscripts that use
+	// its files follow them. Without a name, moves it to the trash.
 	async mutate(path: string, name?: string, folder = dirname(path)) {
 		const contains = (file: string) => file === path || file.startsWith(path + '/');
 		const originalActive = this.active;
@@ -126,6 +122,8 @@ export class OpenFiles {
 		let closedSplit = false;
 		let moved = false;
 		const destination = name === undefined ? path : (folder === '.' ? '' : folder + '/') + name;
+		const place = (file: string) => (contains(file) ? destination + file.slice(path.length) : file);
+		let held: Awaited<ReturnType<typeof holdManuscripts>> | undefined;
 		this.moving = path;
 		try {
 			for (const file of this.paths.filter(contains)) {
@@ -144,17 +142,26 @@ export class OpenFiles {
 				await this.close(file, true);
 				closed.push(file);
 			}
+			if (destination !== path) {
+				const editing = this.manuscripts((file) => !contains(file)).filter(({ editor }) =>
+					editor.writable()
+				);
+				for (const { path: file, editor } of editing)
+					if (editor.usesMoved(place) && !(await editor.save()))
+						throw new Error('Save or close ' + file + ' first.');
+				held = await holdManuscripts(place, (file) => editing.some((item) => item.path === file));
+			}
 			await requestFile(name === undefined ? 'delete' : 'rename', path, { name, folder });
 			moved = true;
-			if (isManuscript(path) && folder !== dirname(path))
-				await relocateManuscript(path, destination);
+			for (const { editor } of this.manuscripts((file) => !contains(file))) editor.relocate(place);
 			this.bibVersion += 1;
+			await held?.update();
 		} finally {
+			await held?.release();
 			this.moving = '';
 			await tick();
 			if (!moved || name !== undefined) {
-				const updated = (file: string) =>
-					moved && contains(file) ? destination + file.slice(path.length) : file;
+				const updated = (file: string) => (moved ? place(file) : file);
 				for (const file of closed) this.open(updated(file), this.sourceImages.includes(file));
 				if (closedSplit && !this.sourceImages.includes(updated(originalSplit)))
 					this.split = updated(originalSplit);

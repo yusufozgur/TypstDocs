@@ -1,7 +1,6 @@
-import { sortEntries, type WorkspaceEntry } from '../files.js';
+import { isInternal, sortEntries, type WorkspaceEntry } from '../files.js';
 import { dirname, type Bytes } from '../paths.js';
 import { StoreError, toFile, trash, type Storage } from './store.js';
-import { isInternal } from './upload.js';
 
 // Lock files of the local version, and files that Chrome writes while it saves.
 const temporary = /^\..*\.lock$|\.crswap$/i;

@@ -13,6 +13,8 @@ import {
 	FileError,
 	imageType,
 	isBibPath,
+	isInternal,
+	isSearched,
 	plainName
 } from '../files.js';
 import { beside, normalize, type Bytes } from '../paths.js';
@@ -32,7 +34,6 @@ import { folderStore } from './folder-store.js';
 import * as browserStore from './store.js';
 import { StoreError, type Storage } from './store.js';
 import { compileTypst } from './typst.js';
-import { isInternal } from './upload.js';
 
 let store: Storage = browserStore;
 
@@ -144,7 +145,19 @@ async function documentAction({
 	throw new FileError('Unknown action.');
 }
 
-async function fileAction({ action, path: given, name, folder, text, revision }: Fields) {
+// Finds the files whose path, after a slash, ends like this.
+async function find(ending: string, folder = '.'): Promise<string[]> {
+	const found: string[] = [];
+	for (const { name, path, kind } of await store.list(folder)) {
+		if (!isSearched(name)) continue;
+		if (kind === 'directory') found.push(...(await find(ending, path)));
+		else if (('/' + path).endsWith(ending)) found.push(path);
+	}
+	return found;
+}
+
+async function fileAction({ action, path: given, name, folder, text, revision, ending }: Fields) {
+	if (action === 'find' && typeof ending === 'string') return find(ending);
 	const path = checkPath(given);
 	if (action === 'rename' || action === 'delete') {
 		if (action === 'rename' && !(typeof name === 'string' && plainName(name)))
@@ -221,7 +234,7 @@ async function route(request: Request) {
 			const headers = { 'Content-Type': type };
 			return new Response(await readAsset(path), { headers });
 		}
-		// Only this version has these four.
+		// The local version accepts only images as uploads, and lacks the other three.
 		case 'GET /api/download':
 			return downloadEntry(checkPath(path));
 		case 'GET /api/examples':

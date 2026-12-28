@@ -10,13 +10,20 @@ import * as bibliography from '../../src/routes/api/bibliography/+server.js';
 import * as document from '../../src/routes/api/document/+server.js';
 import * as files from '../../src/routes/api/files/+server.js';
 import * as image from '../../src/routes/api/image/+server.js';
+import * as upload from '../../src/routes/api/upload/+server.js';
 import { folder } from '../fake-folder.js';
 
 // The server and the browser version must answer the same requests in the same way.
 type Send = (request: Request) => Promise<Response>;
 type Text = { text: string; revision: string };
 
-const routes: Record<string, Record<string, unknown>> = { bibliography, document, files, image };
+const routes: Record<string, Record<string, unknown>> = {
+	bibliography,
+	document,
+	files,
+	image,
+	upload
+};
 
 const askServer: Send = async (request) => {
 	const url = new URL(request.url);
@@ -166,6 +173,39 @@ describe.each([
 		await answer(post('document', { action: 'close', path, token: edit.token }));
 		expect((await post('document', { action: 'renew', path, token: edit.token })).status).toBe(423);
 		expect((await post('document', { ...edit, action: 'save', path })).status).toBe(423);
+	});
+
+	test('stores images exactly, without replacing a file or leaving the workspace', async () => {
+		const bytes = new Uint8Array([137, 80, 0, 255]);
+		const add = (path: string, body = bytes) =>
+			send(
+				new Request('http://localhost/api/upload?path=' + encodeURIComponent(path), {
+					method: 'POST',
+					body
+				})
+			);
+		await answer(add('a b.png'));
+		expect((await add('a b.png', new Uint8Array([1]))).status).toBe(409);
+		const stored = await get('image?path=a%20b.png');
+		expect(new Uint8Array(await stored.arrayBuffer())).toEqual(bytes);
+		for (const path of ['', '../a.png', '/a.png'])
+			expect([400, 415]).toContain((await add(path)).status);
+	});
+
+	test('finds files by the end of their path, except in the trash and in packages', async () => {
+		await store('a.txt', 'a');
+		await store('ba.txt', 'b');
+		for (const folder of ['x', 'node_modules', '.git']) {
+			await store(folder + '.txt', 'c');
+			const move = { action: 'rename', path: folder + '.txt', name: 'a.txt', folder };
+			await answer(post('files', move));
+		}
+		await store('old.txt', 'd');
+		await answer(post('files', { action: 'delete', path: 'old.txt' }));
+		const find = (ending: string) =>
+			answer<string[]>(post('files', { action: 'find', path: '.', ending }));
+		expect((await find('/a.txt')).sort()).toEqual(['a.txt', 'x/a.txt']);
+		expect((await find('.txt')).sort()).toEqual(['a.txt', 'ba.txt', 'x/a.txt']);
 	});
 
 	test('serves images by their type', async () => {

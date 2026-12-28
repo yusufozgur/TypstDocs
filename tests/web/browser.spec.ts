@@ -154,6 +154,8 @@ test('moves files into a new folder and keeps the images of a moved manuscript',
 	await file('frog.svg').dragTo(file('drafts'));
 	await expect(files.locator('[data-path="drafts/frog.svg"]')).toBeVisible();
 	await expect(files.locator('[data-path="frog.svg"]')).toHaveCount(0);
+	await expect(image).toHaveAttribute('alt', 'frog.svg');
+	await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).not.toBe(0);
 
 	// The folder disappears with its last file.
 	for (const name of ['frog.svg', 'example.typdoc']) {

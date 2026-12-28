@@ -36,6 +36,19 @@ export function plainName(name: string) {
 	return !!name && name !== '.' && name !== '..' && !/[\\/\0\r\n]/u.test(name);
 }
 
+// Folders and files that Git, Jujutsu and Syncthing keep for themselves.
+const internal =
+	/^(\.git|\.jj|\.stfolder.*|\.stversions|\.stignore|\.syncthing\..*\.tmp|~syncthing~.*\.tmp)$/;
+
+export function isInternal(name: string) {
+	return internal.test(name);
+}
+
+// Whether a search of the workspace includes an entry. Installed packages can hold thousands.
+export function isSearched(name: string) {
+	return name !== 'node_modules' && !isInternal(name);
+}
+
 export function isBibPath(path: unknown): path is string {
 	return (
 		typeof path === 'string' && /\.bib$/i.test(path) && !/^(?:[a-z]:|\/)|[\\\0\r\n]/i.test(path)

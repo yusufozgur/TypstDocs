@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { lstat, readFile } from 'node:fs/promises';
 import { basename, dirname, join, sep } from 'node:path';
-import { checkSize, decodeText, encodeText, FileError } from '../files.js';
+import { checkSize, decodeText, encodeText, FileError, imageType } from '../files.js';
 import { publish, revision, RevisionConflict } from './file-revisions.js';
 import { assertSidecarIdle, isSidecar, withFileLock } from './locks.js';
 import { type openWorkspace, validEntryName } from './workspace.js';
@@ -144,6 +144,11 @@ export function workspaceFiles(workspace: Awaited<ReturnType<typeof openWorkspac
 		await publish(await workspace.entry(path), Buffer.alloc(0));
 	}
 
+	async function addImage(path: string, bytes: ArrayBuffer) {
+		if (!imageType(path)) throw new FileError('Expected an image.', 415);
+		await publish(await workspace.entry(path), Buffer.from(bytes));
+	}
+
 	async function save(path: string, text: string, expected: string) {
 		const file = await locateSource(path);
 		const bytes = Buffer.from(encodeText(text));
@@ -156,5 +161,5 @@ export function workspaceFiles(workspace: Awaited<ReturnType<typeof openWorkspac
 		});
 	}
 
-	return { mutate, read, create, save };
+	return { mutate, read, create, addImage, save };
 }

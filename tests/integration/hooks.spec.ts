@@ -9,6 +9,9 @@ test.each([
 	['POST', '/api/files', { ...json, origin: 'http://example.com' }, 403],
 	['POST', '/api/files', { 'content-type': 'application/json' }, 403],
 	['POST', '/api/files', { ...json, 'content-type': 'text/plain' }, 403],
+	['POST', '/api/files', { ...json, 'content-type': 'application/octet-stream' }, 403],
+	['POST', '/api/upload', { ...json, 'content-type': 'application/octet-stream' }, 200],
+	['POST', '/api/upload', { ...json, 'content-type': 'text/plain' }, 403],
 	['DELETE', '/api/later', {}, 403],
 	['GET', '/api/files', {}, 200]
 ])('answers %s %s with headers %o', async (method, id, headers, status) => {

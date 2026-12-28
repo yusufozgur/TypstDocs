@@ -1,9 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { openWorkspace } from '#lib/server/workspace.js';
-import { FileError } from '#lib/files.js';
 import { workspaceFiles } from '#lib/server/workspace-files.js';
-import { RevisionConflict } from '#lib/server/file-revisions.js';
-import { DocumentBusy } from '#lib/server/locks.js';
+import { refuse } from '#lib/server/refuse.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url }) => {
@@ -27,12 +25,14 @@ export const GET: RequestHandler = async ({ url }) => {
 
 export const POST: RequestHandler = async ({ request }) => {
 	try {
-		const { action, path, name, folder, text, revision } = (await request.json()) as Record<
+		const { action, path, name, folder, text, revision, ending } = (await request.json()) as Record<
 			string,
 			unknown
 		>;
 		if (typeof path !== 'string') return new Response(null, { status: 400 });
-		const files = workspaceFiles(await openWorkspace());
+		const workspace = await openWorkspace();
+		if (action === 'find' && typeof ending === 'string') return json(await workspace.find(ending));
+		const files = workspaceFiles(workspace);
 		if (action === 'read')
 			return json(await files.read(path), { headers: { 'Cache-Control': 'no-store' } });
 		if (action === 'save' && typeof text === 'string' && typeof revision === 'string')
@@ -48,17 +48,6 @@ export const POST: RequestHandler = async ({ request }) => {
 		else return new Response(null, { status: 400 });
 		return json({});
 	} catch (error) {
-		if (error instanceof FileError) return new Response(error.message, { status: error.status });
-		if (error instanceof RevisionConflict)
-			return new Response('File changed on disk. Your edits are still here.', { status: 409 });
-		if (error instanceof DocumentBusy)
-			return new Response('An editor is using this file or folder. Close it and try again.', {
-				status: 409
-			});
-		if (error instanceof Error && 'code' in error && error.code === 'EEXIST')
-			return new Response('That name already exists.', { status: 409 });
-		return new Response('Cannot access this workspace entry. Check its path and permissions.', {
-			status: 400
-		});
+		return refuse(error);
 	}
 };

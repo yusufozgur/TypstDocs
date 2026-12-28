@@ -1,6 +1,6 @@
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { plainName, sortEntries, type WorkspaceEntry } from '../files.js';
+import { isSearched, plainName, sortEntries, type WorkspaceEntry } from '../files.js';
 import { isSidecar } from './locks.js';
 
 function reserved(name: string) {
@@ -60,6 +60,20 @@ export async function openWorkspace(directory = process.env.TYPSTDOCS_WORKSPACE 
 		return sortEntries(entries);
 	}
 
+	// Finds the files whose path, after a slash, ends like this. Does not follow links.
+	async function find(ending: string, folder = ''): Promise<string[]> {
+		const found: string[] = [];
+		// A folder that cannot be read must not hide the others.
+		const items = await readdir(join(root, folder), { withFileTypes: true }).catch(() => []);
+		for (const item of items) {
+			if (reserved(item.name) || !isSearched(item.name)) continue;
+			const path = folder + item.name;
+			if (item.isDirectory()) found.push(...(await find(ending, path + '/')));
+			else if (item.isFile() && ('/' + path).endsWith(ending)) found.push(path);
+		}
+		return found;
+	}
+
 	async function metadata(path: string) {
 		const info = await lstat(await locate(path));
 		if (!info.isFile() && !info.isDirectory()) throw new Error('Unsupported workspace entry.');
@@ -82,5 +96,5 @@ export async function openWorkspace(directory = process.env.TYPSTDOCS_WORKSPACE 
 		return join(parent, basename(path));
 	}
 
-	return { root, list, metadata, read, locate, entry };
+	return { root, list, find, metadata, read, locate, entry };
 }

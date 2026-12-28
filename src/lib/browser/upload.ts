@@ -1,10 +1,4 @@
-// Folders and files that Git, Jujutsu and Syncthing keep for themselves.
-const internal =
-	/^(\.git|\.jj|\.stfolder.*|\.stversions|\.stignore|\.syncthing\..*\.tmp|~syncthing~.*\.tmp)$/;
-
-export function isInternal(name: string) {
-	return internal.test(name);
-}
+import { isInternal } from '../files.js';
 
 function decode(part: string) {
 	try {
