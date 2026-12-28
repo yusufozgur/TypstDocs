@@ -8,14 +8,19 @@ class Source {
 	busy = $state(false);
 	issue = $state('');
 	justSaved = $state(false);
-	revision: string;
-	readonly eol: string;
+	revision = '';
+	eol = '';
 
 	constructor(snapshot: Snapshot) {
+		this.load(snapshot);
+	}
+	load(snapshot: Snapshot) {
 		const { text, eol } = forTextField(snapshot.text);
 		this.text = this.stored = text;
 		this.eol = eol;
 		this.revision = snapshot.revision;
+		this.issue = '';
+		this.justSaved = false;
 	}
 	get dirty() {
 		return this.text !== this.stored;
@@ -55,6 +60,26 @@ export class BibSources {
 	async open(bib: string) {
 		const snapshot = await this.request<Snapshot>('open', bib);
 		if (!this.editors.has(bib)) this.editors.set(bib, new Source(snapshot));
+	}
+
+	// Another program or tab can change the files. Unsaved edits stay, and saving them reports the
+	// conflict.
+	async recheck() {
+		await Promise.all([...this.editors].map(([bib, source]) => this.refresh(bib, source)));
+	}
+
+	private async refresh(bib: string, source: Source) {
+		if (source.dirty || source.busy) return;
+		const { revision } = source;
+		try {
+			const snapshot = await this.request<Snapshot>('open', bib);
+			if (source.dirty || source.busy || source.revision !== revision) return;
+			if (snapshot.revision === revision) return;
+			source.load(snapshot);
+			this.changed();
+		} catch {
+			/* Saving reports a file that is missing or damaged. */
+		}
 	}
 
 	async save(bib: string) {

@@ -324,3 +324,58 @@ test('keeps the Windows line endings of a BibTeX file', async ({ page }) => {
 		for (const file of [path, bib]) await rm(file, { force: true });
 	}
 });
+
+test('updates an open BibTeX editor when the file changes, but keeps unsaved edits', async ({
+	page
+}) => {
+	const id = 'test-' + randomUUID();
+	const [path, bib] = [id + '.typdoc', id + '.bib'];
+	const entry = (title: string) => '@book{key, title={' + title + '}}\n';
+	const manuscript = {
+		schemaVersion: 7,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: {} },
+		content: { type: 'doc', content: [{ type: 'bibliography', attrs: { files: [bib] } }] }
+	};
+	const refocus = async () => {
+		const opened = page.waitForResponse(
+			(response) =>
+				response.url().endsWith('/api/bibliography') &&
+				(response.request().postDataJSON() as { action: string }).action === 'open'
+		);
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		await opened;
+	};
+	try {
+		await writeFile(bib, entry('First'));
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		await body.getByRole('button', { name: 'Edit ' + bib }).click();
+		const source = body.getByLabel('BibTeX source of ' + bib);
+		await expect(source).toHaveValue(entry('First'));
+
+		// The citation key stays the same, so only the text tells that the file changed.
+		await writeFile(bib, entry('Second'));
+		await refocus();
+		await expect(source).toHaveValue(entry('Second'));
+		const save = body.getByRole('button', { name: 'Save BibTeX' });
+		await expect(save).toBeDisabled();
+
+		// The refreshed revision allows saving.
+		await source.fill(entry('Mine'));
+		await save.click();
+		await expect(body.getByText('BibTeX saved')).toBeVisible();
+		expect(await readFile(bib, 'utf8')).toBe(entry('Mine'));
+
+		await source.fill(entry('Draft'));
+		await writeFile(bib, entry('Third'));
+		await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+		await save.click();
+		await expect(body.getByRole('alert')).toContainText('changed on disk');
+		await expect(source).toHaveValue(entry('Draft'));
+		expect(await readFile(bib, 'utf8')).toBe(entry('Third'));
+	} finally {
+		for (const file of [path, bib]) await rm(file, { force: true });
+	}
+});

@@ -204,6 +204,10 @@
 	);
 	const scale = $derived(findTemplate(session.template).scale);
 	const bibSources = new BibSources(path, () => onbibchange());
+	$effect(() => {
+		void bibVersion;
+		untrack(() => void bibSources.recheck());
+	});
 
 	function togglePreview() {
 		const article = host.closest('article');
@@ -377,6 +381,7 @@
 <svelte:window
 	onfocus={() => {
 		void citationKeys.recheck();
+		void bibSources.recheck();
 		void session.recheck();
 	}}
 	onkeydown={shortcut}
