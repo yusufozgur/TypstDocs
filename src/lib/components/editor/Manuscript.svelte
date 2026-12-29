@@ -158,6 +158,9 @@
 				content,
 				editable,
 				editorProps: {
+					// The toolbar covers the top of the area that scrolls.
+					scrollThreshold: { top: 56, right: 0, bottom: 0, left: 0 },
+					scrollMargin: { top: 110, right: 5, bottom: 40, left: 5 },
 					handleDrop: (_view, event, slice, moved) => drop(event, slice, moved),
 					handlePaste: (_view, event) => receiveImages(event.clipboardData),
 					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }

@@ -211,6 +211,41 @@ test('pastes academic nodes with fresh IDs and retargets the copied cross-refere
 	}
 });
 
+test('shows a broken reference below the toolbar', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const line = (i: number) => ({
+		type: 'paragraph',
+		content: [
+			{ type: 'text', text: 'Line ' + i + ' ' },
+			...(i === 30 ? [{ type: 'crossReference', attrs: { target: 'gone' } }] : [])
+		]
+	});
+	const manuscript = {
+		schemaVersion: 9,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 10 } },
+		content: { type: 'doc', content: Array.from({ length: 60 }, (_, i) => line(i)) }
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		await body.getByText('Line 0').click();
+		await page.keyboard.press('Control+End');
+		await page.getByRole('button', { name: '1 broken reference' }).click();
+		const list = page.getByRole('region', { name: 'Broken references' });
+		await list.getByRole('button').click();
+		const reference = body.locator('.broken-reference');
+		await expect(reference).toBeInViewport();
+		const bar = (await page.getByRole('toolbar').first().boundingBox())!;
+		await expect
+			.poll(async () => (await reference.boundingBox())!.y)
+			.toBeGreaterThan(bar.y + bar.height);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('keeps references to a section that is cut and pasted', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	const words = (text: string) => ({ type: 'text', text });
