@@ -258,9 +258,15 @@ export const editing = Extension.create({
 				}
 				return true;
 			});
+		// Tiptap fails to split a heading or code block while the selection continues in a quote or a list.
+		const splitSelection = () => {
+			const { $from, $to, empty } = this.editor.state.selection;
+			if (empty || $from.parent.type.name === 'paragraph' || $from.sameParent($to)) return false;
+			return this.editor.chain().deleteSelection().splitBlock().run();
+		};
 		return {
 			...structure,
-			Enter: () => exitTitle() || structure.Enter(),
+			Enter: () => exitTitle() || splitSelection() || structure.Enter(),
 			'Shift-Enter': exitTitle,
 			'Mod-z': () => run(undo),
 			'Mod-Shift-z': () => run(redo),

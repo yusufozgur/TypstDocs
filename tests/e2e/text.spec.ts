@@ -861,3 +861,30 @@ test('inserts elements after selected text or a selected figure', async ({ page 
 		await rm(path, { force: true });
 	}
 });
+
+test('replaces a selection from a heading into a list with Enter', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await body.click();
+		await page.keyboard.type('Heading');
+		await page.getByLabel('Block style').selectOption('1');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('item');
+		await page.keyboard.press('Control+Shift+8');
+		await expect(body.locator('li')).toHaveText('item');
+		await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('Shift+ArrowUp');
+		await page.keyboard.press('Shift+Home');
+		await page.keyboard.press('Enter');
+		await expect(body).not.toContainText('Heading');
+		await expect(body).toContainText('em');
+		await page.keyboard.press('Control+z');
+		await expect(body).toContainText('Heading');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
