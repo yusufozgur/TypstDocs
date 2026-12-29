@@ -1,7 +1,7 @@
 import { Extension } from '@tiptap/core';
 import { NodeSelection, Plugin, Selection } from '@tiptap/pm/state';
 import type { Attrs } from '@tiptap/pm/model';
-import { redo, undo } from '@tiptap/pm/history';
+import { closeHistory, redo, undo } from '@tiptap/pm/history';
 import type { NodeViewConstructor } from '@tiptap/pm/view';
 import { mount, unmount } from 'svelte';
 import AuthorsBlock from './AuthorsBlock.svelte';
@@ -52,6 +52,8 @@ function componentView(
 				const position = getPos();
 				if (position === undefined || !view.editable) return;
 				const { selection, tr } = view.state;
+				// Typing in a caption is undone in groups, but each change to the images on its own.
+				if (attrs.panels) closeHistory(tr);
 				tr.setNodeMarkup(position, undefined, { ...node.attrs, ...attrs });
 				if (selection instanceof NodeSelection && selection.from === position)
 					tr.setSelection(NodeSelection.create(tr.doc, position));

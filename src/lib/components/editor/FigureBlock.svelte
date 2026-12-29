@@ -9,6 +9,7 @@
 		imageFile,
 		panelRows,
 		removePanel,
+		resizeAll,
 		resizePanel,
 		smallestPanel,
 		toggleRow
@@ -47,6 +48,8 @@
 	let picking = $state<number>();
 	let drag = $state.raw<{ index: number; panels: Panel[]; from: Panel[] }>();
 	const rows = $derived(panelRows(drag?.panels ?? panels));
+	const equal = $derived(resizeAll(panels).every(({ width }, i) => width === panels[i].width));
+	const resizeHint = 'Drag to resize, with Shift to give all images the same width';
 
 	// The missing images, with the files of the same name elsewhere in the workspace.
 	let missing = $state.raw<Record<string, string[] | undefined>>({});
@@ -69,7 +72,7 @@
 		picking = picking === row ? undefined : row;
 	}
 
-	// The whole drag is one undo step.
+	// The whole drag is one undo step. Shift resizes all images to the same width.
 	function resize(event: PointerEvent, index: number) {
 		const handle = event.currentTarget as HTMLElement;
 		const panel = handle.closest<HTMLElement>('.panel')!;
@@ -98,7 +101,8 @@
 				const base = distance < 0 ? (initial / full) * 100 : start;
 				const width = Math.round(base + (distance / full) * 100);
 				const next = Math.max(smallestPanel, Math.min(largest, width));
-				drag = { index, from, panels: resizePanel(from, index, next) };
+				const resized = moved.shiftKey ? resizeAll(from, width) : resizePanel(from, index, next);
+				drag = { index, from, panels: resized };
 			},
 			options
 		);
@@ -143,10 +147,14 @@
 						onclick={(event) => viewImage(event.currentTarget.src, panel.src)}
 					/>
 					{#if writable}
-						<span class="edge resize" role="presentation" onpointerdown={(e) => resize(e, i)}
-						></span>
-						<span class="corner resize" role="presentation" onpointerdown={(e) => resize(e, i)}
-						></span>
+						{#each ['edge', 'corner'] as part (part)}
+							<span
+								class={[part, 'resize']}
+								role="presentation"
+								title={panels.length > 1 ? resizeHint : undefined}
+								onpointerdown={(e) => resize(e, i)}
+							></span>
+						{/each}
 						{#if drag?.index === i}<output>{panel.width}%</output>{/if}
 					{/if}
 				</div>
@@ -233,6 +241,17 @@
 				↗
 			</button>
 			{#if panels.length}{@render addRow('↵+')}{/if}
+			{#if panels.length > 1}
+				<button
+					type="button"
+					title="Make all images equally wide, to fill the text width"
+					aria-label="Make all images equally wide"
+					disabled={equal}
+					onclick={() => update({ panels: resizeAll(panels) })}
+				>
+					↔
+				</button>
+			{/if}
 		</div>
 	{/if}
 </figcaption>
@@ -281,7 +300,10 @@
 		color: var(--accent);
 		font: 13px/20px system-ui;
 	}
-	button:hover,
+	button:disabled {
+		opacity: 0.4;
+	}
+	button:hover:enabled,
 	button[aria-pressed='true'],
 	button[aria-expanded='true'] {
 		background: var(--selected);
@@ -296,12 +318,13 @@
 	:global(figure.ProseMirror-selectednode) :is(.controls, .resize) {
 		opacity: 1;
 	}
-	/* Stacked beside the caption, to leave it the width. The margins reach into the padding of the
+	/* In two lines beside the caption, to leave it the width. The margins reach into the padding of the
 	   figure, so that the buttons are no taller than a line of the caption. */
 	.actions {
 		flex: none;
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-rows: auto auto;
+		grid-auto-flow: column;
 		margin: -4px -4px -8px 0;
 	}
 	.actions button {
@@ -353,7 +376,7 @@
 		}
 		.actions {
 			flex: 0 0 100%;
-			flex-direction: row;
+			display: flex;
 			justify-content: end;
 			margin: 0;
 		}

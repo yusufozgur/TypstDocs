@@ -79,6 +79,13 @@ export function resizePanel(panels: Panel[], index: number, width: number) {
 	);
 }
 
+// Gives every panel the same width, at most the one at which the longest row fills the text width.
+export function resizeAll(panels: Panel[], width = 100) {
+	const longest = Math.max(1, ...panelRows(panels).map((row) => row.length));
+	const shared = Math.max(smallestPanel, Math.min(width, Math.floor(100 / longest)));
+	return panels.map((panel) => ({ ...panel, width: shared }));
+}
+
 export function toggleRow(panels: Panel[], index: number) {
 	const panel = { ...panels[index], breakBefore: !panels[index].breakBefore };
 	const rows = panelRows(panels.with(index, panel));

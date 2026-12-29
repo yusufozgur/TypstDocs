@@ -119,6 +119,8 @@ Source to "GitHub Actions".
   beside the manuscript.
 - Put several images in one figure and arrange them in rows. Drag an image to
   reorder it or move it to another figure, and drag its edge to resize it.
+  Hold Shift to resize all images of the figure together, or click ↔ to make them
+  equally wide.
 - Write inline or block equations in Typst math notation. Type `$x^2$`
   or `$$x^2$$` and press Tab to accept the suggested inline or block equation.
   Equations render as you type, syntax errors are shown next to the equation, and a

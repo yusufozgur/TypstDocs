@@ -183,6 +183,60 @@ test('reorders images in a figure and moves them to another figure', async ({ pa
 	expect(await rows()).toEqual([['ca', 'b']]);
 });
 
+test('makes the images of a figure equally wide and resizes them together', async ({ page }) => {
+	const path = folder + '/paper.typdoc';
+	await writeFile(folder + '/a.svg', svg(5));
+	const panels = [40, 20, 30, 60].map((width, i) => ({
+		src: 'a.svg',
+		width,
+		breakBefore: i === 2
+	}));
+	await writeFile(
+		path,
+		manuscript('a.svg').replace(/"panels":\[.*?\]/, () => '"panels":' + JSON.stringify(panels))
+	);
+	await page.setViewportSize({ width: 1400, height: 1000 });
+	await page.goto('/?open=' + path);
+	const figure = page.getByLabel('Manuscript body').locator('figure');
+	await expect.poll(() => loaded(page)).toEqual(Array(4).fill(true));
+	const widths = () =>
+		figure
+			.locator('.panel')
+			.evaluateAll((all: HTMLElement[]) =>
+				all.map((panel) => Number(panel.style.getPropertyValue('--width')))
+			);
+	const equalize = figure.getByRole('button', { name: 'Make all images equally wide' });
+	await equalize.click();
+	await expect.poll(widths).toEqual([50, 50, 50, 50]);
+	await expect(equalize).toBeDisabled();
+
+	const drag = async (index: number, distance: number) => {
+		const edge = figure.locator('.edge').nth(index);
+		await edge.hover();
+		const box = (await edge.boundingBox())!;
+		await page.mouse.down();
+		await page.mouse.move(box.x + distance, box.y + 20, { steps: 4 });
+		await page.mouse.up();
+	};
+	await page.keyboard.down('Shift');
+	await drag(2, -100);
+	await page.keyboard.up('Shift');
+	const shrunk = await widths();
+	expect(new Set(shrunk).size).toBe(1);
+	expect(shrunk[0]).toBeLessThan(45);
+	await drag(0, -40);
+	const [first, ...others] = await widths();
+	expect(first).toBeLessThan(shrunk[0]);
+	expect(others).toEqual(shrunk.slice(1));
+
+	// Each change is one undo step.
+	await page.getByLabel('Manuscript body').getByText('Text').click();
+	await page.keyboard.press('Control+z');
+	await expect.poll(widths).toEqual(shrunk);
+	await page.keyboard.press('Control+z');
+	await expect.poll(widths).toEqual([50, 50, 50, 50]);
+});
+
 test('keeps the caption of a figure whose last image moves away', async ({ page }) => {
 	const path = folder + '/paper.typdoc';
 	for (const name of ['a.svg', 'b.svg']) await writeFile(folder + '/' + name, svg(5));

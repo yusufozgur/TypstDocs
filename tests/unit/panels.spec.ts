@@ -4,6 +4,7 @@ import {
 	panelRows,
 	placePanel,
 	removePanel,
+	resizeAll,
 	resizePanel,
 	toggleRow
 } from '../../src/lib/document/panels.js';
@@ -27,6 +28,14 @@ test('resizing a panel shrinks its neighbors only when the row is full', () => {
 	const panels = addPanel(addPanel(addPanel([], 'a'), 'b', 0), 'c');
 	expect(shape(resizePanel(panels, 0, 30))).toEqual([['a30', 'b50'], ['c100']]);
 	expect(shape(resizePanel(panels, 0, 80))).toEqual([['a80', 'b20'], ['c100']]);
+});
+
+test('resizes all panels together until the longest row is full', () => {
+	const panels = resizePanel(addPanel(addPanel(addPanel([], 'a'), 'b', 0), 'c'), 0, 70);
+	expect(shape(resizeAll(panels))).toEqual([['a50', 'b50'], ['c50']]);
+	expect(shape(resizeAll(panels, 35))).toEqual([['a35', 'b35'], ['c35']]);
+	expect(shape(resizeAll(panels, 2))).toEqual([['a10', 'b10'], ['c10']]);
+	expect(resizeAll([])).toEqual([]);
 });
 
 test('splits, joins and removes panels without disturbing other rows', () => {
