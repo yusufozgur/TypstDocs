@@ -227,6 +227,14 @@ export const editing = Extension.create({
 						if (!owner || (isEmptyHeading(owner) && !isEmptyHeading(node))) owners.set(id, node);
 					});
 					const tr = state.tr;
+					// Enter, or an element inserted in the middle, splits the abstract. A manuscript has only
+					// one, so the rest becomes a paragraph.
+					let abstract = false;
+					state.doc.forEach((node, pos) => {
+						if (node.type.name !== 'abstract') return;
+						if (abstract) tr.setNodeMarkup(pos, state.schema.nodes.paragraph);
+						abstract = true;
+					});
 					for (const { node, pos } of targets)
 						if (!node.attrs.id || owners.get(node.attrs.id as string) !== node)
 							tr.setNodeMarkup(pos, undefined, { ...node.attrs, id: crypto.randomUUID() });

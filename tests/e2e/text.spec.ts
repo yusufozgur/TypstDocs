@@ -810,3 +810,30 @@ test('encloses selected text in brackets, also in captions and equations', async
 		await rm(path, { force: true });
 	}
 });
+
+for (const split of ['Enter', 'an element'])
+	test('keeps one abstract when ' + split + ' splits it', async ({ page }) => {
+		const path = 'test-' + randomUUID() + '.typdoc';
+		try {
+			await page.goto('/');
+			await createManuscript(page, path);
+			const body = page.getByLabel('Manuscript body');
+			await body.click();
+			await page.getByRole('tab', { name: 'Elements' }).click();
+			await page.getByRole('button', { name: 'Abstract', exact: true }).click();
+			await page.keyboard.type('one two');
+			for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+			if (split === 'Enter') await page.keyboard.press('Enter');
+			else {
+				await page.getByRole('button', { name: 'Equation', exact: true }).click();
+				await expect(body.locator('[data-kind="equation"]')).toHaveCount(1);
+			}
+			await expect(body.locator('[data-kind="abstract"]')).toHaveText(['one ']);
+			await expect(body.locator('p').first()).toHaveText('two');
+			await page.keyboard.press('Control+s');
+			await expect(page.getByRole('status').first()).toHaveText('Saved');
+			await expect.poll(() => readFile(path, 'utf8')).toContain('"text": "two"');
+		} finally {
+			await rm(path, { force: true });
+		}
+	});
