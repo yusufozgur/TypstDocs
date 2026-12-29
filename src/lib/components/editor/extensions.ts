@@ -15,6 +15,7 @@ import { tableEditing } from '@tiptap/pm/tables';
 import { showDropTarget } from './drop-cursor.js';
 import { formatNumber } from './heading-numbers.svelte.js';
 import { highlightBroken } from './broken-references.js';
+import { showCitationNames } from './citation-names.js';
 import { highlightMatches } from './find.js';
 import { foldSections } from './folding.js';
 import { preparePaste } from './clipboard.js';
@@ -89,6 +90,7 @@ export const editing = Extension.create({
 			tableEditing(),
 			highlightMatches(),
 			highlightBroken(),
+			showCitationNames(),
 			foldSections(),
 			...showDropTarget(),
 			new Plugin<DecorationSet>({

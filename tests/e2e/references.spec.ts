@@ -100,10 +100,15 @@ test('edits authors and BibTeX files inline and chooses between references block
 		await cited.click();
 		await card.getByRole('button', { name: 'Prose' }).click();
 		await expect(cited).toHaveText('@newkey');
+		// The page shows the authors instead of the key.
+		await expect(cited).toHaveAttribute('data-authors', 'Test');
+		await expect(cited.getByText('@newkey')).toBeHidden();
 		await card.getByLabel('Page or section').fill('p. 12');
 		await expect(cited).toHaveText('@newkey [p. 12]');
+		await expect(cited).toHaveAttribute('data-authors', 'Test [p. 12]');
 		await card.getByRole('button', { name: 'Parenthetical' }).click();
 		await expect(cited).toHaveText('[@newkey, p. 12]');
+		await expect(cited).not.toHaveAttribute('data-authors');
 		await card.getByLabel('Page or section').press('Enter');
 		await expect(body).toBeFocused();
 		await choice.selectOption(existing);

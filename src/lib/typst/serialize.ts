@@ -314,11 +314,21 @@ export function serializeTypst(doc: TypDoc, html = false) {
 	].join('\n');
 }
 
-// Lists the cited works of each references block for the editor, in the style that exports use.
+// Lists the cited works of each references block for the editor, in the style that exports use, and
+// the short names of their authors.
 export function serializeReferences(blocks: string[][], cited: string[]) {
 	return [
 		...cited.map((key) => '#cite(label(' + quote(key) + '), form: none)'),
 		...blocks.map(bibliography),
+		// Only some styles name the authors, so this does not depend on the style of the exports.
+		...cited.map(
+			(key) =>
+				'#html.span(class: "authors", title: ' +
+				quote(key) +
+				', cite(label(' +
+				quote(key) +
+				'), form: "author", style: "apa"))'
+		),
 		''
 	].join('\n');
 }

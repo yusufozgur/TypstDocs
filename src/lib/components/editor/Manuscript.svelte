@@ -30,6 +30,7 @@
 	import { figureView, stackFigures } from './margin-figures.svelte.js';
 	import BrokenReference from './BrokenReference.svelte';
 	import { findBroken, replaceTarget, setCitationKeys } from './broken-references.js';
+	import { setCitationNames } from './citation-names.js';
 	import { CitationKeys } from './citation-keys.svelte.js';
 	import CitationEditor from './CitationEditor.svelte';
 	import SideCard from './SideCard.svelte';
@@ -203,6 +204,11 @@
 		const { known } = citationKeys;
 		const { view, state } = editor ?? {};
 		if (view && state) untrack(() => view.dispatch(setCitationKeys(state, known)));
+	});
+	$effect(() => {
+		const { names } = formatted;
+		const { view, state } = editor ?? {};
+		if (view && state) untrack(() => view.dispatch(setCitationNames(state, names)));
 	});
 	const broken = $derived(currentDocument ? findBroken(currentDocument, citationKeys.known) : []);
 	const brokenUses = $derived.by(() => {

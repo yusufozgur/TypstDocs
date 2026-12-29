@@ -121,11 +121,14 @@
 	.sheet :global(.tiptap :not(.ProseMirror-selectednode) > img:has(+ .problem)) {
 		display: none;
 	}
-	.sheet :global([data-reference-title] > span) {
+	.sheet :global(:is([data-reference-title], [data-authors]) > span) {
 		display: none;
 	}
 	.sheet :global([data-reference-title]::after) {
 		content: attr(data-reference-title);
+	}
+	.sheet :global([data-authors]::after) {
+		content: attr(data-authors);
 	}
 	.sheet {
 		--text: 100%;

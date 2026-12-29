@@ -518,7 +518,8 @@ test('keeps a selected reference when text is typed', async ({ page }) => {
 		await expect(reference).toHaveClass(/ProseMirror-selectednode/);
 		await type();
 		await expect(reference).toHaveCount(1);
-		await expect(paragraph).toContainText(']' + text);
+		// An invisible character for the cursor follows the reference.
+		await expect(paragraph).toContainText(']\u2060' + text);
 		expect((await paragraph.textContent())!.split(text)).toHaveLength(2);
 	}
 	await reference.click();

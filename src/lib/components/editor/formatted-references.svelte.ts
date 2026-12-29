@@ -3,10 +3,8 @@ export type Run = { text: string; italic: boolean };
 type List = Run[][];
 
 // Keeps the text and italics of each entry. The page itself never enters the document.
-function parseLists(page: string): List[] {
-	const sections = new DOMParser()
-		.parseFromString(page, 'text/html')
-		.querySelectorAll('[role="doc-bibliography"]');
+function parseLists(page: Document): List[] {
+	const sections = page.querySelectorAll('[role="doc-bibliography"]');
 	return [...sections].map((section) =>
 		[...section.querySelectorAll('li')].map((entry) => {
 			const runs: Run[] = [];
@@ -20,10 +18,19 @@ function parseLists(page: string): List[] {
 	);
 }
 
+function parseNames(page: Document) {
+	const names = [...page.querySelectorAll<HTMLElement>('span.authors')].map(
+		(name) => [name.title, name.textContent.trim()] as const
+	);
+	return Object.fromEntries(names.filter(([, name]) => name));
+}
+
 // The entries of every references block. Formatting them together numbers them as exports do.
 export class FormattedReferences {
 	// One list per block, in document order.
 	lists = $state.raw<List[]>([]);
+	// The short names of the authors by citation key, such as "Smith et al."
+	names = $state.raw<Record<string, string>>({});
 	problem = $state('');
 
 	constructor(private readonly path: string) {}
@@ -34,6 +41,7 @@ export class FormattedReferences {
 		this.problem = '';
 		if (!cited.length || !blocks.some((files) => files.length)) {
 			this.lists = [];
+			this.names = {};
 			return;
 		}
 		const abort = new AbortController();
@@ -58,7 +66,9 @@ export class FormattedReferences {
 			});
 			const text = await response.text();
 			if (!response.ok) throw new Error(text || 'Cannot format the references.');
-			const lists = parseLists(text);
+			const page = new DOMParser().parseFromString(text, 'text/html');
+			const lists = parseLists(page);
+			this.names = parseNames(page);
 			this.lists = blocks.map((files) => (files.length ? (lists.shift() ?? []) : []));
 		} catch (error) {
 			if (!signal.aborted) this.problem = (error as Error).message;

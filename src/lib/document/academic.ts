@@ -277,7 +277,7 @@ export const academic = [
 					'data-form': citation.form,
 					'data-supplement': citation.supplement
 				},
-				citationText(citation)
+				['span', citationText(citation)]
 			];
 		}
 	}),

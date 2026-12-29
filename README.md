@@ -127,7 +127,7 @@ Source to "GitHub Actions".
 **Citations and cross-references**
 
 - Cite from your own BibTeX files, as "(Smith, 2020, p. 12)" or
-  "Smith (2020)".
+  "Smith (2020)". The editor shows the authors of the second form.
 - See the reference list in APA style while you write.
 - Refer to sections, figures, tables and equations by number. Click or drag ↗ below
   a figure or in the outline to insert a reference. The numbers
