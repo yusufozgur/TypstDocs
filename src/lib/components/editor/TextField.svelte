@@ -6,6 +6,7 @@
 	import { EditorView } from '@tiptap/pm/view';
 	import type { LinkedText } from '#lib/document/typdoc.generated.js';
 	import { enclosing } from './enclose.js';
+	import { answerPhoneKey } from './phone-keys.js';
 	import LinkEditor from './LinkEditor.svelte';
 	import { linkAt, newLink, removeLink, setLink, setLinkText } from './links.js';
 	import { documentOf, joinLines, linesOf } from './text-field.js';
@@ -117,7 +118,9 @@
 			}),
 			handleKeyDown: keydown,
 			handleDOMEvents: {
-				...enclosing,
+				keypress: enclosing.keypress,
+				beforeinput: (view, event) =>
+					enclosing.beforeinput(view, event) || answerPhoneKey(view, event),
 				// What is dropped here goes to the page, which moves blocks and inserts references.
 				drop: () => true,
 				dragover: () => true,

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { devices } from '@playwright/test';
 import { expect, test, type Page } from './test.js';
 
@@ -148,6 +148,80 @@ test('touches an equation instead of its image, which the phone would offer to s
 		expect(touched).toBe('inlineEquation');
 		await paragraph.locator('[data-kind="inlineEquation"]').tap();
 		await expect(page.getByLabel('Typst math')).toHaveValue('x + y');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('joins and splits paragraphs without losing equations or lists', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const text = (text: string) => ({ type: 'text', text });
+	const paragraph = (...content: object[]) => ({ type: 'paragraph', content });
+	const inline = { type: 'inlineEquation', attrs: { source: 'x' } };
+	const manuscript = {
+		schemaVersion: 9,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 12 } },
+		content: {
+			type: 'doc',
+			content: [
+				paragraph(text('one')),
+				paragraph(inline, text(' two')),
+				{ type: 'equation', attrs: { id: 'e', source: 'y' } },
+				paragraph(text('three')),
+				{ type: 'bulletList', content: [{ type: 'listItem', content: [paragraph(text('four'))] }] }
+			]
+		}
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await expect(body.locator('[data-kind] img')).toHaveCount(2);
+		const client = await page.context().newCDPSession(page);
+		// These keyboards name no key and only ask the browser for a change.
+		const press = (command: string) =>
+			client.send('Input.dispatchKeyEvent', {
+				type: 'rawKeyDown',
+				key: 'Unidentified',
+				windowsVirtualKeyCode: 229,
+				commands: [command]
+			} as never);
+		const goTo = async (words: string, end = false) => {
+			await body.getByText(words).tap();
+			await page.keyboard.press(end ? 'End' : 'Home');
+		};
+		const equation = body.locator('p [data-kind="inlineEquation"]');
+
+		await goTo('two');
+		await press('deleteBackward');
+		await expect(body.locator('p').first()).toHaveText('one\u2060 two');
+		await expect(equation).toHaveCount(1);
+		await page.keyboard.insertText('and ');
+		await press('insertNewline');
+		await expect(body.locator('p').nth(0)).toHaveText('oneand ');
+		await expect(body.locator('p').nth(1)).toHaveText('\u2060 two');
+		await expect(body.locator('br:not(.ProseMirror-trailingBreak)')).toHaveCount(0);
+
+		await goTo('four');
+		await press('deleteBackward');
+		await expect(body.locator('ul')).toHaveCount(0);
+		await expect(body).toContainText('four');
+		await goTo('three');
+		await press('deleteBackward');
+		await expect(body).toContainText('three');
+		await expect(body).toContainText('two');
+
+		// As with other keyboards, an equation opens as text first.
+		await goTo('two');
+		// The first key selects it, and the second one leaves it.
+		await page.keyboard.press('ArrowRight');
+		await expect(equation).toHaveClass(/ProseMirror-selectednode/);
+		await page.keyboard.press('ArrowRight');
+		await expect(equation).not.toHaveClass(/ProseMirror-selectednode/);
+		await press('deleteBackward');
+		await expect(body.locator('p').nth(1)).toHaveText('$x two');
 	} finally {
 		await rm(path, { force: true });
 	}

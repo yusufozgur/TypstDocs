@@ -22,6 +22,7 @@ import { suggestEquations } from './typed-equation.js';
 import { showCitationNames } from './citation-names.js';
 import { showSelectedItems } from './selected-items.js';
 import { enclosing } from './enclose.js';
+import { answerPhoneKey } from './phone-keys.js';
 import { highlightMatches } from './find.js';
 import { foldSections } from './folding.js';
 import { preparePaste } from './clipboard.js';
@@ -205,6 +206,7 @@ export const editing = Extension.create({
 						beforeinput: (view, event) =>
 							enclosing.beforeinput(view, event) ||
 							keepItemBefore(view, event) ||
+							answerPhoneKey(view, event) ||
 							(event.inputType === 'insertText' && keepSelectedItem(view))
 					},
 					// Moved content keeps its ids, so that references to it still work.
