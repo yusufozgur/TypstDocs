@@ -226,3 +226,43 @@ test('joins and splits paragraphs without losing equations or lists', async ({ p
 		await rm(path, { force: true });
 	}
 });
+
+test('types after and deletes a selected equation at the end of a paragraph', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await createOnPhone(page, path);
+		const { paragraph, commit, compose } = await openKeyboard(page);
+		const client = await page.context().newCDPSession(page);
+		// Phones announce every change with a key that has no name.
+		const press = (...commands: string[]) =>
+			client.send('Input.dispatchKeyEvent', {
+				type: 'rawKeyDown',
+				key: 'Unidentified',
+				windowsVirtualKeyCode: 229,
+				commands
+			} as never);
+		await paragraph.tap();
+		await expect(page.getByLabel('Manuscript body')).toBeFocused();
+		await commit('let ');
+		await page.keyboard.type('$x$');
+		await page.keyboard.press('Tab');
+		const equation = paragraph.locator('[data-kind="inlineEquation"]');
+		await expect(equation.locator('img')).toBeVisible();
+		await page.keyboard.press('ArrowLeft');
+		await expect(equation).toHaveClass(/ProseMirror-selectednode/);
+		for (const text of ['b', 'be', 'be so']) {
+			await press();
+			await compose(text);
+		}
+		await commit('be so');
+		await expect(paragraph).toHaveText('let \u2060be so');
+
+		await equation.tap();
+		await expect(equation).toHaveClass(/ProseMirror-selectednode/);
+		await press('deleteBackward');
+		await expect(equation).toHaveCount(0);
+		await expect(paragraph).toHaveText('let be so');
+	} finally {
+		await rm(path, { force: true });
+	}
+});

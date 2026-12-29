@@ -22,7 +22,7 @@ import { suggestEquations } from './typed-equation.js';
 import { showCitationNames } from './citation-names.js';
 import { showSelectedItems } from './selected-items.js';
 import { enclosing } from './enclose.js';
-import { answerPhoneKey } from './phone-keys.js';
+import { answerPhoneKey, leaveItem } from './phone-keys.js';
 import { highlightMatches } from './find.js';
 import { foldSections } from './folding.js';
 import { preparePaste } from './clipboard.js';
@@ -198,6 +198,7 @@ export const editing = Extension.create({
 						mousedown(view) {
 							if (view.editable && !view.hasFocus()) view.focus();
 						},
+						keydown: leaveItem,
 						// Keyboards on a screen do not send a keypress.
 						keypress: (view, event) =>
 							enclosing.keypress(view, event) ||
@@ -205,8 +206,8 @@ export const editing = Extension.create({
 						compositionstart: keepSelectedItem,
 						beforeinput: (view, event) =>
 							enclosing.beforeinput(view, event) ||
-							keepItemBefore(view, event) ||
 							answerPhoneKey(view, event) ||
+							keepItemBefore(view, event) ||
 							(event.inputType === 'insertText' && keepSelectedItem(view))
 					},
 					// Moved content keeps its ids, so that references to it still work.
