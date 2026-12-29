@@ -156,6 +156,41 @@ test('moves blocks above or below a line without losing them or their references
 	}
 });
 
+test('inserts references to a figure from its caption by clicking and dragging', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('See');
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Figure', exact: true }).click();
+		const line = body.locator(':scope > p', { hasText: 'See' });
+		const figure = body.locator('figure');
+		const button = figure.getByRole('button', { name: 'Insert a reference to this figure' });
+		const references = line.locator('[data-kind="crossReference"]');
+		await line.click();
+		await page.keyboard.press('End');
+		await expect(button).toHaveCSS('opacity', '0');
+		await button.click();
+		await expect(references).toHaveCount(1);
+		await expect(references).toHaveAttribute('data-reference-title', '[Figure 1]');
+		await expect(body.locator('[data-kind="crossReference"]')).toHaveCount(1);
+		await button.dragTo(line, { targetPosition: { x: 2, y: 10 } });
+		await expect(references).toHaveCount(2);
+		await expect(line).toHaveText(/^.+See/);
+		// The figure stays where it was.
+		await expect(body.locator('p + figure')).toHaveCount(1);
+		await expect(figure).toHaveCount(1);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('keeps every block when a file is dropped after a block was moved', async ({ page }) => {
 	const base = 'test-' + randomUUID();
 	const path = base + '.typdoc';

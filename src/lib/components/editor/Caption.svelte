@@ -51,7 +51,8 @@
 	textarea {
 		grid-area: 1 / 1;
 		min-width: 0;
-		padding: 0;
+		/* Keeps the first letter off the outline of the field. */
+		padding: 0 4px;
 		font: inherit;
 		overflow-wrap: anywhere;
 	}

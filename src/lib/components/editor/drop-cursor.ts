@@ -22,6 +22,10 @@ export function dragFile(event: DragEvent, path: string) {
 	if (/\.bib$/i.test(path)) event.dataTransfer?.setData(betweenBlocks, '');
 }
 
+export function dragReference(event: DragEvent, id: string) {
+	event.dataTransfer?.setData('application/x-typstdocs-ref', id);
+}
+
 // Returns the block that a drag carries, unless it carries text or part of a block.
 export function draggedBlock(doc: ProseMirrorNode, slice?: Slice) {
 	const block = slice?.content.childCount === 1 ? slice.content.firstChild : null;

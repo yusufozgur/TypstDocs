@@ -138,7 +138,8 @@
 						() => onfileschange(),
 						formatted,
 						() => contents,
-						(position) => void jump(position)
+						(position) => void jump(position),
+						(id) => insert('crossReference', id)
 					)
 				],
 				content,

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Section, Use } from './extensions.js';
 	import { formatNumber, headingNumbers } from './heading-numbers.svelte.js';
+	import { dragReference } from './drop-cursor.js';
 	import UsedIn from './UsedIn.svelte';
 
 	let {
@@ -15,8 +16,8 @@
 		insert: (id: string) => void;
 	} = $props();
 
-	function dragReference(event: DragEvent & { currentTarget: HTMLElement }, id: string) {
-		event.dataTransfer?.setData('application/x-typstdocs-ref', id);
+	function drag(event: DragEvent & { currentTarget: HTMLElement }, id: string) {
+		dragReference(event, id);
 		// Dragging the arrow shows its entry under the pointer, as dragging the entry does.
 		const entry = event.currentTarget.previousElementSibling;
 		if (!entry) return;
@@ -31,7 +32,7 @@
 				type="button"
 				class="outline-target py-2 text-left hover:underline"
 				draggable={!!section.id}
-				ondragstart={(event) => dragReference(event, section.id)}
+				ondragstart={(event) => drag(event, section.id)}
 				onclick={() => jump(section.position)}
 			>
 				{#if section.detail !== undefined}
@@ -48,7 +49,7 @@
 					class="insert-reference"
 					title={'Insert reference to ' + section.title + ' (click or drag)'}
 					draggable="true"
-					ondragstart={(event) => dragReference(event, section.id)}
+					ondragstart={(event) => drag(event, section.id)}
 					aria-label={'Insert reference to ' + section.title}
 					onclick={() => insert(section.id)}
 				>

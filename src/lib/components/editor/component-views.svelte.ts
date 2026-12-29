@@ -7,6 +7,7 @@ import { mount, unmount } from 'svelte';
 import AuthorsBlock from './AuthorsBlock.svelte';
 import ContentsBlock from './ContentsBlock.svelte';
 import { changeAuthors } from './authors-history.js';
+import { dragReference } from './drop-cursor.js';
 import { equationView } from './equations.svelte.js';
 import type { FormattedReferences } from './formatted-references.svelte.js';
 import TableCaption from './TableCaption.svelte';
@@ -147,7 +148,8 @@ export function componentViews(
 	filesChanged: () => void,
 	formatted: FormattedReferences,
 	contents: () => Section[],
-	jump: (position: number) => void
+	jump: (position: number) => void,
+	refer: (id: string) => void
 ) {
 	const nodeViews = {
 		equation: equationView,
@@ -185,6 +187,8 @@ export function componentViews(
 					update,
 					leave,
 					undo,
+					refer: () => refer(String(attrs().id)),
+					dragReference: (event: DragEvent) => dragReference(event, String(attrs().id)),
 					get panels() {
 						return attrs().panels as Panel[];
 					},

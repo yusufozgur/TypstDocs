@@ -25,7 +25,9 @@
 		leave,
 		undo,
 		relative,
-		resolve
+		resolve,
+		refer,
+		dragReference
 	}: {
 		session: ManuscriptSession;
 		panels: Panel[];
@@ -35,6 +37,9 @@
 		undo: (redo: boolean) => void;
 		relative: (path: string) => string;
 		resolve: (src: string) => string;
+		// Inserts a reference to this figure at the cursor.
+		refer: () => void;
+		dragReference: (event: DragEvent) => void;
 	} = $props();
 	const explorer = new Explorer();
 	const writable = $derived(!!session.token);
@@ -109,6 +114,18 @@
 	}
 </script>
 
+{#snippet addRow(symbol: string)}
+	{@const label = panels.length ? 'Add an image in a new row' : 'Add an image'}
+	<button
+		type="button"
+		title={label}
+		aria-label={label}
+		aria-expanded={picking === rows.length}
+		onclick={() => pick(rows.length)}
+	>
+		{symbol}
+	</button>
+{/snippet}
 {#each rows as row, r (r)}
 	{@const start = rows.slice(0, r).flat().length}
 	<div class="panels">
@@ -199,16 +216,24 @@
 <figcaption>
 	<Caption label="Figure caption" {caption} {writable} {update} {leave} {undo} />
 	{#if writable}
-		<button
-			type="button"
-			class={['add', { empty: !panels.length }]}
-			title={panels.length ? 'Add an image in a new row' : 'Add an image'}
-			aria-label={panels.length ? 'Add an image in a new row' : 'Add an image'}
-			aria-expanded={picking === rows.length}
-			onclick={() => pick(rows.length)}
-		>
-			{panels.length ? '↵+' : '+ Image'}
-		</button>
+		{#if !panels.length}{@render addRow('+ Image')}{/if}
+		<div class="actions">
+			<button
+				type="button"
+				title="Insert a reference to this figure (click or drag into the text)"
+				aria-label="Insert a reference to this figure"
+				draggable="true"
+				ondragstart={(event) => {
+					// The figure itself must not move.
+					event.stopPropagation();
+					dragReference(event);
+				}}
+				onclick={refer}
+			>
+				↗
+			</button>
+			{#if panels.length}{@render addRow('↵+')}{/if}
+		</div>
 	{/if}
 </figcaption>
 
@@ -263,13 +288,24 @@
 	}
 	.controls,
 	.resize,
-	.add:not(.empty) {
+	.actions {
 		opacity: 0;
 	}
 	.panel:is(:hover, :focus-within, .active) :is(.controls, .resize),
-	:global(figure:is(:hover, :focus-within, .ProseMirror-selectednode)) .add,
+	:global(figure:is(:hover, :focus-within, .ProseMirror-selectednode)) .actions,
 	:global(figure.ProseMirror-selectednode) :is(.controls, .resize) {
 		opacity: 1;
+	}
+	/* Stacked beside the caption, to leave it the width. The margins reach into the padding of the
+	   figure, so that the buttons are no taller than a line of the caption. */
+	.actions {
+		flex: none;
+		display: flex;
+		flex-direction: column;
+		margin: -4px -4px -8px 0;
+	}
+	.actions button {
+		padding: 0 2px;
 	}
 	.resize {
 		position: absolute;
@@ -308,8 +344,18 @@
 		}
 		.controls,
 		.resize,
-		.add:not(.empty) {
+		.actions {
 			opacity: 1;
+		}
+		/* Larger buttons get a line below the caption. */
+		figcaption {
+			flex-wrap: wrap;
+		}
+		.actions {
+			flex: 0 0 100%;
+			flex-direction: row;
+			justify-content: end;
+			margin: 0;
 		}
 		.corner::after {
 			content: '';
