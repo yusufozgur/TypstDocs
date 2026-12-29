@@ -14,7 +14,7 @@ interface EditorContent {
 	read: () => TypDoc['content'];
 	load: (content: TypDoc['content'], editable: boolean) => void;
 	restore: (content: TypDoc['content']) => void;
-	makeReadOnly: () => void;
+	setEditable: (editable: boolean) => void;
 }
 
 export class ManuscriptSession {
@@ -178,7 +178,16 @@ export class ManuscriptSession {
 	}
 
 	pageShow(event: PageTransitionEvent) {
-		if (event.persisted && !this.token) void this.open();
+		if (event.persisted && !this.token) void this.regain();
+	}
+
+	// Edits again after losing the permission. Unsaved edits stay, and saving them reports a file that
+	// changed in the meantime.
+	async regain(takeover = false) {
+		if (!this.dirty) return this.open(takeover);
+		if (this.token || !(await this.reacquire(takeover))) return;
+		this.content.setEditable(true);
+		await this.save();
 	}
 
 	async discard(draft: Draft) {
@@ -315,26 +324,33 @@ export class ManuscriptSession {
 	}
 
 	// Browsers pause timers in hidden tabs, so an idle lease can expire while nobody else edits.
-	private reacquire() {
-		return (this.reacquiring ??= this.requestLease().finally(() => {
+	private reacquire(takeover = false) {
+		return (this.reacquiring ??= this.requestLease(takeover).finally(() => {
 			this.reacquiring = undefined;
 		}));
 	}
 
-	private async requestLease() {
-		const result = await requestDocument('edit', this.path).catch(() => undefined);
+	private async requestLease(takeover: boolean) {
+		const action = takeover ? 'takeover' : 'edit';
+		const result = await requestDocument(action, this.path).catch(() => undefined);
 		if (!result?.token) return false;
-		if (this.disposed || result.revision !== this.snapshot?.revision) {
+		if (this.disposed) {
 			await requestDocument('close', this.path, { token: result.token }).catch(() => {});
 			return false;
 		}
 		this.token = result.token;
+		// Another program saved the file in the meantime. With unsaved edits here, saving reports that.
+		if (result.revision !== this.snapshot?.revision && !this.dirty) {
+			this.snapshot = result;
+			this.loadSettings(result.document);
+			this.content.load(result.document.content, true);
+		}
 		return true;
 	}
 
 	private loseLock() {
 		this.token = '';
-		this.content.makeReadOnly();
+		this.content.setEditable(false);
 		this.status = 'Read-only';
 	}
 

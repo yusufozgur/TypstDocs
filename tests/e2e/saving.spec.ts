@@ -308,3 +308,50 @@ test('saves when the app goes to the background and shows changes when it return
 		await rm(path, { force: true });
 	}
 });
+
+test('keeps editing after the browser restores the page or another program saved', async ({
+	page,
+	baseURL
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const post = (data: object) =>
+		page.request.post('/api/document', { headers: { origin: baseURL! }, data });
+	try {
+		await page.goto('/');
+		const tokens: string[] = [];
+		page.on('response', (response) => {
+			if (!response.url().endsWith('/api/document')) return;
+			void response
+				.json()
+				.then(({ token }: { token?: string }) => token && tokens.push(token))
+				.catch(() => {});
+		});
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		const status = page.getByRole('status');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('First');
+		// Going back to the page before the edit was saved.
+		await page.evaluate(() => {
+			window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+		});
+		await expect(body).toHaveAttribute('contenteditable', 'false');
+		await page.evaluate(() => {
+			window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+		});
+		await expect(body).toBeEditable();
+		await expect(status).toHaveText('Saved');
+		expect(await readFile(path, 'utf8')).toContain('First');
+
+		// The permission ends while another program changes the file, as during sleep.
+		await expect.poll(() => tokens.length).toBeGreaterThan(1);
+		await post({ action: 'close', path, token: tokens.at(-1) });
+		await writeFile(path, (await readFile(path, 'utf8')).replace('First', 'Second'));
+		await expect(body).toHaveText('Second', { timeout: 15000 });
+		await expect(body).toBeEditable();
+		await expect(status).toHaveText('Saved');
+	} finally {
+		await rm(path, { force: true });
+	}
+});

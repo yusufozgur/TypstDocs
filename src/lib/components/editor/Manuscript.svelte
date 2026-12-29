@@ -192,7 +192,7 @@
 			range = editor.state.selection;
 		},
 		restore: (content) => editor?.commands.setContent(content),
-		makeReadOnly: () => editor?.setEditable(false, false)
+		setEditable: (editable) => editor?.setEditable(editable, false)
 	});
 	const publishing = new Publishing(path);
 	const formatted = new FormattedReferences(path);

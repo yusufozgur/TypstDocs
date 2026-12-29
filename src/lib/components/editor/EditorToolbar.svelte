@@ -276,8 +276,8 @@
 	{/if}
 	{#if session.token && !session.conflict && session.status === 'Save failed'}
 		<button class="retry" type="button" onclick={() => void session.save()}>Retry save</button>
-	{:else if editor && !session.token && !session.dirty}
-		<button class="take-control" type="button" onclick={() => void session.open(true)}>
+	{:else if editor && !session.token}
+		<button class="take-control" type="button" onclick={() => void session.regain(true)}>
 			<Icon name="takeControl" />
 			Take control
 		</button>
