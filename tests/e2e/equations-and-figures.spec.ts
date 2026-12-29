@@ -188,7 +188,9 @@ test('keeps the page in place when a suggested equation is accepted', async ({ p
 	}
 });
 
-test('keeps the cursor out of inline items and deletes them whole', async ({ page }) => {
+test('keeps the cursor out of inline items, and deletes them or opens equations', async ({
+	page
+}) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	const items = [
 		{ type: 'citation', attrs: { key: 'key', form: 'parenthetical', supplement: '' } },
@@ -225,8 +227,28 @@ test('keeps the cursor out of inline items and deletes them whole', async ({ pag
 			await page.keyboard.press('ArrowLeft');
 			await page.keyboard.press('Backspace');
 			await expect(item).toHaveCount(0);
-			await expect(line).toHaveText('See ab');
+			// An equation loses its last dollar sign first.
+			await expect(line).toHaveText(type === 'citation' ? 'See ab' : 'See $xab');
 		}
+		// Typing the dollar sign again brings the equation back.
+		const line = body.locator('p').nth(1);
+		const equation = line.locator('[data-kind="inlineEquation"]');
+		await page.keyboard.type('$');
+		await page.keyboard.press('Tab');
+		await expect(equation).toHaveCount(1);
+		// The first press selects the equation.
+		await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('Delete');
+		await expect(line).toHaveText('See x$ab');
+		await page.keyboard.press('Control+z');
+		await expect(equation).toHaveCount(1);
+		// A selected equation is deleted whole.
+		await equation.click();
+		await page.keyboard.press('Escape');
+		await expect(body).toBeFocused();
+		await page.keyboard.press('Backspace');
+		await expect(line).toHaveText('See ab');
 	} finally {
 		await rm(path, { force: true });
 	}

@@ -91,9 +91,31 @@ export function convertEquation(view: EditorView) {
 	return true;
 }
 
+// Turns the inline equation beside the cursor back into its source, without the dollar sign that
+// Backspace or Delete would remove. Typing the last dollar sign again offers the equation again.
+export function openEquation(state: EditorState, backward: boolean) {
+	const { $from, empty, from } = state.selection;
+	const node = backward ? $from.nodeBefore : $from.nodeAfter;
+	if (!empty || node?.type !== state.schema.nodes.inlineEquation) return null;
+	// In math, a line break means the same as a space.
+	const source = String(node.attrs.source)
+		.trim()
+		.replace(/\s*\n\s*/g, ' ');
+	if (!source) return null;
+	const start = backward ? from - node.nodeSize : from;
+	const text = state.schema.text(backward ? '$' + source : source + '$', node.marks);
+	const tr = closeHistory(state.tr).replaceWith(start, start + node.nodeSize, text);
+	return tr.setSelection(TextSelection.create(tr.doc, backward ? start + text.nodeSize : start));
+}
+
 function answer(view: EditorView, event: KeyboardEvent) {
 	if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || !view.editable)
 		return false;
+	if (event.key === 'Backspace' || event.key === 'Delete') {
+		const opened = openEquation(view.state, event.key === 'Backspace');
+		if (opened) view.dispatch(opened.scrollIntoView());
+		return !!opened;
+	}
 	if (!suggestedEquation(view.state)) return false;
 	if (event.key === 'Escape') {
 		view.dispatch(view.state.tr.setMeta(suggestionKey, 'dismiss'));
@@ -102,7 +124,8 @@ function answer(view: EditorView, event: KeyboardEvent) {
 	return event.key === 'Tab' && convertEquation(view);
 }
 
-// Offers an equation once the author closes the dollar signs, until the selection changes.
+// Offers an equation once the author closes the dollar signs, until the selection changes. Also turns
+// equations back into text.
 export function suggestEquations() {
 	return new Plugin<Suggestion | null>({
 		key: suggestionKey,

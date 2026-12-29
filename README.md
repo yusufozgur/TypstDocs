@@ -114,7 +114,8 @@ Source to "GitHub Actions".
   author names.
 - Drag figures, tables, equations and reference lists into place.
 - Select text and type an opening bracket to enclose it, also in equations. Type
-  `$` or `$$` to turn the selected text into an equation.
+  `$` or `$$` to turn the selected text into an equation. Press Backspace after an inline
+  equation, or Delete before it, to edit it as text again.
 - Move a line or the selected lines with Alt+↑ and Alt+↓.
 - Paste images with Ctrl+V, or drop them from other programs. They are saved
   beside the manuscript.

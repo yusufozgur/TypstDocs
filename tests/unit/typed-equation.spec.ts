@@ -4,6 +4,7 @@ import type { Node } from '@tiptap/pm/model';
 import { EditorState, TextSelection } from '@tiptap/pm/state';
 import {
 	acceptEquation,
+	openEquation,
 	suggestedEquation,
 	suggestEquations
 } from '../../src/lib/components/editor/typed-equation.js';
@@ -69,6 +70,32 @@ test.each([
 	const suggestion = suggestedEquation(select(content, from, to));
 	if (expected) expect(suggestion).toMatchObject(expected);
 	else expect(suggestion).toBeUndefined();
+});
+
+test('turns an inline equation back into text without one dollar sign', () => {
+	const comment = {
+		type: 'comment',
+		attrs: { id: '00000000-0000-4000-8000-000000000001', text: 'Check' }
+	};
+	const open = (source: string, position: number, backward: boolean) => {
+		const equation = { type: 'inlineEquation', attrs: { source }, marks: [comment] };
+		const content = [paragraph(text('a '), equation, text(' b'))];
+		const doc = schema.nodeFromJSON({ type: 'doc', content });
+		const selection = TextSelection.create(doc, position);
+		const tr = openEquation(EditorState.create({ doc, selection }), backward);
+		return tr && { content: contentOf(tr.doc), cursor: tr.selection.from };
+	};
+	const opened = (value: string, cursor: number) => ({
+		content: [paragraph(text('a '), text(value, comment), text(' b'))],
+		cursor
+	});
+	expect(open('x^2', 4, true)).toMatchObject(opened('$x^2', 7));
+	expect(open('x^2', 3, false)).toMatchObject(opened('x^2$', 3));
+	expect(open('a \\\n b', 4, true)).toMatchObject(opened('$a \\ b', 9));
+	// Elsewhere, and for an empty equation, the keys delete as usual.
+	expect(open('x^2', 3, true)).toBeNull();
+	expect(open('x^2', 4, false)).toBeNull();
+	expect(open('', 4, true)).toBeNull();
 });
 
 test('splits the paragraph around a block equation', () => {
