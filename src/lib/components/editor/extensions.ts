@@ -1,6 +1,7 @@
 import {
 	blocks,
 	citationText,
+	isEmptyHeading,
 	numbered,
 	referenceable,
 	type Citation
@@ -132,17 +133,20 @@ export const editing = Extension.create({
 				},
 				appendTransaction(transactions, _old, state) {
 					if (!transactions.some((tr) => tr.docChanged)) return null;
-					const ids = new Set<string>();
-					const tr = state.tr;
+					const targets: { node: Node; pos: number }[] = [];
+					// The first element with an id keeps it, or the first one with text.
+					const owners = new Map<string, Node>();
 					state.doc.descendants((node, pos) => {
 						if (!referenceable.includes(node.type.name)) return;
-						let id = node.attrs.id as string;
-						if (!id || ids.has(id)) {
-							id = crypto.randomUUID();
-							tr.setNodeMarkup(pos, undefined, { ...node.attrs, id });
-						}
-						ids.add(id);
+						targets.push({ node, pos });
+						const id = node.attrs.id as string;
+						const owner = owners.get(id);
+						if (!owner || (isEmptyHeading(owner) && !isEmptyHeading(node))) owners.set(id, node);
 					});
+					const tr = state.tr;
+					for (const { node, pos } of targets)
+						if (!node.attrs.id || owners.get(node.attrs.id as string) !== node)
+							tr.setNodeMarkup(pos, undefined, { ...node.attrs, id: crypto.randomUUID() });
 					return tr.docChanged ? tr : null;
 				}
 			})

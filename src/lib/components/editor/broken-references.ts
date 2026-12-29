@@ -1,7 +1,7 @@
 import type { Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import { referenceable } from '#lib/document/academic.js';
+import { isEmptyHeading, referenceable } from '#lib/document/academic.js';
 
 // The citation keys that exist, or undefined while they are unknown.
 type Keys = readonly string[] | undefined;
@@ -16,8 +16,9 @@ export function findBroken(doc: Node, keys: Keys) {
 	const ids = new Set<unknown>();
 	const references: { node: Node; position: number }[] = [];
 	doc.descendants((node, position) => {
-		if (referenceable.includes(node.type.name)) ids.add(node.attrs.id);
-		else if (Object.hasOwn(targets, node.type.name)) references.push({ node, position });
+		if (referenceable.includes(node.type.name)) {
+			if (!isEmptyHeading(node)) ids.add(node.attrs.id);
+		} else if (Object.hasOwn(targets, node.type.name)) references.push({ node, position });
 	});
 	const known = keys && new Set<unknown>(keys);
 	return references.filter(({ node }) =>
@@ -30,7 +31,7 @@ export function findBroken(doc: Node, keys: Keys) {
 export function explainBroken(node: Node) {
 	return node.type.name === 'citation'
 		? 'The BibTeX files of this manuscript have no entry “' + String(node.attrs.key) + '”.'
-		: 'The section, figure, table or equation this pointed to is gone.';
+		: 'The section, figure, table or equation this pointed to is gone or empty.';
 }
 
 function decorate(doc: Node, keys: Keys): State {

@@ -211,6 +211,87 @@ test('pastes academic nodes with fresh IDs and retargets the copied cross-refere
 	}
 });
 
+test('keeps references to a section that is cut and pasted', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const words = (text: string) => ({ type: 'text', text });
+	const heading = (id: string, text: string) => ({
+		type: 'heading',
+		attrs: { id, level: 1 },
+		content: [words(text)]
+	});
+	const paragraph = (...content: object[]) => ({ type: 'paragraph', content });
+	const manuscript = {
+		schemaVersion: 9,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 10 } },
+		content: {
+			type: 'doc',
+			content: [
+				paragraph(words('See '), { type: 'crossReference', attrs: { target: 'two' } }),
+				heading('one', 'First'),
+				paragraph(words('Alpha')),
+				heading('two', 'Second'),
+				paragraph(words('Beta')),
+				heading('three', 'Third'),
+				paragraph(words('Gamma'))
+			]
+		}
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		const reference = body.locator('[data-kind="crossReference"]');
+		const headings = body.locator('h1');
+		await expect(reference).toHaveAttribute('data-reference-title', '[Second]');
+
+		await body.getByText('Second', { exact: true }).click();
+		await page.keyboard.press('Home');
+		await page.keyboard.press('Shift+ArrowDown');
+		await page.keyboard.press('Shift+End');
+		await page.keyboard.press('Control+x');
+		await expect(body.getByText('Beta')).toHaveCount(0);
+		// The heading stays behind without its text.
+		await expect(body.locator('.broken-reference')).toHaveCount(1);
+		await expect(reference).toHaveAttribute('data-reference-title', '[Missing: Second]');
+		await body.getByText('Gamma').click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Control+v');
+		await expect(headings.last()).toHaveText('Second');
+		await expect(reference).toHaveAttribute('data-reference-title', '[Second]');
+		await expect(body.locator('.broken-reference')).toHaveCount(0);
+
+		// A second copy is another section.
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Control+v');
+		await expect(body.getByText('Second', { exact: true })).toHaveCount(2);
+		await expect
+			.poll(async () => (await readFile(path, 'utf8')).match(/"id": "two"/g)?.length)
+			.toBe(1);
+
+		// The name of a deleted section survives a reload, also if it went letter by letter.
+		await page.reload();
+		await expect(reference).toHaveAttribute('data-reference-title', '[Second]');
+		await body.getByText('Second', { exact: true }).first().click();
+		await page.keyboard.press('End');
+		for (let i = 0; i < 6; i++) await page.keyboard.press('Backspace');
+		await expect(reference).toHaveAttribute('data-reference-title', '[Missing: Second]');
+		await expect.poll(() => readFile(path, 'utf8')).not.toMatch(/"id": "two"[^\]]*"Second"/);
+		await page.keyboard.press('Control+s');
+		await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
+		await page.reload();
+		await expect(reference).toHaveAttribute('data-reference-title', '[Missing: Second]');
+		await reference.click();
+		await expect(page.getByRole('group', { name: 'Cross-reference', exact: true })).toContainText(
+			'pointed to “Second”'
+		);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('highlights broken citations and cross-references until they are replaced', async ({
 	page
 }) => {

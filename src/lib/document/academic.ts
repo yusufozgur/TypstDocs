@@ -1,4 +1,4 @@
-import type { DOMOutputSpec } from '@tiptap/pm/model';
+import type { DOMOutputSpec, Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Mark, Node } from '@tiptap/core';
 import { panelRows } from './panels.js';
 import { isAddress, parseText, plainText } from './linked-text.js';
@@ -19,6 +19,11 @@ export const numbered: Record<string, { label: string; detail: string }> = {
 	equation: { label: 'Equation', detail: 'source' }
 };
 export const referenceable = ['heading', ...Object.keys(numbered)];
+
+// Cutting a section can leave its heading behind without text.
+export function isEmptyHeading(node: ProseMirrorNode) {
+	return node.type.name === 'heading' && !node.childCount;
+}
 
 export type Citation = { key: string; form: 'parenthetical' | 'prose'; supplement: string };
 

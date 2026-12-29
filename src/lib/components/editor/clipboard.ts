@@ -1,19 +1,23 @@
-import { referenceable, singletons } from '#lib/document/academic.js';
+import { isEmptyHeading, referenceable, singletons } from '#lib/document/academic.js';
 import { Fragment, Slice, type Node } from '@tiptap/pm/model';
 
-// A copied reference follows its copied target within the same paste.
+// Gives copied sections, figures, tables and equations new ids. Those that were cut keep theirs, so
+// that references to them still work. A copied reference follows its copied target within the same
+// paste.
 export function preparePaste(slice: Slice, document: Node) {
 	const ids = new Map<string, string>();
 	const present = new Set<string>();
+	const taken = new Set<unknown>();
 	const comments = new Set<unknown>();
 	document.descendants((node) => {
 		for (const mark of node.marks) if (mark.type.name === 'comment') comments.add(mark.attrs.id);
 		if (singletons.includes(node.type.name)) present.add(node.type.name);
+		if (referenceable.includes(node.type.name) && !isEmptyHeading(node)) taken.add(node.attrs.id);
 	});
 	slice.content.descendants((node) => {
-		if (referenceable.includes(node.type.name) && typeof node.attrs.id === 'string') {
-			ids.set(node.attrs.id, crypto.randomUUID());
-		}
+		const id: unknown = node.attrs.id;
+		if (!referenceable.includes(node.type.name) || typeof id !== 'string') return;
+		ids.set(id, taken.has(id) || !id.trim() ? crypto.randomUUID() : id);
 	});
 	function rewrite(content: Fragment): Fragment {
 		const nodes: Node[] = [];
