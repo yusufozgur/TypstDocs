@@ -418,6 +418,13 @@
 		filter: var(--drawing);
 		mix-blend-mode: var(--drawing-blend);
 	}
+	/* Holding a finger on the image would open the menu of the phone for saving it, instead of selecting
+	   the equation with the text around it. */
+	@media (pointer: coarse) {
+		.sheet :global(.tiptap :is([data-kind='equation'], [data-kind='inlineEquation']) img) {
+			pointer-events: none;
+		}
+	}
 	/* The editor puts this empty image where the cursor has no text to stand in. The cursor takes its
 	   height from it. */
 	.sheet :global(.tiptap img.ProseMirror-separator) {
