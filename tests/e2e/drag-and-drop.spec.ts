@@ -191,6 +191,120 @@ test('inserts references to a figure from its caption by clicking and dragging',
 	}
 });
 
+test('inserts references to a section from its heading by clicking and dragging', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('See');
+		await page.keyboard.press('Enter');
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Heading 1', exact: true }).click();
+		const heading = body.locator('h1');
+		const button = heading.getByRole('button', { name: 'Insert a reference to this section' });
+		await expect(button).toHaveCount(0);
+		await page.keyboard.type('Methods');
+		const line = body.locator(':scope > p', { hasText: 'See' });
+		const references = line.locator('[data-kind="crossReference"]');
+		await line.click();
+		await page.keyboard.press('End');
+		await expect(button).toHaveCSS('opacity', '0');
+		const before = (await heading.boundingBox())!;
+		await heading.hover();
+		await expect(button).toHaveCSS('opacity', '1');
+		const box = (await button.boundingBox())!;
+		expect(box.x).toBeLessThan(before.x + 200);
+		expect(box.y + box.height / 2).toBeGreaterThan(before.y);
+		expect(box.y + box.height / 2).toBeLessThan(before.y + before.height);
+		await button.click();
+		await expect(references).toHaveCount(1);
+		await expect(references).toHaveAttribute('data-reference-title', '[Methods]');
+		await button.dragTo(line, { targetPosition: { x: 2, y: 10 } });
+		await expect(references).toHaveCount(2);
+		await expect(line).toHaveText(/^.+See/);
+		// The heading can still be edited at its end.
+		await heading.click();
+		await page.keyboard.press('End');
+		await page.keyboard.type(' used');
+		await expect(heading).toHaveText('Methods used');
+		await page.keyboard.press('Backspace');
+		await expect(heading).toHaveText('Methods use');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Next');
+		await expect(body.locator('h1 + p')).toHaveText('Next');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('scrolls while something is dragged to the top or bottom of the page', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const paragraphs = Array.from({ length: 60 }, (_, i) => ({
+		type: 'paragraph',
+		content: [{ type: 'text', text: 'Line ' + (i + 1) }]
+	}));
+	const manuscript = {
+		schemaVersion: 9,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'default', options: { fontSize: 11 } },
+		content: { type: 'doc', content: paragraphs }
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		const area = page.locator('article');
+		const top = () => area.evaluate((element) => element.scrollTop);
+		const end = await area.evaluate((element) => element.scrollHeight - element.clientHeight);
+		const box = (await area.boundingBox())!;
+		const x = box.x + box.width / 2;
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Figure', exact: true }).hover();
+		await page.mouse.down();
+		// The middle of the page does not scroll.
+		for (const shift of [0, 1, 2]) await page.mouse.move(x + shift, box.y + box.height / 2);
+		await page.waitForTimeout(200);
+		expect(await top()).toBe(0);
+		let shift = 0;
+		// Browsers repeat the event while the pointer rests, unlike this mouse.
+		const rest = async (y: number) => {
+			await page.mouse.move(x + (shift = 1 - shift), y);
+			return top();
+		};
+		await expect
+			.poll(() => rest(box.y + box.height - 40), { intervals: [50] })
+			.toBeGreaterThan(100);
+		// The status bar below the page counts as its edge.
+		await expect
+			.poll(() => rest(box.y + box.height + 10), { intervals: [50] })
+			.toBeGreaterThan(end - 2);
+		await expect.poll(() => rest(box.y + 60), { intervals: [50] }).toBeLessThan(2);
+		await expect
+			.poll(() => rest(box.y + box.height - 10), { intervals: [50] })
+			.toBeGreaterThan(400);
+		// It stops in the middle, once the browser has reported the movement.
+		await expect
+			.poll(async () => {
+				const before = await rest(box.y + box.height / 2);
+				await page.waitForTimeout(200);
+				return (await top()) - before;
+			})
+			.toBe(0);
+		expect(await top()).toBeLessThan(end - 2);
+		await page.mouse.up();
+		await expect(body.locator('figure')).toBeInViewport();
+		await expect(body.locator('p')).toHaveCount(60);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('keeps every block when a file is dropped after a block was moved', async ({ page }) => {
 	const base = 'test-' + randomUUID();
 	const path = base + '.typdoc';

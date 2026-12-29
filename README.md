@@ -137,7 +137,7 @@ Source to "GitHub Actions".
   "Smith (2020)". The editor shows the authors of the second form.
 - See the reference list in APA style while you write.
 - Refer to sections, figures, tables and equations by number. Click or drag ↗ below
-  a figure or in the outline to insert a reference. The numbers
+  a figure, beside a heading or in the outline to insert a reference. The numbers
   update when the document changes.
 - See where each source, figure or section is cited.
 - The status bar warns about citations and cross-references that point to nothing.

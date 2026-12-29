@@ -8,6 +8,7 @@ import AuthorsBlock from './AuthorsBlock.svelte';
 import ContentsBlock from './ContentsBlock.svelte';
 import { changeAuthors } from './authors-history.js';
 import { dragReference } from './drop-cursor.js';
+import { offerHeadingReferences } from './heading-references.js';
 import { equationView } from './equations.svelte.js';
 import type { FormattedReferences } from './formatted-references.svelte.js';
 import TableCaption from './TableCaption.svelte';
@@ -224,6 +225,9 @@ export function componentViews(
 	};
 	return Extension.create({
 		name: 'componentViews',
-		addProseMirrorPlugins: () => [new Plugin({ props: { nodeViews } })]
+		addProseMirrorPlugins: () => [
+			new Plugin({ props: { nodeViews } }),
+			offerHeadingReferences(refer)
+		]
 	});
 }

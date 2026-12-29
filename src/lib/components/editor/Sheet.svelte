@@ -344,6 +344,35 @@
 			inset: -8px -4px -8px -16px;
 		}
 	}
+	/* Follows the last word without taking space in the line. */
+	.sheet :global(.heading-reference) {
+		position: absolute;
+		margin-left: 6px;
+		padding: 0 6px;
+		border-radius: 4px;
+		color: var(--accent);
+		font: 14px/1.75 system-ui;
+		user-select: none;
+		opacity: 0;
+	}
+	.sheet :global(.heading-reference::before) {
+		content: '↗';
+	}
+	.sheet :global(.heading-reference:hover) {
+		background: var(--selected);
+	}
+	.sheet :global(:is(h1, h2, h3, h4, h5, h6):hover > .heading-reference),
+	.sheet :global(.heading-reference:focus-visible) {
+		opacity: 1;
+	}
+	.sheet :global(.tiptap[contenteditable='false'] .heading-reference) {
+		display: none;
+	}
+	@media (hover: none) {
+		.sheet :global(.heading-reference) {
+			opacity: 0.5;
+		}
+	}
 	.sheet :global(.tiptap ul) {
 		list-style: disc;
 		padding-inline-start: 1.5em;
