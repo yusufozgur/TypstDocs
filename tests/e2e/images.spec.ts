@@ -118,6 +118,96 @@ test('pastes and drops images from other programs beside the manuscript', async 
 	expect(await sources(path)).toEqual(['new.svg', first, 'here.svg', 'here-2.svg', second]);
 });
 
+test('reorders images in a figure and moves them to another figure', async ({ page }) => {
+	const path = folder + '/paper.typdoc';
+	const names = ['a.svg', 'b.svg', 'c.svg'];
+	for (const [i, name] of names.entries()) await writeFile(folder + '/' + name, svg(i + 3));
+	const document = JSON.parse(manuscript('a.svg', 'c.svg')) as {
+		content: { content: { attrs: { panels: object[] } }[] };
+	};
+	document.content.content[1].attrs.panels = ['a.svg', 'b.svg'].map((src) => ({
+		src,
+		width: 30,
+		breakBefore: false
+	}));
+	document.content.content[2].attrs.panels = [{ src: 'c.svg', width: 30, breakBefore: false }];
+	await writeFile(path, JSON.stringify(document));
+	await page.setViewportSize({ width: 1400, height: 1000 });
+	await page.goto('/?open=' + path);
+	const body = page.getByLabel('Manuscript body');
+	const figures = body.locator('figure');
+	const image = (name: string) => body.locator('img[alt="' + name + '"]');
+	await expect.poll(() => loaded(page)).toEqual([true, true, true]);
+	const rows = () =>
+		figures.evaluateAll((all) =>
+			all.map((figure) =>
+				[...figure.querySelectorAll('.panels')].map((row) =>
+					[...row.querySelectorAll('img')].map((image) => image.alt[0]).join('')
+				)
+			)
+		);
+	const cursor = page.locator('.drop-cursor');
+	const drag = async (name: string, onto: string, x: number, y: number) => {
+		await image(name).hover();
+		await page.mouse.down();
+		const box = (await image(onto).boundingBox())!;
+		const [left, top] = [box.x + box.width * x, box.y + box.height * y];
+		await page.mouse.move(left, top);
+		await page.mouse.move(left + 1, top);
+		await expect(cursor).toHaveCount(1);
+		const line = (await cursor.boundingBox())!;
+		// A line beside the image for a place in its row, or across the figure for a new row.
+		expect(line.height > line.width).toBe(y === 0.5);
+		await page.mouse.up();
+		await expect(cursor).toHaveCount(0);
+	};
+
+	await drag('a.svg', 'b.svg', 0.9, 0.5);
+	await expect.poll(rows).toEqual([['ba'], ['c']]);
+	await drag('b.svg', 'c.svg', 0.1, 0.5);
+	await expect.poll(rows).toEqual([['a'], ['bc']]);
+	await drag('c.svg', 'b.svg', 0.5, 0.05);
+	await expect.poll(rows).toEqual([['a'], ['c', 'b']]);
+	// A figure without images, caption or references goes away.
+	await drag('a.svg', 'c.svg', 0.9, 0.5);
+	await expect.poll(rows).toEqual([['ca', 'b']]);
+	await page.keyboard.press('Control+z');
+	await expect.poll(rows).toEqual([['a'], ['c', 'b']]);
+	await page.keyboard.press('Control+Shift+z');
+	await expect.poll(rows).toEqual([['ca', 'b']]);
+	await expect.poll(() => sources(path)).toEqual(['c.svg', 'a.svg', 'b.svg']);
+
+	// Dropped outside a figure, an image takes its whole figure along.
+	await image('c.svg').dragTo(body.getByText('Text'), { targetPosition: { x: 9, y: 2 } });
+	await expect(body.locator('figure + p')).toHaveText('Text');
+	expect(await rows()).toEqual([['ca', 'b']]);
+});
+
+test('keeps the caption of a figure whose last image moves away', async ({ page }) => {
+	const path = folder + '/paper.typdoc';
+	for (const name of ['a.svg', 'b.svg']) await writeFile(folder + '/' + name, svg(5));
+	await writeFile(
+		path,
+		manuscript('a.svg', 'b.svg').replace(
+			'"caption":[]',
+			'"caption":[{"type":"text","text":"Kept"}]'
+		)
+	);
+	await page.setViewportSize({ width: 1400, height: 2000 });
+	await page.goto('/?open=' + path);
+	const body = page.getByLabel('Manuscript body');
+	const figures = body.locator('figure');
+	await expect.poll(() => loaded(page)).toEqual([true, true]);
+	await body.locator('img[alt="a.svg"]').dragTo(body.locator('img[alt="b.svg"]'));
+	await expect(figures.last().locator('img')).toHaveCount(2);
+	await expect(figures.first().locator('img')).toHaveCount(0);
+	await expect(figures.first()).toContainText('Kept');
+	// The empty figure takes an image back.
+	await body.locator('img[alt="a.svg"]').dragTo(figures.first());
+	await expect(figures.first().locator('img')).toHaveAttribute('alt', 'a.svg');
+	await expect(figures.last().locator('img')).toHaveCount(1);
+});
+
 test('updates open and closed manuscripts when an image or its folder moves', async ({ page }) => {
 	const [open, closed] = [folder + '/open.typdoc', folder + '/closed.typdoc'];
 	await writeFile(folder + '/dot.svg', svg(5));

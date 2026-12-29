@@ -31,13 +31,43 @@ function fit(row: Panel[], fixed?: Panel) {
 	);
 }
 
+function averageWidth(row: Panel[]) {
+	return Math.round(row.reduce((sum, panel) => sum + panel.width, 0) / row.length);
+}
+
 // Adds to the given row, or to a new row at the end.
 export function addPanel(panels: Panel[], src: string, index?: number) {
 	const rows = panelRows(panels);
 	const row = index === undefined ? undefined : rows[index];
 	if (!row) return flatten([...rows, [{ src, width: 100, breakBefore: false }]]);
-	const average = Math.round(row.reduce((sum, panel) => sum + panel.width, 0) / row.length);
-	return flatten(rows.with(index!, fit([...row, { src, width: average, breakBefore: false }])));
+	const width = averageWidth(row);
+	return flatten(rows.with(index!, fit([...row, { src, width, breakBefore: false }])));
+}
+
+// A place before a column of a row, or in a new row before the given one.
+export type PanelPlace = { row: number; column?: number };
+
+// Puts a panel at a place. If it comes from the same figure, `from` is its old index, and it leaves
+// that place.
+export function placePanel(
+	panels: Panel[],
+	panel: Panel,
+	{ row, column }: PanelPlace,
+	from?: number
+) {
+	const source = from === undefined ? undefined : panels[from];
+	const placed = { ...panel };
+	const rows = panelRows(panels);
+	const target = rows[row];
+	if (column === undefined || !target) rows.splice(row, 0, [placed]);
+	else if (source && target.includes(source)) target.splice(column, 0, placed);
+	else {
+		placed.width = Math.min(panel.width, averageWidth(target));
+		rows[row] = fit(target.toSpliced(column, 0, placed));
+	}
+	return flatten(
+		rows.map((row) => row.filter((panel) => panel !== source)).filter((row) => row.length)
+	);
 }
 
 export function resizePanel(panels: Panel[], index: number, width: number) {

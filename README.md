@@ -117,8 +117,8 @@ Source to "GitHub Actions".
 - Move a line or the selected lines with Alt+↑ and Alt+↓.
 - Paste images with Ctrl+V, or drop them from other programs. They are saved
   beside the manuscript.
-- Put several images in one figure, arrange them in rows, and resize them by
-  dragging.
+- Put several images in one figure and arrange them in rows. Drag an image to
+  reorder it or move it to another figure, and drag its edge to resize it.
 - Write inline or block equations in Typst math notation. Type `$x^2$`
   or `$$x^2$$` and press Tab to accept the suggested inline or block equation.
   Equations render as you type, syntax errors are shown next to the equation, and a

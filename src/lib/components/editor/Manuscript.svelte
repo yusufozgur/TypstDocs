@@ -14,6 +14,7 @@
 	import {
 		dropBlock,
 		dropElement,
+		dropPanel,
 		imagePlace,
 		insertElement,
 		placeImages,
@@ -344,7 +345,7 @@
 		if (!editor || !session.token) return false;
 		if (dropElement(editor, event, insert, relative)) return true;
 		if (!editor.view.dragging && receiveImages(event.dataTransfer, event)) return true;
-		return dropBlock(editor, event, slice, moved);
+		return dropPanel(editor, event, moved) || dropBlock(editor, event, slice, moved);
 	}
 	// Takes images from another program. Returns whether there were any.
 	function receiveImages(data: DataTransfer | null, dropped?: DragEvent) {

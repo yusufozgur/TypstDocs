@@ -2,6 +2,7 @@ import { dropCursor } from '@tiptap/pm/dropcursor';
 import type { Node as ProseMirrorNode, Slice } from '@tiptap/pm/model';
 import { Plugin } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
+import type { PanelPlace } from '#lib/document/panels.js';
 
 // Browsers reveal only the types of dragged data until the drop, so this type marks the
 // elements that go between blocks instead of into the text.
@@ -31,6 +32,50 @@ export function draggedBlock(doc: ProseMirrorNode, slice?: Slice) {
 	const block = slice?.content.childCount === 1 ? slice.content.firstChild : null;
 	if (!block?.isBlock || slice?.openStart || slice?.openEnd) return;
 	return doc.type.contentMatch.matchType(block.type) ? block : undefined;
+}
+
+// The index of the panel whose image started the latest drag. ProseMirror drags the whole figure, and
+// clears any data that is added to the event.
+const grabbedPanels = new WeakMap<EditorView, number>();
+
+function grabPanel(view: EditorView, event: DragEvent) {
+	grabbedPanels.delete(view);
+	if (!(event.target instanceof HTMLImageElement)) return;
+	const panel = event.target.closest('.panel');
+	const panels = panel?.closest('[data-kind="figure"]')?.querySelectorAll('.panel');
+	if (panel && panels) grabbedPanels.set(view, [...panels].indexOf(panel));
+}
+
+// Returns the index of the dragged image in its figure, if a figure is dragged by an image.
+export function draggedPanel(view: EditorView) {
+	const block = draggedBlock(view.state.doc, view.dragging?.slice);
+	return block?.type.name === 'figure' ? grabbedPanels.get(view) : undefined;
+}
+
+// Finds where an image dropped on a figure goes, and the line that shows it. The upper and lower
+// edges of a row lead to a new row. A figure without images has no line.
+export function panelPlace(
+	figure: Element,
+	{ clientX: x, clientY: y }: DragEvent
+): { place: PanelPlace; line?: DOMRect } {
+	const rows = [...figure.querySelectorAll('.panels')];
+	const boxes = rows.map((row) => row.getBoundingClientRect());
+	const last = boxes.at(-1);
+	if (!last) return { place: { row: 0 } };
+	const between = (row: number) => {
+		const top = row < boxes.length ? boxes[row].top - 4 : last.bottom + 2;
+		return { place: { row }, line: new DOMRect(last.left, top, last.width, 2) };
+	};
+	const row = boxes.findIndex((box) => y <= box.bottom);
+	if (row < 0) return between(rows.length);
+	const { top, bottom, height } = boxes[row];
+	const edge = Math.min(height / 4, 40);
+	if (y < top + edge) return between(row);
+	if (y > bottom - edge) return between(row + 1);
+	const panels = [...rows[row].children].map((panel) => panel.getBoundingClientRect());
+	const column = panels.filter((box) => (box.left + box.right) / 2 < x).length;
+	const left = column ? panels[column - 1].right + 2 : panels[0].left - 4;
+	return { place: { row, column }, line: new DOMRect(left, top, 2, height) };
 }
 
 // ProseMirror decides at the drop whether to move or copy, by the same key.
@@ -90,7 +135,7 @@ export function showDropTarget() {
 		marked?.classList.add('drop-target');
 	}
 	// Draws over the page, because the editor would redraw a paragraph whose class changed.
-	function draw(view: EditorView, top: number, height: number, name: string) {
+	function draw(view: EditorView, box: DOMRect, name: string) {
 		const parent = view.dom.offsetParent;
 		if (!parent) return;
 		if (!outline) {
@@ -100,11 +145,15 @@ export function showDropTarget() {
 		}
 		outline.className = name;
 		const outer = parent.getBoundingClientRect();
-		const inner = view.dom.getBoundingClientRect();
-		outline.style.left = inner.left - outer.left - parent.clientLeft + 'px';
-		outline.style.top = top - outer.top - parent.clientTop + 'px';
-		outline.style.width = inner.width + 'px';
-		outline.style.height = height + 'px';
+		outline.style.left = box.left - outer.left - parent.clientLeft + 'px';
+		outline.style.top = box.top - outer.top - parent.clientTop + 'px';
+		outline.style.width = box.width + 'px';
+		outline.style.height = box.height + 'px';
+	}
+	// Draws across the column of text.
+	function drawAcross(view: EditorView, top: number, height: number, name: string) {
+		const { left, width } = view.dom.getBoundingClientRect();
+		draw(view, new DOMRect(left, top, width, height), name);
 	}
 	function clear() {
 		mark();
@@ -125,20 +174,33 @@ export function showDropTarget() {
 			},
 			props: {
 				handleDOMEvents: {
+					dragstart(view, event) {
+						grabPanel(view, event);
+						return false;
+					},
 					dragover(view, event) {
 						const types = event.dataTransfer?.types ?? [];
 						const over = event.target instanceof Element ? event.target : undefined;
+						const figure = over?.closest('[data-kind="figure"]');
+						if (figure && view.editable && draggedPanel(view) !== undefined) {
+							const { line } = panelPlace(figure, event);
+							if (line) draw(view, line, 'drop-cursor');
+							else clear();
+							mark(line ? undefined : figure);
+							event.stopImmediatePropagation();
+							return false;
+						}
 						// Browsers also announce a file for a picture that is dragged inside the page.
 						const outside = types.includes('Files') && !view.dragging;
 						const between =
 							types.includes(betweenBlocks) ||
-							(outside && !over?.closest('[data-kind="figure"]')) ||
+							(outside && !figure) ||
 							!!draggedBlock(view.state.doc, view.dragging?.slice);
 						if (between && view.editable) {
 							const y = event.clientY;
 							const empty = types.includes(intoEmptyLines) ? emptyLine(view, y) : undefined;
-							if (empty) draw(view, empty.box.top, empty.box.height, 'drop-target');
-							else draw(view, nearestBoundary(view, y).y - 1, 2, 'drop-cursor');
+							if (empty) drawAcross(view, empty.box.top, empty.box.height, 'drop-target');
+							else drawAcross(view, nearestBoundary(view, y).y - 1, 2, 'drop-cursor');
 							// Keeps the plugin below from also showing a cursor in the text.
 							event.stopImmediatePropagation();
 						}

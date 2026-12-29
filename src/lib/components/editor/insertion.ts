@@ -4,9 +4,17 @@ import { Fragment, Slice, type Node } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import { dropPoint } from '@tiptap/pm/transform';
 import { blocks, singletons } from '#lib/document/academic.js';
-import { addPanel, panelRows } from '#lib/document/panels.js';
-import type { Panel } from '#lib/document/typdoc.generated.js';
-import { draggedBlock, emptyLine, nearestBoundary, textKinds } from './drop-cursor.js';
+import { plainText } from '#lib/document/linked-text.js';
+import { addPanel, panelRows, placePanel, removePanel } from '#lib/document/panels.js';
+import type { LinkedText, Panel } from '#lib/document/typdoc.generated.js';
+import {
+	draggedBlock,
+	draggedPanel,
+	emptyLine,
+	nearestBoundary,
+	panelPlace,
+	textKinds
+} from './drop-cursor.js';
 import { listSections } from './extensions.js';
 
 // The attribute that holds the value of each inline element.
@@ -188,6 +196,57 @@ export function placeImages(editor: Editor, images: string[], place: ImagePlace,
 	editor.view.focus();
 }
 
+// ProseMirror records the dragged node only if it was not selected.
+function dragSource({ view, state }: Editor) {
+	return (view.dragging as { node?: NodeSelection } | null)?.node ?? state.selection;
+}
+
+function isReferenced(doc: Node, id: unknown) {
+	let found = false;
+	doc.descendants((node) => {
+		if (node.type.name === 'crossReference' && node.attrs.target === id) found = true;
+		return !found;
+	});
+	return found;
+}
+
+// Moves or copies an image to where it was dropped on a figure. Dropped elsewhere, it takes its
+// whole figure along.
+export function dropPanel(editor: Editor, event: DragEvent, move: boolean) {
+	const { state, view } = editor;
+	const index = draggedPanel(view);
+	const target = blockAt(editor, event, 'figure');
+	if (index === undefined || !target) return false;
+	event.preventDefault();
+	const { from } = dragSource(editor);
+	const figure = state.doc.nodeAt(from);
+	const panels = figure?.attrs.panels as Panel[] | undefined;
+	if (figure?.type.name !== 'figure' || !panels?.[index]) return true;
+	const { place } = panelPlace(target.dom, event);
+	const own = from === target.position;
+	const before = target.node.attrs.panels as Panel[];
+	const after = placePanel(before, panels[index], place, own && move ? index : undefined);
+	if (JSON.stringify(after) === JSON.stringify(before)) return true;
+	const tr = closeHistory(state.tr);
+	let { position } = target;
+	tr.setNodeMarkup(position, undefined, { ...target.node.attrs, panels: after });
+	if (move && !own) {
+		const rest = removePanel(panels, index);
+		const { id, caption } = figure.attrs;
+		// An empty figure stays if removing it would lose its caption or break a reference.
+		if (rest.length || plainText(caption as LinkedText).trim() || isReferenced(state.doc, id))
+			tr.setNodeMarkup(from, undefined, { ...figure.attrs, panels: rest });
+		else {
+			tr.delete(from, from + figure.nodeSize);
+			if (from < position) position -= figure.nodeSize;
+		}
+	}
+	tr.setSelection(NodeSelection.create(tr.doc, position));
+	view.focus();
+	view.dispatch(tr.setMeta('uiEvent', 'drop'));
+	return true;
+}
+
 // Moves or copies a block of the manuscript to the boundary nearest to the pointer.
 export function dropBlock(editor: Editor, event: DragEvent, slice: Slice, move: boolean) {
 	const { state, view } = editor;
@@ -197,9 +256,7 @@ export function dropBlock(editor: Editor, event: DragEvent, slice: Slice, move: 
 	const { position } = nearestBoundary(view, event.clientY);
 	const tr = closeHistory(state.tr);
 	if (move) {
-		// ProseMirror records the dragged node only if it was not selected.
-		const { node } = view.dragging as { node?: NodeSelection };
-		const source = node ?? state.selection;
+		const source = dragSource(editor);
 		if (position === source.from || position === source.to) return true;
 		source.replace(tr);
 	}

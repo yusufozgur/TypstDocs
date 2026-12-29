@@ -137,7 +137,7 @@
 					<img
 						{@attach showImage(resolve(panel.src))}
 						alt={panel.src}
-						title="Click to enlarge"
+						title={writable ? 'Click to enlarge, drag to move' : 'Click to enlarge'}
 						onload={() => (missing = { ...missing, [panel.src]: undefined })}
 						onerror={() => void search(panel.src)}
 						onclick={(event) => viewImage(event.currentTarget.src, panel.src)}
