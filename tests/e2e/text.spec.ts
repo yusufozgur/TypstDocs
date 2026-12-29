@@ -837,3 +837,27 @@ for (const split of ['Enter', 'an element'])
 			await rm(path, { force: true });
 		}
 	});
+
+test('inserts elements after selected text or a selected figure', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await body.click();
+		await page.keyboard.type('one two');
+		await page.keyboard.press('Control+Shift+ArrowLeft');
+		await page.getByRole('button', { name: 'Footnote', exact: true }).click();
+		await expect(body.locator('p').first().locator('[data-kind="footnote"]')).toHaveCount(1);
+		await expect(body.locator('p').first()).toContainText('one two');
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Figure', exact: true }).click();
+		const figure = body.locator('[data-kind="figure"]');
+		await expect(figure).toHaveClass(/ProseMirror-selectednode/);
+		await page.getByRole('button', { name: 'Insert table', exact: true }).click();
+		await expect(body.locator('table')).toHaveCount(1);
+		await expect(figure).toHaveCount(1);
+	} finally {
+		await rm(path, { force: true });
+	}
+});

@@ -12,6 +12,7 @@ import {
 	toggleHeaderRow
 } from '@tiptap/pm/tables';
 import { NodeSelection, Selection, TextSelection, type Command } from '@tiptap/pm/state';
+import { leaveSelection } from './insertion.js';
 import { moveLines } from './move-lines.js';
 
 export function run(editor: Editor, command: Command) {
@@ -101,6 +102,7 @@ export function insertTable(editor: Editor) {
 	const { table, tableRow, tableHeader, tableCell } = editor.schema.nodes;
 	const row = (type: typeof tableCell) =>
 		tableRow.create(null, [type.createAndFill()!, type.createAndFill()!]);
+	leaveSelection(editor);
 	editor.commands.insertContent(table.create(null, [row(tableHeader), row(tableCell)]));
 }
 

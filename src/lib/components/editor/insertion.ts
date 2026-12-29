@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
 import { Fragment, Slice, type Node } from '@tiptap/pm/model';
-import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import { dropPoint } from '@tiptap/pm/transform';
 import { blocks, singletons } from '#lib/document/academic.js';
 import { plainText } from '#lib/document/linked-text.js';
@@ -53,10 +53,14 @@ function placeReferences(editor: Editor, near: number, files: string[] = []) {
 	editor.view.focus();
 }
 
-// Inserting must not replace a selected element.
-function leaveSelectedNode(editor: Editor) {
+// Inserting must not replace a selected element or selected text.
+export function leaveSelection(editor: Editor) {
 	const { selection, schema, tr } = editor.state;
-	if (!(selection instanceof NodeSelection)) return;
+	if (selection.empty) return;
+	if (!(selection instanceof NodeSelection)) {
+		editor.view.dispatch(tr.setSelection(Selection.near(selection.$to, -1)));
+		return;
+	}
 	const after = selection.to;
 	if (selection.node.isBlock) {
 		editor.view.dispatch(tr.insert(after, schema.nodes.paragraph.create()));
@@ -97,7 +101,9 @@ export function insertElement(editor: Editor, name: string, value?: string) {
 	if (name === 'bibliography') return placeReferences(editor, selection.to);
 	if (name === 'crossReference' && !listSections(doc).some(({ id }) => id === value)) return;
 	if (singletons.includes(name) && doc.children.some((node) => node.type.name === name)) return;
-	leaveSelectedNode(editor);
+	// These change the blocks of the selected text.
+	const changes = /^(paragraph|h\d)$/.test(name);
+	if (!changes || editor.state.selection instanceof NodeSelection) leaveSelection(editor);
 	if (name === 'paragraph') editor.chain().focus().setParagraph().run();
 	else if (name === 'h1' || name === 'h2' || name === 'h3')
 		editor
