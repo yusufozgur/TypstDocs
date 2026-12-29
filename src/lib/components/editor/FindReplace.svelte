@@ -2,7 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import type { Editor } from '@tiptap/core';
 	import type { Node } from '@tiptap/pm/model';
-	import { findMatches, highlightKey } from './find.js';
+	import { findMatches, highlightKey, replaceMatch } from './find.js';
 
 	let {
 		editor,
@@ -68,8 +68,7 @@
 		const targets = all ? matches : [current];
 		const after = current.from + replacement.length;
 		const transaction = editor.state.tr;
-		for (const range of targets.toReversed())
-			transaction.insertText(replacement, range.from, range.to);
+		for (const range of targets.toReversed()) replaceMatch(transaction, range, replacement);
 		editor.view.dispatch(transaction);
 		message = 'Replaced ' + targets.length;
 		if (all) return;

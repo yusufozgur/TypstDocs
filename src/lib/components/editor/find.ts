@@ -1,5 +1,5 @@
 import type { Node } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 export type Match = { from: number; to: number };
@@ -29,6 +29,16 @@ export function findMatches(document: Node, query: string) {
 		return false;
 	});
 	return matches;
+}
+
+// Puts other text in place of a match. It keeps the formatting of the first letter and all comments.
+export function replaceMatch(tr: Transaction, { from, to }: Match, text: string) {
+	if (!text) return tr.delete(from, to);
+	let marks = tr.doc.nodeAt(from)!.marks;
+	tr.doc.nodesBetween(from, to, (node) => {
+		for (const mark of node.marks) if (mark.type.name === 'comment') marks = mark.addToSet(marks);
+	});
+	return tr.replaceWith(from, to, tr.doc.type.schema.text(text, marks));
 }
 
 export const highlightKey = new PluginKey<DecorationSet>('find');
