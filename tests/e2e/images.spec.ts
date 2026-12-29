@@ -237,6 +237,19 @@ test('makes the images of a figure equally wide and resizes them together', asyn
 	await expect.poll(widths).toEqual([50, 50, 50, 50]);
 });
 
+test('fits a single image to the text width', async ({ page }) => {
+	const path = folder + '/paper.typdoc';
+	await writeFile(folder + '/a.svg', svg(5));
+	await writeFile(path, manuscript('a.svg').replace('"width":100', '"width":40'));
+	await page.goto('/?open=' + path);
+	const figure = page.getByLabel('Manuscript body').locator('figure');
+	const fit = figure.getByRole('button', { name: 'Fit the image to the text width' });
+	await expect(figure.locator('.panel')).toHaveAttribute('style', /--width: ?40/);
+	await fit.click();
+	await expect(figure.locator('.panel')).toHaveAttribute('style', /--width: ?100/);
+	await expect(fit).toBeDisabled();
+});
+
 test('keeps the caption of a figure whose last image moves away', async ({ page }) => {
 	const path = folder + '/paper.typdoc';
 	for (const name of ['a.svg', 'b.svg']) await writeFile(folder + '/' + name, svg(5));

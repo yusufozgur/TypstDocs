@@ -241,11 +241,13 @@
 				↗
 			</button>
 			{#if panels.length}{@render addRow('↵+')}{/if}
-			{#if panels.length > 1}
+			{#if panels.length}
+				{@const label =
+					panels.length > 1 ? 'Make all images equally wide' : 'Fit the image to the text width'}
 				<button
 					type="button"
-					title="Make all images equally wide, to fill the text width"
-					aria-label="Make all images equally wide"
+					title={panels.length > 1 ? label + ', to fill the text width' : label}
+					aria-label={label}
 					disabled={equal}
 					onclick={() => update({ panels: resizeAll(panels) })}
 				>
