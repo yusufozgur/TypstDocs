@@ -16,6 +16,7 @@ import { tableEditing } from '@tiptap/pm/tables';
 import { showDropTarget } from './drop-cursor.js';
 import { formatNumber } from './heading-numbers.svelte.js';
 import { highlightBroken } from './broken-references.js';
+import { lostName, rememberLostNames } from './lost-names.js';
 import { suggestEquations } from './typed-equation.js';
 import { showCitationNames } from './citation-names.js';
 import { showSelectedItems } from './selected-items.js';
@@ -26,9 +27,35 @@ import { preparePaste } from './clipboard.js';
 import { structureShortcuts } from './structure-commands.js';
 import { history, undo, redo } from '@tiptap/pm/history';
 
+// The elements that a cross-reference can point to. An empty heading has nothing to show.
+function listTargets(doc: Node, sections = listSections(doc)) {
+	return sections.filter(
+		({ id, kind, position }) =>
+			id && !(kind === 'heading' && isEmptyHeading(doc.nodeAt(position - 1)!))
+	);
+}
+
+// Returns a function that gives the text of a cross-reference to an id.
+function referenceTexts(doc: Node, sections?: Section[]) {
+	const titles = new Map(listTargets(doc, sections).map(({ id, title }) => [id, title]));
+	return (id: string) => {
+		const lost = lostName(id);
+		return '[' + (titles.get(id) ?? (lost ? 'Missing: ' + lost : 'Missing reference')) + ']';
+	};
+}
+
+function nameTargets(doc: Node) {
+	return new Map(
+		listTargets(doc).map(({ id, title, detail }) => {
+			const name = title + (detail ? ': ' + detail : '');
+			return [id, name.length > 60 ? name.slice(0, 59) + '…' : name];
+		})
+	);
+}
+
 function numberDecorations(doc: Node) {
 	const sections = listSections(doc);
-	const titles = new Map(sections.map(({ id, title }) => [id, title]));
+	const textOf = referenceTexts(doc, sections);
 	const references: { pos: number; node: Node }[] = [];
 	doc.descendants((node, pos) => {
 		if (node.type.name === 'crossReference') references.push({ pos, node });
@@ -52,8 +79,7 @@ function numberDecorations(doc: Node) {
 		...placeCursors(doc),
 		...references.map(({ pos, node }) =>
 			Decoration.node(pos, pos + node.nodeSize, {
-				'data-reference-title':
-					'[' + (titles.get(String(node.attrs.target)) ?? 'Missing reference') + ']'
+				'data-reference-title': textOf(String(node.attrs.target))
 			})
 		)
 	]);
@@ -93,6 +119,8 @@ export const editing = Extension.create({
 			history(),
 			tableEditing(),
 			highlightMatches(),
+			// The plugins below show these names.
+			rememberLostNames(nameTargets),
 			highlightBroken(),
 			showCitationNames(),
 			showSelectedItems(),
@@ -238,7 +266,7 @@ export type Use = { position: number; before: string; mark: string; after: strin
 // Groups citations and cross-references by citation key or target.
 export function listUses(doc: Node) {
 	const uses: Record<string, Use[]> = Object.create(null) as Record<string, Use[]>;
-	const titles = new Map(listSections(doc).map(({ id, title }) => [id, title]));
+	const textOf = referenceTexts(doc);
 	doc.descendants((node, position, parent) => {
 		const citation = node.type.name === 'citation';
 		if (!parent || (!citation && node.type.name !== 'crossReference')) return;
@@ -249,9 +277,7 @@ export function listUses(doc: Node) {
 		(uses[target] ??= []).push({
 			position,
 			before: (start > 40 ? '…' : '') + read(Math.max(0, start - 40), start),
-			mark: citation
-				? citationText(node.attrs as Citation)
-				: '[' + (titles.get(target) ?? 'Missing reference') + ']',
+			mark: citation ? citationText(node.attrs as Citation) : textOf(target),
 			after: read(start + 1, Math.min(end, start + 31)) + (end > start + 31 ? '…' : '')
 		});
 	});

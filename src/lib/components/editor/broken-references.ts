@@ -1,6 +1,7 @@
 import type { Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { lostName } from './lost-names.js';
 import { isEmptyHeading, referenceable } from '#lib/document/academic.js';
 
 // The citation keys that exist, or undefined while they are unknown.
@@ -29,8 +30,11 @@ export function findBroken(doc: Node, keys: Keys) {
 }
 
 export function explainBroken(node: Node) {
-	return node.type.name === 'citation'
-		? 'The BibTeX files of this manuscript have no entry “' + String(node.attrs.key) + '”.'
+	if (node.type.name === 'citation')
+		return 'The BibTeX files of this manuscript have no entry “' + String(node.attrs.key) + '”.';
+	const name = lostName(node.attrs.target);
+	return name
+		? 'This pointed to “' + name + '”, which is gone or empty.'
 		: 'The section, figure, table or equation this pointed to is gone or empty.';
 }
 

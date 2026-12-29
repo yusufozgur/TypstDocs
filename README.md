@@ -142,7 +142,8 @@ Source to "GitHub Actions".
   update when the document changes.
 - See where each source, figure or section is cited.
 - The status bar warns about citations and cross-references that point to nothing.
-  Click the warning to list them, go to each one and choose a replacement.
+  Click the warning to list them, go to each one and choose a replacement. They show
+  the name of what they pointed to, if it disappeared in the same browser.
 - References to a section still work after it is cut and pasted elsewhere.
 
 **Export**
