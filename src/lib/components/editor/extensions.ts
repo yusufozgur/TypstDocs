@@ -17,6 +17,7 @@ import { formatNumber } from './heading-numbers.svelte.js';
 import { highlightBroken } from './broken-references.js';
 import { suggestEquations } from './typed-equation.js';
 import { showCitationNames } from './citation-names.js';
+import { showSelectedItems } from './selected-items.js';
 import { enclosing } from './enclose.js';
 import { highlightMatches } from './find.js';
 import { foldSections } from './folding.js';
@@ -93,6 +94,7 @@ export const editing = Extension.create({
 			highlightMatches(),
 			highlightBroken(),
 			showCitationNames(),
+			showSelectedItems(),
 			suggestEquations(),
 			foldSections(),
 			...showDropTarget(),

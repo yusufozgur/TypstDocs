@@ -76,6 +76,16 @@
 	.sheet :global(.ProseMirror-selectednode) {
 		outline: 2px solid var(--accent);
 	}
+	/* Tints the item over its own background, and outlines it because images cover the tint. The text
+	   inside would otherwise be tinted twice. */
+	.sheet :global(.tiptap .in-selection.in-selection[data-kind]) {
+		--tint: color-mix(in srgb, Highlight 40%, transparent);
+		background-image: linear-gradient(var(--tint), var(--tint));
+		outline: 2px solid Highlight;
+	}
+	.sheet :global(.tiptap .in-selection *::selection) {
+		background: transparent;
+	}
 	.sheet :global([data-kind] img) {
 		margin: auto;
 		max-width: 100%;

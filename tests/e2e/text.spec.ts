@@ -700,6 +700,62 @@ test('changes the text of a link, and gives a new link its text', async ({ page 
 	}
 });
 
+test('marks citations, equations and figures inside selected text', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const words = (text: string) => ({ type: 'text', text });
+	const citation = { type: 'citation', attrs: { key: 'key', form: 'prose', supplement: '' } };
+	const equation = { type: 'inlineEquation', attrs: { source: 'x^2' } };
+	const panels = [{ src: 'docs/typstdocs-preview.png', width: 40, breakBefore: false }];
+	const manuscript = {
+		schemaVersion: 9,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 12 } },
+		content: {
+			type: 'doc',
+			content: [
+				{
+					type: 'paragraph',
+					content: [words('One '), citation, words(' two '), equation, words(' three')]
+				},
+				{ type: 'figure', attrs: { id: 'f', caption: [words('Caption')], panels } },
+				{ type: 'paragraph', content: [words('End')] }
+			]
+		}
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		const marked = body.locator('.in-selection');
+		const kinds = () =>
+			marked.evaluateAll((items: HTMLElement[]) => items.map((item) => item.dataset.kind));
+		await expect(body.getByAltText('x^2')).toBeVisible();
+		const line = (await body.locator('p').first().boundingBox())!;
+		const item = (await body.locator('[data-kind="citation"]').boundingBox())!;
+		const figure = (await body.locator('figure').boundingBox())!;
+		const last = (await body.getByText('End').boundingBox())!;
+		const y = line.y + line.height / 2;
+		await page.mouse.move(line.x + 2, y);
+		await page.mouse.down();
+		await page.mouse.move(item.x + item.width + 8, y, { steps: 5 });
+		await expect.poll(kinds).toEqual(['citation']);
+		await page.mouse.move(figure.x + 200, last.y + last.height / 2, { steps: 10 });
+		await expect.poll(kinds).toEqual(['citation', 'inlineEquation', 'figure']);
+		await page.mouse.up();
+		// The marks only show the selection, which still covers the text.
+		expect(await page.evaluate(() => getSelection()?.toString())).toContain('three');
+		await page.keyboard.press('ArrowLeft');
+		await expect(marked).toHaveCount(0);
+		await page.keyboard.press('Control+a');
+		await expect.poll(kinds).toEqual(['citation', 'inlineEquation', 'figure']);
+		// A selected element has its own outline.
+		await body.locator('[data-kind="citation"]').click();
+		await expect(marked).toHaveCount(0);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('encloses selected text in brackets, also in captions and equations', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
