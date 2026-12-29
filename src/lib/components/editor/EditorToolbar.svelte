@@ -198,7 +198,7 @@
 								}}
 							/>
 						{/if}
-						<ToolbarControl label="Inline math" symbol="Σ" onclick={insertMath} />
+						<ToolbarControl label="Inline math" shortcut="$$" symbol="Σ" onclick={insertMath} />
 					</div>
 					<div class="group">
 						<ToolbarControl

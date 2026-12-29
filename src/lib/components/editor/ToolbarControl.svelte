@@ -21,7 +21,7 @@
 		onchange
 	}: {
 		label: string;
-		// Such as Mod+B, where Mod is Command on a Mac and Ctrl elsewhere.
+		// Such as Mod+B, where Mod is Command on a Mac and Ctrl elsewhere, or text to type.
 		shortcut?: string;
 		icon?: IconName;
 		modes?: { icon: IconName; current: boolean }[];

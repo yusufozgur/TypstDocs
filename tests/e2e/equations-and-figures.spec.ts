@@ -39,6 +39,44 @@ test('keeps the scroll position when the first click is on an equation', async (
 	}
 });
 
+test('turns two dollar signs into an inline equation', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await body.click();
+		await page.keyboard.type('It costs $5, so $$');
+		const math = page.getByLabel('Typst math');
+		await expect(math).toBeFocused();
+		await page.keyboard.type('a + b');
+		await expect(math).toHaveValue('a + b');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type(' holds');
+		const line = body.locator('p').first();
+		await expect(line.locator('[data-kind="inlineEquation"]')).toHaveCount(1);
+		await expect(line).toHaveText('It costs $5, so  holds');
+		const saved = () => readFile(path, 'utf8');
+		await expect.poll(saved).toContain('"source": "a + b"');
+
+		// Undo brings the dollar signs back.
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('$$');
+		await expect(math).toBeFocused();
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Control+z');
+		await expect(body.locator('p').nth(1)).toHaveText('$$');
+
+		// Code keeps its dollar signs.
+		await page.getByRole('button', { name: 'Code block', exact: true }).click();
+		await page.keyboard.type(' $$');
+		await expect(body.locator('pre')).toHaveText('$$ $$');
+		await expect(math).toHaveCount(0);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('shows the cursor beside an inline equation', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {

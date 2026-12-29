@@ -16,6 +16,7 @@
 		imagePlace,
 		insertElement,
 		placeImages,
+		typeEquation,
 		type ImagePlace
 	} from './insertion.js';
 	import { carriedImages, storeImage } from './images.js';
@@ -146,6 +147,11 @@
 				editable,
 				editorProps: {
 					handleDrop: (_view, event, slice, moved) => drop(event, slice, moved),
+					handleTextInput: (_view, _from, _to, text) => {
+						if (!editor || !typeEquation(editor, text)) return false;
+						void editEquation();
+						return true;
+					},
 					handlePaste: (_view, event) => receiveImages(event.clipboardData),
 					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }
 				},
