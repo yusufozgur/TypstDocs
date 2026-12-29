@@ -273,3 +273,38 @@ test('edits and saves where the browser offers no random UUIDs, as over plain HT
 		await rm(path, { force: true });
 	}
 });
+
+test('saves when the app goes to the background and shows changes when it returns', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const show = (state: string) =>
+		page.evaluate((state) => {
+			Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+			document.dispatchEvent(new Event('visibilitychange'));
+		}, state);
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		// The usual save after a pause never comes.
+		await page.clock.install();
+		await page.clock.pauseAt(Date.now() + 1000);
+		await page.keyboard.type('Typed last');
+		await expect(page.getByRole('status')).toHaveText('Unsaved');
+		await show('hidden');
+		await expect.poll(() => readFile(path, 'utf8')).toContain('Typed last');
+		await expect(page.getByRole('status')).toHaveText('Saved');
+
+		await writeFile(
+			path,
+			(await readFile(path, 'utf8')).replace('Typed last', 'Changed elsewhere')
+		);
+		await show('visible');
+		await expect(body).toContainText('Changed elsewhere');
+	} finally {
+		await rm(path, { force: true });
+	}
+});

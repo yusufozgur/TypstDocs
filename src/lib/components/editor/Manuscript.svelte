@@ -506,6 +506,12 @@
 			editor?.destroy();
 		};
 	});
+	// Another program may have changed the files in the meantime.
+	function recheck() {
+		void citationKeys.recheck();
+		void bibSources.recheck();
+		void session.recheck();
+	}
 	function shortcut(event: KeyboardEvent) {
 		if (!active || !(event.ctrlKey || event.metaKey)) return;
 		const key = event.key.toLowerCase();
@@ -531,17 +537,20 @@
 </script>
 
 <svelte:window
-	onfocus={() => {
-		void citationKeys.recheck();
-		void bibSources.recheck();
-		void session.recheck();
-	}}
+	onfocus={recheck}
 	onkeydown={shortcut}
 	onbeforeunload={(event: BeforeUnloadEvent) => {
 		if (session.dirty || bibSources.dirty) event.preventDefault();
 	}}
 	onpagehide={() => session.pageHide()}
 	onpageshow={(event: PageTransitionEvent) => session.pageShow(event)}
+/>
+<!-- Phones can end an app in the background without telling it, and do not always report the focus. -->
+<svelte:document
+	onvisibilitychange={() => {
+		if (document.visibilityState === 'visible') recheck();
+		else if (session.dirty) void session.save();
+	}}
 />
 {#snippet repair()}
 	{#if chosenBroken}
