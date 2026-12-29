@@ -5,6 +5,8 @@ import {
 	referenceable,
 	type Citation
 } from '#lib/document/academic.js';
+import { plainText } from '#lib/document/linked-text.js';
+import type { LinkedText } from '#lib/document/typdoc.generated.js';
 import { Extension } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state';
@@ -42,6 +44,7 @@ function numberDecorations(doc: Node) {
 				'data-letters': formatNumber(counts!, 'letters')
 			});
 		}),
+		...placeCursors(doc),
 		...references.map(({ pos, node }) =>
 			Decoration.node(pos, pos + node.nodeSize, {
 				'data-reference-title':
@@ -49,6 +52,24 @@ function numberDecorations(doc: Node) {
 			})
 		)
 	]);
+}
+
+// Browsers attach the cursor to the last text inside the item before it, which has another size or
+// height. An invisible character after each equation, citation or other inline item gives the
+// cursor text of the paragraph instead.
+function cursorPlace() {
+	const place = document.createElement('span');
+	// This character has no width and, unlike a zero-width space, does not allow a line break.
+	place.textContent = '\u2060';
+	return place;
+}
+function placeCursors(doc: Node) {
+	const places: Decoration[] = [];
+	doc.descendants((node, pos) => {
+		if (node.isInline && node.isAtom && !node.isText && node.type.name !== 'hardBreak')
+			places.push(Decoration.widget(pos + 1, cursorPlace, { side: -1, key: 'cursor-place' }));
+	});
+	return places;
 }
 
 // Text typed while a reference, citation or other inline item is selected goes after it. By default
@@ -174,13 +195,14 @@ export function listSections(doc: Node) {
 			sections.push({ id, kind, level, title, counts: headings, position: pos + 1 });
 		} else if (Object.hasOwn(numbered, kind)) {
 			const { label, detail } = numbered[kind];
+			const value = node.attrs[detail] as string | LinkedText | undefined;
 			counts[kind] = (counts[kind] ?? 0) + 1;
 			sections.push({
 				id,
 				kind,
 				level: level + 1,
 				title: label + ' ' + counts[kind],
-				detail: String(node.attrs[detail] ?? ''),
+				detail: typeof value === 'string' ? value : plainText(value ?? []),
 				position: pos
 			});
 		} else if (kind === 'abstract') {

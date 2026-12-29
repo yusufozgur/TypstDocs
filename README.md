@@ -109,8 +109,9 @@ Source to "GitHub Actions".
 **Writing**
 
 - Edit the paper as a formatted page, with headings, lists, block quotes, code
-  blocks and footnotes.
-- Link text to web and email addresses with Ctrl+K.
+  blocks and footnotes. Click a footnote to change it.
+- Link text to web and email addresses with Ctrl+K, also in captions, footnotes and
+  author names.
 - Drag figures, tables, equations and reference lists into place.
 - Move a line or the selected lines with Alt+↑ and Alt+↓.
 - Paste images with Ctrl+V, or drop them from other programs. They are saved

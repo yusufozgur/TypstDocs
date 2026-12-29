@@ -8,7 +8,7 @@ function manuscript(image: string, bib: string) {
 	document.content.content = [
 		{
 			type: 'figure',
-			attrs: { id: 'a', caption: '', panels: [{ src: image, width: 100, breakBefore: false }] }
+			attrs: { id: 'a', caption: [], panels: [{ src: image, width: 100, breakBefore: false }] }
 		},
 		{ type: 'bibliography', attrs: { files: [bib] } }
 	];

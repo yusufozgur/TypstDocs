@@ -1,0 +1,37 @@
+import { getSchema } from '@tiptap/core';
+import Document from '@tiptap/extension-document';
+import Paragraph from '@tiptap/extension-paragraph';
+import Text from '@tiptap/extension-text';
+import { Fragment, Slice, type Node } from '@tiptap/pm/model';
+import { link } from '#lib/document/academic.js';
+import type { LinkedText } from '#lib/document/typdoc.generated.js';
+
+const schemaOf = (content: string) =>
+	getSchema([
+		Document.extend({ content }),
+		// The page styles its own paragraphs.
+		Paragraph.extend({ renderHTML: () => ['div', 0] }),
+		Text,
+		link
+	]);
+const schemas = { one: schemaOf('paragraph'), many: schemaOf('paragraph+') };
+
+export function documentOf(lines: LinkedText[], multiple: boolean) {
+	const content = (lines.length ? lines : [[]]).map((content) => ({ type: 'paragraph', content }));
+	return schemas[multiple ? 'many' : 'one'].nodeFromJSON({ type: 'doc', content });
+}
+
+export function linesOf(document: Node): LinkedText[] {
+	return document.children.map((line) => (line.content.toJSON() ?? []) as LinkedText);
+}
+
+// Joins pasted lines, for a field that has only one.
+export function joinLines(slice: Slice) {
+	const parts: Node[] = [];
+	slice.content.descendants((node) => {
+		if (node.isTextblock && parts.length) parts.push(node.type.schema.text(' '));
+		const text = node.text?.replaceAll(/\s*[\r\n\t]+\s*/g, ' ');
+		if (text) parts.push(node.type.schema.text(text, node.marks));
+	});
+	return new Slice(Fragment.fromArray(parts), 0, 0);
+}

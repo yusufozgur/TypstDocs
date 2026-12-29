@@ -27,6 +27,7 @@
 		inTable,
 		linked,
 		insertMath,
+		insertFootnote,
 		insertLink,
 		toggleFind,
 		togglePreview
@@ -39,6 +40,7 @@
 		inTable: boolean;
 		linked: boolean;
 		insertMath: () => void;
+		insertFootnote: () => void;
 		insertLink: () => void;
 		toggleFind: () => void;
 		togglePreview: () => void;
@@ -210,6 +212,7 @@
 							/>
 						{/if}
 						<ToolbarControl label="Inline math" shortcut="$$" symbol="Σ" onclick={insertMath} />
+						<ToolbarControl label="Insert footnote" icon="footnote" onclick={insertFootnote} />
 					</div>
 					<div class="group">
 						<ToolbarControl

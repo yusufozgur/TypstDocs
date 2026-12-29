@@ -7,6 +7,7 @@
 	import { beside, relativeTo } from '#lib/paths.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
+	import type { LinkedText } from '#lib/document/typdoc.generated.js';
 	import { relocate as relocateDocument } from '#lib/document/relocate.js';
 	import { editing, listSections, listUses, styles, type Section, type Use } from './extensions.js';
 	import { changedAuthors } from './authors-history.js';
@@ -32,6 +33,7 @@
 	import { CitationKeys } from './citation-keys.svelte.js';
 	import CitationEditor from './CitationEditor.svelte';
 	import SideCard from './SideCard.svelte';
+	import FootnoteEditor from './FootnoteEditor.svelte';
 	import EquationEditor from './EquationEditor.svelte';
 	import EditorToolbar from './EditorToolbar.svelte';
 	import { BibSources } from './bib-sources.svelte.js';
@@ -46,7 +48,7 @@
 	import FindReplace from './FindReplace.svelte';
 	import { countDocument, countSelection, type Counts } from './counts.js';
 	import LinkEditor from './LinkEditor.svelte';
-	import { canLink, linkAt, removeLink, setLink } from './links.js';
+	import { canLink, linkAt, newLink, removeLink, setLink, setLinkText } from './links.js';
 	import MarginComments from './MarginComments.svelte';
 	import type Comments from './Comments.svelte';
 	import { commentView } from './comment-view.svelte.js';
@@ -121,9 +123,7 @@
 	const current = $derived(focused || (range ? commentAt(range) : ''));
 	// Whether the author is entering the address of a new link.
 	let linking = $state(false);
-	const link = $derived(
-		range && (linkAt(range) ?? (linking ? { from: range.from, href: '' } : undefined))
-	);
+	const link = $derived(range && (linkAt(range) ?? (linking ? newLink(range) : undefined)));
 	let scroll = 0;
 	let imageProblem = $state('');
 
@@ -270,7 +270,10 @@
 	export function insert(name: string, value?: string) {
 		if (!editor || !session.token || publishing.preview) return;
 		insertElement(editor, name, value);
-		if (name === 'equation' || name === 'inlineEquation') void editEquation();
+		// Tiptap moves the focus into the text in the next frame.
+		if (name === 'equation' || name === 'inlineEquation')
+			requestAnimationFrame(() => void editEquation());
+		if (name === 'footnote') requestAnimationFrame(editFootnote);
 	}
 	async function editEquation() {
 		await tick();
@@ -278,17 +281,39 @@
 		if (field instanceof HTMLTextAreaElement) field.select();
 	}
 
+	function editFootnote() {
+		const field = host.closest('.page')?.querySelector('[aria-label="Footnote text"]');
+		if (field instanceof HTMLElement) field.focus();
+	}
+
+	// The caption, footnote or list of authors that was used last on the page. The toolbar takes
+	// the focus from it.
+	let lastField: Element | null = null;
+	$effect(() => {
+		const page = host.closest('.page');
+		const remember = ({ target }: Event) =>
+			(lastField = target instanceof Element ? target.closest('.text-field') : null);
+		page?.addEventListener('focusin', remember);
+		return () => page?.removeEventListener('focusin', remember);
+	});
 	async function insertLink() {
+		if (lastField?.isConnected && !publishing.preview) {
+			lastField.dispatchEvent(new CustomEvent('addlink'));
+			return;
+		}
 		if (!editor || !session.token || publishing.preview || !canLink(editor.state)) return;
 		linking = true;
 		await tick();
 		const field = host.closest('.page')?.querySelector('input[aria-label="Link address"]');
 		if (field instanceof HTMLInputElement) field.select();
 	}
-	function changeLink(href?: string) {
+	function changeLink(href?: string, text?: string) {
 		if (!editor || !session.token) return;
 		linking = false;
-		editor.view.dispatch(href ? setLink(editor.state, href) : removeLink(editor.state));
+		editor.view.dispatch(href ? setLink(editor.state, href, text) : removeLink(editor.state));
+	}
+	function renameLink(text: string) {
+		if (editor && session.token) editor.view.dispatch(setLinkText(editor.state, text));
 	}
 
 	const commenting = {
@@ -521,6 +546,7 @@
 		{inTable}
 		linked={!!link}
 		insertMath={() => insert('inlineEquation')}
+		insertFootnote={() => insert('footnote')}
 		insertLink={() => void insertLink()}
 		toggleFind={() => (findOpen = !findOpen)}
 		{togglePreview}
@@ -579,6 +605,17 @@
 			writable={!!session.token}
 			{update}
 		/>
+	{:else if editor && currentDocument && chosen === 'footnote'}
+		{#key chosenAt}
+			<FootnoteEditor
+				{editor}
+				document={currentDocument}
+				position={chosenAt}
+				note={chosenAttrs.note as LinkedText}
+				writable={!!session.token}
+				{update}
+			/>
+		{/key}
 	{:else if editor && currentDocument && chosen === 'citation'}
 		<CitationEditor
 			{editor}
@@ -601,10 +638,15 @@
 				document={currentDocument}
 				position={link.from}
 				href={link.href}
+				text={link.text}
 				writable={!!session.token}
 				save={changeLink}
-				remove={changeLink}
-				cancel={() => (linking = false)}
+				rename={renameLink}
+				remove={() => changeLink()}
+				leave={() => {
+					linking = false;
+					editor?.view.focus();
+				}}
 			/>
 		{/key}
 	{/if}

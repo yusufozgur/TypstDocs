@@ -6,7 +6,9 @@ import v4 from '../../../schemas/typdoc-v4.schema.json';
 import v5 from '../../../schemas/typdoc-v5.schema.json';
 import v6 from '../../../schemas/typdoc-v6.schema.json';
 import v7 from '../../../schemas/typdoc-v7.schema.json';
-import schema from '../../../schemas/typdoc-v8.schema.json';
+import v8 from '../../../schemas/typdoc-v8.schema.json';
+import schema from '../../../schemas/typdoc-v9.schema.json';
+import { textOf } from './linked-text.js';
 import { validateContent } from './content.js';
 import type { TypDoc } from './typdoc.generated.js';
 
@@ -14,10 +16,14 @@ export type { TypDoc };
 export const schemaVersion = schema.properties.schemaVersion.const as TypDoc['schemaVersion'];
 const ajv = new Ajv({ strict: true, ownProperties: true });
 type Block = TypDoc['content']['content'][number];
+// Before version 9, captions, footnotes and author names were plain strings.
+type PlainDocument = Omit<TypDoc, 'schemaVersion' | 'metadata'> & {
+	metadata: Omit<TypDoc['metadata'], 'authors'> & { authors: string[] };
+};
 // Documents before version 5 kept their BibTeX files outside the content.
-type LegacyDocument = Omit<TypDoc, 'schemaVersion' | 'metadata' | 'content'> & {
+type LegacyDocument = Omit<PlainDocument, 'metadata' | 'content'> & {
 	schemaVersion: 1 | 2 | 3 | 4;
-	metadata: TypDoc['metadata'] & { title?: string };
+	metadata: PlainDocument['metadata'] & { title?: string };
 	bibliographies: string[];
 	content: {
 		type: 'doc';
@@ -28,11 +34,12 @@ const isV1 = ajv.compile<LegacyDocument>(v1);
 const isV2 = ajv.compile<LegacyDocument>(v2);
 const isV3 = ajv.compile<LegacyDocument>(v3);
 const isV4 = ajv.compile<LegacyDocument>(v4);
-const isV5 = ajv.compile<Omit<TypDoc, 'schemaVersion'>>(v5);
+const isV5 = ajv.compile<PlainDocument>(v5);
 // Version 7 added comments.
-const isV6 = ajv.compile<Omit<TypDoc, 'schemaVersion'>>(v6);
+const isV6 = ajv.compile<PlainDocument>(v6);
 // Version 8 added links.
-const isV7 = ajv.compile<Omit<TypDoc, 'schemaVersion'>>(v7);
+const isV7 = ajv.compile<PlainDocument>(v7);
+const isV8 = ajv.compile<PlainDocument>(v8);
 const isDocument = ajv.compile<TypDoc>(schema);
 
 export function validateDocument(value: unknown): TypDoc {
@@ -75,13 +82,28 @@ function addAttributes(node: ContentNode): ContentNode {
 	return { ...node, ...content };
 }
 
+// Captions and footnotes could not contain links before version 9.
+function convertText(node: ContentNode): ContentNode {
+	const content = node.content && { content: node.content.map(convertText) };
+	const key = node.type === 'footnote' ? 'note' : 'caption';
+	const value = (node.attrs as Record<string, unknown> | undefined)?.[key];
+	if (typeof value !== 'string') return { ...node, ...content };
+	return { ...node, attrs: { ...node.attrs, [key]: textOf(value) }, ...content };
+}
+
+function upgrade(document: PlainDocument, content: ContentNode): TypDoc {
+	const authors = document.metadata.authors.map(textOf);
+	const metadata = { ...document.metadata, authors };
+	return validateDocument({ ...document, schemaVersion, metadata, content: convertText(content) });
+}
+
 export function parseDocument(json: string): TypDoc {
 	const raw: unknown = JSON.parse(json);
-	if (isV6(raw) || isV7(raw)) return validateDocument({ ...raw, schemaVersion });
+	if (isV6(raw) || isV7(raw) || isV8(raw)) return upgrade(raw, raw.content);
 	const legacy = isV1(raw) || isV2(raw) || isV3(raw) || isV4(raw);
 	if (!legacy && !isV5(raw)) return validateDocument(raw);
 	const document = legacy ? moveIntoBlocks(raw) : raw;
-	return validateDocument({ ...document, schemaVersion, content: addAttributes(document.content) });
+	return upgrade(document, addAttributes(document.content));
 }
 
 export function serializeDocument(doc: TypDoc): string {

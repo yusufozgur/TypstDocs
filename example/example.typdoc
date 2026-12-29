@@ -1,8 +1,13 @@
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "metadata": {
     "authors": [
-      "You"
+      [
+        {
+          "type": "text",
+          "text": "You"
+        }
+      ]
     ],
     "language": "en"
   },
@@ -154,7 +159,12 @@
               "breakBefore": false
             }
           ],
-          "caption": "This frog was added from the Files pane."
+          "caption": [
+            {
+              "type": "text",
+              "text": "This frog was added from the Files pane."
+            }
+          ]
         }
       },
       {
@@ -366,7 +376,12 @@
         ],
         "attrs": {
           "id": "stock",
-          "caption": "Items in stock."
+          "caption": [
+            {
+              "type": "text",
+              "text": "Items in stock."
+            }
+          ]
         }
       },
       {
@@ -392,7 +407,12 @@
           {
             "type": "footnote",
             "attrs": {
-              "note": "This is an example of a footnote."
+              "note": [
+                {
+                  "type": "text",
+                  "text": "This is an example of a footnote."
+                }
+              ]
             }
           },
           {

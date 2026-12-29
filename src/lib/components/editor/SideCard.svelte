@@ -12,7 +12,7 @@
 		children
 	}: {
 		label: string;
-		editor: Editor;
+		editor: Pick<Editor, 'view'>;
 		document: Node;
 		position: number;
 		children: Snippet;
@@ -69,6 +69,7 @@
 <style>
 	.card {
 		position: absolute;
+		z-index: 1;
 		display: grid;
 		gap: 8px;
 		padding: 8px;
@@ -76,6 +77,7 @@
 		border: 1px solid var(--line);
 		border-radius: 5px;
 		box-shadow: 0 2px 8px #0002;
-		font-size: 12px;
+		font: 12px/1.5 system-ui;
+		text-align: start;
 	}
 </style>

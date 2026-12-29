@@ -5,6 +5,18 @@
  * and run json-schema-to-typescript to regenerate this file.
  */
 
+/**
+ * Text that can contain links. The list is empty if there is no text.
+ */
+export type LinkedText = {
+	type: 'text';
+	text: string;
+	/**
+	 * @minItems 1
+	 * @maxItems 1
+	 */
+	marks?: Link[];
+}[];
 export type Value = string | number | boolean | null | Value[] | Options;
 /**
  * @minItems 1
@@ -42,12 +54,12 @@ export type Inline = (
 )[];
 
 export interface TypDoc {
-	schemaVersion: 8;
+	schemaVersion: 9;
 	metadata: {
 		/**
 		 * @minItems 0
 		 */
-		authors: string[];
+		authors: LinkedText[];
 		language: string;
 	};
 	publication: {
@@ -81,6 +93,15 @@ export interface TypDoc {
 			| CodeBlock
 			| Table
 		)[];
+	};
+}
+/**
+ * A link to a web or email address.
+ */
+export interface Link {
+	type: 'link';
+	attrs: {
+		href: string;
 	};
 }
 export interface Options {
@@ -121,15 +142,6 @@ export interface Heading {
 	};
 	content?: Inline;
 }
-/**
- * A link to a web or email address.
- */
-export interface Link {
-	type: 'link';
-	attrs: {
-		href: string;
-	};
-}
 export interface Citation {
 	type: 'citation';
 	attrs: {
@@ -155,7 +167,7 @@ export interface CrossReference {
 export interface Footnote {
 	type: 'footnote';
 	attrs: {
-		note: string;
+		note: LinkedText;
 	};
 	marks?: Marks;
 }
@@ -204,7 +216,7 @@ export interface Figure {
 	attrs: {
 		id: string;
 		panels: Panel[];
-		caption: string;
+		caption: LinkedText;
 	};
 }
 export interface Panel {
@@ -255,7 +267,7 @@ export interface Table {
 	type: 'table';
 	attrs: {
 		id: string;
-		caption: string;
+		caption: LinkedText;
 	};
 	/**
 	 * @minItems 1

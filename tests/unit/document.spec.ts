@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { parseText, textOf } from '../../src/lib/document/linked-text.js';
 import { createDocument } from '../../src/lib/document/defaults.js';
 import { math, serializeTypst } from '../../src/lib/typst/serialize.js';
 import { templates } from '../../src/lib/typst/templates/index.js';
@@ -10,7 +11,7 @@ import {
 
 test('blank documents are independent and use readable JSON', () => {
 	const doc = createDocument();
-	doc.metadata.authors.push('Ada');
+	doc.metadata.authors.push(textOf('Ada'));
 	expect(createDocument().metadata.authors).toEqual([]);
 	const json = serializeDocument(doc);
 	expect(json).toBe(JSON.stringify(doc, null, 2) + '\n');
@@ -42,7 +43,7 @@ test('round trips Unicode metadata, relative paths, overrides and formatted text
 	expect(parseDocument(serializeDocument(doc))).toEqual(doc);
 });
 
-test.each([0, 9])(
+test.each([0, 10])(
 	'rejects version %i before validating the rest of the document',
 	(schemaVersion) => {
 		expect(() => validateDocument({ schemaVersion })).toThrow(
@@ -113,13 +114,13 @@ test.each([
 ])('moves version 4 authors and BibTeX files into blocks %#', (before, after) => {
 	const doc = parseDocument(version4(before));
 	expect(doc.content.content).toEqual(after);
-	expect(doc.metadata.authors).toEqual(['Ada']);
+	expect(doc.metadata.authors).toEqual([textOf('Ada')]);
 	expect(doc).not.toHaveProperty('bibliographies');
 });
 
 test('exports each references block and only displayed authors', () => {
 	const doc = createDocument();
-	doc.metadata.authors = ['Ada'];
+	doc.metadata.authors = [textOf('Ada')];
 	doc.content.content = [
 		{ type: 'bibliography', attrs: { files: ['a.bib'] } },
 		{ type: 'bibliography', attrs: { files: [] } },
@@ -150,13 +151,13 @@ test.each(Object.keys(templates))('the %s template uses the document font size',
 test('HTML export avoids layout functions that discard their contents', () => {
 	const doc = createDocument();
 	doc.publication.template = 'preprint';
-	doc.metadata.authors = ['Ada'];
+	doc.metadata.authors = [textOf('Ada')];
 	doc.content.content = [
 		{ type: 'authors' },
 		{ type: 'abstract', content: [text] },
 		{
 			type: 'figure',
-			attrs: { id: 'f', caption: '', panels: [{ src: 'a.png', width: 50, breakBefore: false }] }
+			attrs: { id: 'f', caption: [], panels: [{ src: 'a.png', width: 50, breakBefore: false }] }
 		}
 	];
 	expect(serializeTypst(doc)).toMatch(/align\(|pad\(|grid\(/);
@@ -207,14 +208,14 @@ test('gives version 5 tables an identifier and citations the parenthetical form'
 	});
 	const ids = content.flatMap((block) => (block.type === 'table' ? [block.attrs.id] : []));
 	expect(new Set(ids).size).toBe(2);
-	expect(content[0]).toMatchObject({ attrs: { caption: '' }, content: rows });
+	expect(content[0]).toMatchObject({ attrs: { caption: [] }, content: rows });
 });
 
 test('exports tables as numbered figures that references can target', () => {
 	const doc = createDocument();
 	expect(serializeTypst(doc)).not.toContain('kind: table');
 	doc.content.content = [
-		{ type: 'table', attrs: { id: 't', caption: 'Say "hi"' }, content: rows },
+		{ type: 'table', attrs: { id: 't', caption: textOf('Say "hi"') }, content: rows },
 		{ type: 'paragraph', content: [{ type: 'crossReference', attrs: { target: 't' } }] }
 	];
 	const source = serializeTypst(validateDocument(doc));
@@ -246,7 +247,7 @@ test('allows line breaks in math but no code', () => {
 
 const note = { type: 'comment', attrs: { id: 'c', text: 'Why?' } };
 
-test.each([6, 7])('opens version %i documents unchanged', (schemaVersion) => {
+test.each([6, 7, 8])('opens version %i documents unchanged', (schemaVersion) => {
 	const { content } = createDocument();
 	const document = { ...createDocument(), content, schemaVersion };
 	expect(parseDocument(JSON.stringify(document)).content).toEqual(content);
@@ -327,4 +328,65 @@ test('exports only a space between citations as markup, so that Typst merges the
 	expect(serializeTypst(document)).toContain(
 		'#text(" ")#cite(label("a")) #cite(label("b"))#text(", ")#cite(label("c"))#text(" ")'
 	);
+});
+
+const site = { type: 'link' as const, attrs: { href: 'https://example.com' } };
+const linkedText = [
+	{ type: 'text' as const, text: 'By ' },
+	{ type: 'text' as const, text: 'Ada', marks: [site] }
+];
+
+test('turns the captions, footnotes and authors of version 8 into text that can hold links', () => {
+	const footnote = (note: unknown) => ({ type: 'footnote', attrs: { note } });
+	const figure = (caption: unknown) => ({
+		type: 'figure',
+		attrs: { id: 'f', panels: [], caption }
+	});
+	const table = (caption: unknown, note: unknown) => ({
+		type: 'table',
+		attrs: { id: 't', caption },
+		content: [
+			{
+				type: 'tableRow',
+				content: [
+					{ ...cell('tableCell'), content: [{ type: 'paragraph', content: [footnote(note)] }] }
+				]
+			}
+		]
+	});
+	const old = {
+		...createDocument(),
+		schemaVersion: 8,
+		metadata: { authors: ['Ada', 'Grace'], language: 'en' },
+		content: { type: 'doc', content: [figure('A "plot"'), table('', 'See\nbelow')] }
+	};
+	const { metadata, content } = parseDocument(JSON.stringify(old));
+	expect(metadata.authors).toEqual([textOf('Ada'), textOf('Grace')]);
+	expect(content.content).toEqual([figure(textOf('A "plot"')), table([], textOf('See\nbelow'))]);
+});
+
+test('exports links in captions, footnotes and author names', () => {
+	const doc = createDocument();
+	doc.metadata.authors = [linkedText, textOf('Grace')];
+	doc.content.content = [
+		{ type: 'authors' },
+		{ type: 'table', attrs: { id: 't', caption: linkedText }, content: rows },
+		{ type: 'paragraph', content: [{ type: 'footnote', attrs: { note: linkedText } }] }
+	];
+	expect(JSON.parse(serializeDocument(doc))).toEqual(doc);
+	const source = serializeTypst(doc);
+	const text = '#text("By ")#link("https://example.com", underline(text("Ada")))';
+	expect(source).toContain('caption: [' + text + ']');
+	expect(source).toContain('#footnote([' + text + '])');
+	expect(source).toContain('#let authors = ([' + text + '], [#text("Grace")],)');
+	expect(source).toContain('author: ("By Ada", "Grace",))');
+});
+
+test('reads copied text without keeping what it cannot store', () => {
+	expect(parseText(JSON.stringify(linkedText))).toEqual(linkedText);
+	const unsafe = [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }];
+	const parts = [null, 1, { text: '' }, { type: 'image', text: 'a', marks: unsafe, extra: true }];
+	expect(parseText(JSON.stringify(parts))).toEqual(textOf('a'));
+	expect(parseText('{')).toEqual([]);
+	expect(parseText()).toEqual([]);
 });

@@ -12,7 +12,6 @@ import { listSections } from './extensions.js';
 // The attribute that holds the value of each inline element.
 const inlineValues: Record<string, string> = {
 	citation: 'key',
-	footnote: 'note',
 	crossReference: 'target'
 };
 
@@ -58,12 +57,11 @@ function leaveSelectedNode(editor: Editor) {
 }
 
 function insertInline(editor: Editor, name: string, value?: string) {
-	const text = name === 'footnote' ? (value ?? prompt('Footnote')) : value;
-	if (!text) return;
+	if (!value) return;
 	editor
 		.chain()
 		.focus()
-		.insertContent({ type: name, attrs: { [inlineValues[name]]: text } })
+		.insertContent({ type: name, attrs: { [inlineValues[name]]: value } })
 		.run();
 }
 
@@ -83,8 +81,8 @@ function insertBlock(editor: Editor, name: string, value?: string) {
 	});
 }
 
-// Inserts an element at the selection. The value is an image path, a citation key, the target of
-// a cross-reference or the text of a footnote.
+// Inserts an element at the selection. The value is an image path, a citation key or the target
+// of a cross-reference.
 export function insertElement(editor: Editor, name: string, value?: string) {
 	const { doc, selection } = editor.state;
 	if (name === 'title') return placeText(editor, selection.from, name);
@@ -99,7 +97,7 @@ export function insertElement(editor: Editor, name: string, value?: string) {
 			.focus()
 			.setHeading({ level: Number(name[1]) as 1 | 2 | 3 })
 			.run();
-	else if (name === 'inlineEquation') {
+	else if (name === 'inlineEquation' || name === 'footnote') {
 		if (!editor.chain().focus().insertContent({ type: name }).run()) return;
 		const position = editor.state.selection.from - 1;
 		if (editor.state.doc.nodeAt(position)?.type.name === name)

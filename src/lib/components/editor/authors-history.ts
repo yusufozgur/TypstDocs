@@ -1,3 +1,4 @@
+import type { LinkedText } from '#lib/document/typdoc.generated.js';
 import type { Node } from '@tiptap/pm/model';
 import type { EditorState, Transaction } from '@tiptap/pm/state';
 import { Step, StepMap, StepResult } from '@tiptap/pm/transform';
@@ -7,8 +8,8 @@ import { joinTyping } from './typing-history.js';
 // page's undo history.
 class AuthorsStep extends Step {
 	constructor(
-		private readonly before: string,
-		readonly after: string
+		private readonly before: LinkedText[],
+		readonly after: LinkedText[]
 	) {
 		super();
 	}
@@ -33,7 +34,7 @@ class AuthorsStep extends Step {
 }
 
 // Creates the transaction for an edit of the names.
-export function changeAuthors(state: EditorState, before: string, after: string) {
+export function changeAuthors(state: EditorState, before: LinkedText[], after: LinkedText[]) {
 	return joinTyping(state, state.tr.step(new AuthorsStep(before, after)));
 }
 

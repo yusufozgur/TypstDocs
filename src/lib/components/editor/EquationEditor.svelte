@@ -72,7 +72,7 @@
 				// Typst starts a new line at a backslash.
 				field.setRangeText(' \\\n', field.selectionStart, field.selectionEnd, 'end');
 				save(field);
-			} else editor.commands.focus();
+			} else editor.view.focus();
 		}}></textarea>
 	{#if problem}<p class="problem" role="status">{problem}</p>{/if}
 	{#if writable && block}<p>

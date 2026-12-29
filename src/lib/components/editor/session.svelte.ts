@@ -1,3 +1,4 @@
+import type { LinkedText } from '#lib/document/typdoc.generated.js';
 import type { TypDoc } from '#lib/document/schema.js';
 import { fontSizes } from '#lib/document/typography.js';
 import { requestDocument, type Snapshot } from './api.js';
@@ -18,7 +19,8 @@ interface EditorContent {
 
 export class ManuscriptSession {
 	token = $state('');
-	authors = $state('');
+	// One line for each author. Lines can be empty during editing.
+	authors = $state.raw<LinkedText[]>([]);
 	template = $state('');
 	fontSize = $state(fontSizes.default);
 	status = $state('Opening…');
@@ -111,7 +113,7 @@ export class ManuscriptSession {
 			...document,
 			metadata: {
 				...document.metadata,
-				authors: this.authors.split('\n').filter(Boolean)
+				authors: this.authors.filter((author) => author.length)
 			},
 			publication: {
 				template: this.template,
@@ -255,7 +257,7 @@ export class ManuscriptSession {
 	}
 
 	private loadSettings(document: TypDoc) {
-		this.authors = document.metadata.authors.join('\n');
+		this.authors = document.metadata.authors;
 		this.template = document.publication.template;
 		this.fontSize = document.publication.options.fontSize ?? fontSizes.default;
 	}

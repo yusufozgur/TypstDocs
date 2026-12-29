@@ -13,7 +13,7 @@ import type { FormattedReferences } from './formatted-references.svelte.js';
 import TableCaption from './TableCaption.svelte';
 import FigureBlock from './FigureBlock.svelte';
 import ReferencesBlock from './ReferencesBlock.svelte';
-import type { Panel } from '#lib/document/typdoc.generated.js';
+import type { LinkedText, Panel } from '#lib/document/typdoc.generated.js';
 import type { BibSources } from './bib-sources.svelte.js';
 import type { ManuscriptSession } from './session.svelte.js';
 import type { Section } from './extensions.js';
@@ -25,7 +25,7 @@ type Fields = {
 	// Continues writing after the block.
 	leave: () => void;
 	undo: (redo: boolean) => void;
-	setAuthors: (before: string, after: string) => void;
+	setAuthors: (before: LinkedText[], after: LinkedText[]) => void;
 	// Counts the blocks of the same type before this one.
 	index: () => number;
 };
@@ -33,7 +33,7 @@ type Fields = {
 function onControl(target: EventTarget | null) {
 	return (
 		target instanceof Element &&
-		!!target.closest('input, textarea, button, label, .picker, .resize, .entries')
+		!!target.closest('input, textarea, button, label, .text-field, .picker, .resize, .entries')
 	);
 }
 
@@ -103,7 +103,7 @@ function tableView(session: ManuscriptSession): NodeViewConstructor {
 			target: heading,
 			props: {
 				get caption() {
-					return node.attrs.caption as string;
+					return node.attrs.caption as LinkedText;
 				},
 				get writable() {
 					return !!session.token;
@@ -162,7 +162,7 @@ export function componentViews(
 					session,
 					leave,
 					undo,
-					update: (names: string) => setAuthors(session.authors, names)
+					update: (names: LinkedText[]) => setAuthors(session.authors, names)
 				}
 			})
 		),
@@ -193,7 +193,7 @@ export function componentViews(
 						return attrs().panels as Panel[];
 					},
 					get caption() {
-						return attrs().caption as string;
+						return attrs().caption as LinkedText;
 					}
 				}
 			})

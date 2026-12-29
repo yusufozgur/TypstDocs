@@ -309,7 +309,7 @@ test('shows the cursor in the text fields of a selected block', async ({ page })
 		await block.click({ position: { x: 4, y: 4 } });
 		await expect(block).toHaveClass(/ProseMirror-selectednode/);
 		if (kind === 'bibliography') await block.getByText('Edit BibTeX').click();
-		const field = block.locator('textarea');
+		const field = block.locator('textarea, .text-field [role="textbox"]');
 		await field.click();
 		await expect(field).toBeFocused();
 		await expect(field).not.toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)');

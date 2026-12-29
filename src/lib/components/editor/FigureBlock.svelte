@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { showImage } from '#lib/request.js';
-	import type { Panel } from '#lib/document/typdoc.generated.js';
+	import type { LinkedText, Panel } from '#lib/document/typdoc.generated.js';
 	import FileExplorer from '#lib/components/files/FileExplorer.svelte';
 	import { Explorer } from '#lib/components/files/explorer.svelte.js';
 	import { requestFile } from '#lib/components/files/api.js';
@@ -31,8 +31,8 @@
 	}: {
 		session: ManuscriptSession;
 		panels: Panel[];
-		caption: string;
-		update: (attrs: { panels?: Panel[]; caption?: string }) => void;
+		caption: LinkedText;
+		update: (attrs: { panels?: Panel[]; caption?: LinkedText }) => void;
 		leave: () => void;
 		undo: (redo: boolean) => void;
 		relative: (path: string) => string;

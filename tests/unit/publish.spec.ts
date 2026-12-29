@@ -21,7 +21,7 @@ async function answer(document: unknown) {
 test('says why a manuscript cannot be exported', async () => {
 	const figure = {
 		type: 'figure',
-		attrs: { id: '00000000-0000-4000-8000-000000000001', panels: [], caption: '' }
+		attrs: { id: '00000000-0000-4000-8000-000000000001', panels: [], caption: [] }
 	};
 	const document = { ...createDocument(), content: { type: 'doc', content: [figure] } };
 	expect(await answer(document)).toEqual([422, 'Add an image to the empty figure.']);

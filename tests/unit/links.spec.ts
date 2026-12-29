@@ -7,7 +7,8 @@ import {
 	linkAt,
 	readAddress,
 	removeLink,
-	setLink
+	setLink,
+	setLinkText
 } from '../../src/lib/components/editor/links.js';
 import { documentExtensions } from '../../src/lib/document/content.js';
 
@@ -57,9 +58,9 @@ test('links the selected text, changes the whole link and removes it', () => {
 		)
 	]);
 	state = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 6)));
-	expect(linkAt(state.selection)).toEqual({ from: 5, to: 14, href });
+	expect(linkAt(state.selection)).toEqual({ from: 5, to: 14, href, text: 'the paper' });
 	state = state.apply(setLink(state, 'https://other.org'));
-	expect(linkAt(state.selection)).toEqual({ from: 5, to: 14, href: 'https://other.org' });
+	expect(linkAt(state.selection)).toMatchObject({ from: 5, to: 14, href: 'https://other.org' });
 	state = state.apply(removeLink(state));
 	expect(linkAt(state.selection)).toBeUndefined();
 	expect(state.doc.textContent).toBe('See the paper now');
@@ -90,4 +91,47 @@ test('offers links only where the manuscript can store them', () => {
 	expect(canLink(state)).toBe(true);
 	const selected = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 1)));
 	expect(canLink(selected)).toBe(false);
+});
+
+test.each([
+	['the new paper', ['the', ' new paper']],
+	['a paper', ['a', ' paper']],
+	['the', ['the']],
+	['x', ['x']]
+])('changes the text of a link to %j and keeps the formatting of the rest', (changed, parts) => {
+	const bold = { type: 'bold' };
+	const content = [
+		paragraph(
+			text('See '),
+			text('the', linkTo(href), bold),
+			text(' paper', linkTo(href)),
+			text('.')
+		)
+	];
+	let state = stateOf(content, 7);
+	state = state.apply(setLinkText(state, changed));
+	expect(contentOf(state.doc)).toEqual([
+		paragraph(
+			text('See '),
+			text(parts[0], linkTo(href), bold),
+			...parts.slice(1).map((part) => text(part, linkTo(href))),
+			text('.')
+		)
+	]);
+	// The card of the link stays open.
+	expect(linkAt(state.selection)).toMatchObject({ href, text: changed });
+});
+
+test('keeps the text of a link that contains an equation', () => {
+	const marks = [linkTo(href)];
+	const equation = { type: 'inlineEquation', attrs: { source: 'x' }, marks };
+	const state = stateOf([paragraph(text('ab', ...marks), equation)], 2);
+	expect(linkAt(state.selection)).not.toHaveProperty('text');
+	expect(setLinkText(state, 'new').docChanged).toBe(false);
+});
+
+test('inserts a new link with its own text', () => {
+	const state = stateOf([paragraph(text('See '))], 5);
+	const { doc } = state.apply(setLink(state, href, ' this page '));
+	expect(contentOf(doc)).toEqual([paragraph(text('See '), text('this page', linkTo(href)))]);
 });

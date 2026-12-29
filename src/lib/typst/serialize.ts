@@ -1,5 +1,6 @@
-import type { TypDoc, Inline, Panel } from '../document/typdoc.generated.js';
+import type { TypDoc, Inline, LinkedText, Panel } from '../document/typdoc.generated.js';
 import { fontSizes } from '../document/typography.js';
+import { plainText } from '../document/linked-text.js';
 import { panelRows } from '../document/panels.js';
 import { findTemplate, type TextScale } from './templates/index.js';
 
@@ -74,7 +75,7 @@ function inline(nodes: Inline = []) {
 					expr = 'linebreak()';
 					break;
 				case 'footnote':
-					expr = 'footnote(' + quote(node.attrs.note) + ')';
+					expr = 'footnote([' + inline(node.attrs.note) + '])';
 					break;
 				case 'citation': {
 					const { key, form, supplement } = node.attrs;
@@ -194,8 +195,8 @@ function table(rows: Extract<Block, { type: 'table' }>['content']) {
 	return 'table(columns: ' + first.content.length + ', ' + cells.join(', ') + ')';
 }
 
-function caption(text: string) {
-	return 'caption: [#text(' + quote(text) + ')]';
+function caption(text: LinkedText) {
+	return 'caption: [' + (inline(text) || '#text("")') + ']';
 }
 
 function bibliography(files: string[]) {
@@ -238,6 +239,8 @@ export function serializeTypst(doc: TypDoc, html = false) {
 	const metadataTitle = blocks.find((block) => block.type === 'title' && titleText(block).trim());
 	const title = metadataTitle?.type === 'title' ? titleText(metadataTitle) : '';
 	const authors = blocks.some((block) => block.type === 'authors') ? doc.metadata.authors : [];
+	const names = authors.map((author) => quote(plainText(author)) + ',').join(' ');
+	const linked = authors.some((author) => author.some(({ marks }) => marks));
 	const authorLine = authors.length ? '#author-list' : '';
 	const body = blocks.map((block) => {
 		const label =
@@ -289,8 +292,13 @@ export function serializeTypst(doc: TypDoc, html = false) {
 	});
 	return [
 		'#let manuscript-title = ' + quote(title),
-		'#let authors = (' + authors.map((author) => quote(author) + ',').join(' ') + ')',
-		'#set document(title: manuscript-title, author: authors)',
+		'#let authors = (' +
+			(linked ? authors.map((author) => '[' + inline(author) + '],').join(' ') : names) +
+			')',
+		// The properties of a PDF hold only text.
+		'#set document(title: manuscript-title, author: ' +
+			(linked ? '(' + names + ')' : 'authors') +
+			')',
 		// Browsers choose the text size of an HTML export.
 		html ? '' : sizes(doc.publication.options.fontSize ?? fontSizes.default, template.scale),
 		// Templates can replace these rules.

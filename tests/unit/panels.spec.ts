@@ -40,7 +40,7 @@ test('splits, joins and removes panels without disturbing other rows', () => {
 test('exports a narrow row at its own width', () => {
 	const doc = createDocument();
 	const row = [30, 20].map((width) => ({ src: 'a.png', width, breakBefore: false }));
-	doc.content.content = [{ type: 'figure', attrs: { id: 'f', caption: '', panels: row } }];
+	doc.content.content = [{ type: 'figure', attrs: { id: 'f', caption: [], panels: row } }];
 	expect(serializeTypst(doc)).toContain('#block(width: 50%, grid(columns: (30fr, 20fr,)');
 	row[0].width = 80;
 	expect(serializeTypst(doc)).toContain('#grid(columns: (80fr, 20fr,)');

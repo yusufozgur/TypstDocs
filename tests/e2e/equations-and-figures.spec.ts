@@ -10,8 +10,8 @@ test('keeps the scroll position when the first click is on an equation', async (
 		content: [{ type: 'text', text: 'Paragraph ' + i }]
 	}));
 	const manuscript = {
-		schemaVersion: 8,
-		metadata: { authors: ['You'], language: 'en' },
+		schemaVersion: 9,
+		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: {
 			type: 'doc',
@@ -55,7 +55,8 @@ test('turns two dollar signs into an inline equation', async ({ page }) => {
 		await page.keyboard.type(' holds');
 		const line = body.locator('p').first();
 		await expect(line.locator('[data-kind="inlineEquation"]')).toHaveCount(1);
-		await expect(line).toHaveText('It costs $5, so  holds');
+		// An invisible character for the cursor follows the equation.
+		await expect(line).toHaveText('It costs $5, so \u2060 holds');
 		const saved = () => readFile(path, 'utf8');
 		await expect.poll(saved).toContain('"source": "a + b"');
 
@@ -72,6 +73,50 @@ test('turns two dollar signs into an inline equation', async ({ page }) => {
 		await page.keyboard.type(' $$');
 		await expect(body.locator('pre')).toHaveText('$$ $$');
 		await expect(math).toHaveCount(0);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('keeps the cursor out of inline items and deletes them whole', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const items = [
+		{ type: 'citation', attrs: { key: 'key', form: 'parenthetical', supplement: '' } },
+		{ type: 'inlineEquation', attrs: { source: 'x' } }
+	];
+	const manuscript = {
+		schemaVersion: 9,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 12 } },
+		content: {
+			type: 'doc',
+			content: items.map((item) => ({
+				type: 'paragraph',
+				content: [{ type: 'text', text: 'See ' }, item]
+			}))
+		}
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/');
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		for (const [i, { type }] of items.entries()) {
+			const line = body.locator('p').nth(i);
+			const item = line.locator('[data-kind="' + type + '"]');
+			// The box fits into the line of text.
+			expect((await item.boundingBox())!.height).toBeLessThan(26);
+			await item.click();
+			await page.keyboard.press('ArrowRight');
+			await page.keyboard.type('ab');
+			await expect(line).toHaveText(/^See .*\u2060ab$/);
+			await page.keyboard.press('ArrowLeft');
+			await page.keyboard.press('ArrowLeft');
+			await page.keyboard.press('Backspace');
+			await expect(item).toHaveCount(0);
+			await expect(line).toHaveText('See ab');
+		}
 	} finally {
 		await rm(path, { force: true });
 	}
@@ -328,7 +373,11 @@ test('scrolls to search matches and moves figures into the margin', async ({ pag
 	const image = path.replace('typdoc', 'svg');
 	const figure = (id: string) => ({
 		type: 'figure',
-		attrs: { id, caption: id, panels: [{ src: image, width: 25, breakBefore: false }] }
+		attrs: {
+			id,
+			caption: id,
+			panels: [{ src: image, width: 25, breakBefore: false }]
+		}
 	});
 	const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 	await writeFile(

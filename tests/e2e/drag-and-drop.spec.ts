@@ -175,7 +175,7 @@ test('inserts references to a figure from its caption by clicking and dragging',
 		const references = line.locator('[data-kind="crossReference"]');
 		await line.click();
 		await page.keyboard.press('End');
-		await expect(button).toHaveCSS('opacity', '0');
+		await expect(button.locator('..')).toHaveCSS('opacity', '0');
 		await button.click();
 		await expect(references).toHaveCount(1);
 		await expect(references).toHaveAttribute('data-reference-title', '[Figure 1]');
@@ -198,8 +198,8 @@ test('keeps every block when a file is dropped after a block was moved', async (
 	const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 	const equation = (source: string) => ({ type: 'equation', attrs: { id: source, source } });
 	const manuscript = {
-		schemaVersion: 8,
-		metadata: { authors: ['You'], language: 'en' },
+		schemaVersion: 9,
+		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: {
 			type: 'doc',

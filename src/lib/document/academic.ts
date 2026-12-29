@@ -1,7 +1,8 @@
 import type { DOMOutputSpec } from '@tiptap/pm/model';
 import { Mark, Node } from '@tiptap/core';
 import { panelRows } from './panels.js';
-import type { Panel } from './typdoc.generated.js';
+import { isAddress, parseText, plainText } from './linked-text.js';
+import type { LinkedText, Panel } from './typdoc.generated.js';
 export const blocks = {
 	authors: 'Authors',
 	abstract: 'Abstract',
@@ -67,10 +68,6 @@ function parseFiles(element: HTMLElement): string[] {
 	}
 }
 
-export function isAddress(href: string) {
-	return /^(?:https?:\/\/|mailto:)\S+$/u.test(href);
-}
-
 export const link = Mark.create({
 	name: 'link',
 	// Text typed after a link is not part of it.
@@ -82,7 +79,7 @@ export const link = Mark.create({
 		{
 			tag: 'a[href]',
 			// Other addresses, such as a place in the page the text was copied from, lead nowhere here.
-			getAttrs: (el) => (isAddress(el.getAttribute('href') ?? '') ? null : false)
+			getAttrs: (el) => (isAddress(el.getAttribute('href')) ? null : false)
 		}
 	],
 	renderHTML: ({ mark }) => [
@@ -215,7 +212,7 @@ export const academic = [
 			return {
 				id: { default: null, parseHTML: (el) => el.dataset.id },
 				panels: { default: [], parseHTML: parsePanels },
-				caption: { default: '', parseHTML: (el) => el.dataset.caption }
+				caption: { default: [], parseHTML: (el) => parseText(el.dataset.caption) }
 			};
 		},
 		parseHTML: () => [{ tag: 'figure[data-kind="figure"][data-panels]' }],
@@ -238,13 +235,13 @@ export const academic = [
 					'data-kind': 'figure',
 					'data-id': String(node.attrs.id),
 					'data-panels': JSON.stringify(panels),
-					'data-caption': String(node.attrs.caption)
+					'data-caption': JSON.stringify(node.attrs.caption)
 				},
 				...rows,
 				[
 					'figcaption',
 					{},
-					String(node.attrs.caption) || (panels.length ? '' : 'Drop an image here')
+					plainText(node.attrs.caption as LinkedText) || (panels.length ? '' : 'Drop an image here')
 				]
 			];
 		}
@@ -284,31 +281,45 @@ export const academic = [
 			];
 		}
 	}),
-	...Object.entries({ crossReference: 'target', footnote: 'note' }).map(([name, key]) =>
-		Node.create({
-			name,
-			inline: true,
-			group: 'inline',
-			atom: true,
-			addAttributes() {
-				return { [key]: { default: '', parseHTML: (el) => el.dataset.value } };
-			},
-			parseHTML() {
-				return [
-					{
-						tag: 'span[data-kind="' + name + '"][data-value]',
-						getAttrs: (el) => (key === 'note' || /\S/u.test(el.dataset.value ?? '') ? null : false)
-					}
-				];
-			},
-			renderHTML({ node }) {
-				const value = String(node.attrs[key]);
-				return [
-					'span',
-					{ 'data-kind': name, 'data-value': value },
-					name === 'crossReference' ? ['span', '[' + value + ']'] : '[' + value + ']'
-				];
+	Node.create({
+		name: 'crossReference',
+		inline: true,
+		group: 'inline',
+		atom: true,
+		addAttributes() {
+			return { target: { default: '', parseHTML: (el) => el.dataset.value } };
+		},
+		parseHTML: () => [
+			{
+				tag: 'span[data-kind="crossReference"][data-value]',
+				getAttrs: (el) => (/\S/u.test(el.dataset.value ?? '') ? null : false)
 			}
-		})
-	)
+		],
+		renderHTML({ node }) {
+			const target = String(node.attrs.target);
+			return [
+				'span',
+				{ 'data-kind': 'crossReference', 'data-value': target },
+				['span', '[' + target + ']']
+			];
+		}
+	}),
+	Node.create({
+		name: 'footnote',
+		inline: true,
+		group: 'inline',
+		atom: true,
+		addAttributes() {
+			return { note: { default: [], parseHTML: (el) => parseText(el.dataset.note) } };
+		},
+		parseHTML: () => [{ tag: 'span[data-kind="footnote"][data-note]' }],
+		renderHTML({ node }) {
+			const note = node.attrs.note as LinkedText;
+			return [
+				'span',
+				{ 'data-kind': 'footnote', 'data-note': JSON.stringify(note) },
+				'[' + (plainText(note) || 'Footnote') + ']'
+			];
+		}
+	})
 ];

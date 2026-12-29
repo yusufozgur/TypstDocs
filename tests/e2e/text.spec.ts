@@ -18,24 +18,24 @@ test('undoes author names together with other edits', async ({ page }) => {
 		// Typing after a pause is a separate undo step.
 		await page.clock.setFixedTime(Date.now() + 1000);
 		await page.keyboard.type(' Lovelace');
-		await expect(authors).toHaveValue('Ada Lovelace');
+		await expect(authors).toHaveText('Ada Lovelace');
 		const undo = page.getByRole('button', { name: 'Undo', exact: true });
 		await undo.click();
-		await expect(authors).toHaveValue('Ada');
+		await expect(authors).toHaveText('Ada');
 		await undo.click();
-		await expect(authors).toHaveValue('');
+		await expect(authors).toHaveText('');
 		await page.getByRole('button', { name: 'Redo', exact: true }).click();
-		await expect(authors).toHaveValue('Ada');
+		await expect(authors).toHaveText('Ada');
 		await authors.press('Control+Shift+z');
-		await expect(authors).toHaveValue('Ada Lovelace');
+		await expect(authors).toHaveText('Ada Lovelace');
 		await authors.press('Control+z');
-		await expect(authors).toHaveValue('Ada');
+		await expect(authors).toHaveText('Ada');
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		expect(await readFile(path, 'utf8')).toContain('"Ada"');
 
 		// Names are saved without any other edit.
 		await page.reload();
-		await expect(authors).toHaveValue('Ada');
+		await expect(authors).toHaveText('Ada');
 		await authors.fill('Grace');
 		await expect.poll(() => readFile(path, 'utf8')).toContain('"Grace"');
 		await expect(page.getByRole('status')).toHaveText('Saved');
@@ -183,7 +183,7 @@ test('edits lists, quotes, code, tables and inline math, then saves and exports'
 		await expect(body.locator('blockquote')).toHaveCount(1);
 		await expect(body.locator('th').first()).toHaveText(/Measurement/);
 		await expect(body.locator('th').first()).toHaveText(/Longest/);
-		await expect(body.getByLabel('Table caption')).toHaveValue('Lengths');
+		await expect(body.getByLabel('Table caption')).toHaveText('Lengths');
 		const number = (index: number) =>
 			body
 				.locator('.table .line')
@@ -351,8 +351,11 @@ test('starts a line after the last block with Tab or the arrow keys', async ({ p
 		await writeFile(
 			path,
 			JSON.stringify({
-				schemaVersion: 8,
-				metadata: { authors: ['Ada', 'Grace'], language: 'en' },
+				schemaVersion: 9,
+				metadata: {
+					authors: ['Ada', 'Grace'].map((text) => [{ type: 'text', text }]),
+					language: 'en'
+				},
 				publication: { template: 'preprint', options: { fontSize: 10 } },
 				content: { type: 'doc', content }
 			})
@@ -382,7 +385,7 @@ test('starts a line after the last block with Tab or the arrow keys', async ({ p
 			await authors.press(key);
 			await page.keyboard.type('Below');
 			await expect(body.locator('[data-kind="authors"] + p')).toHaveText('Below');
-			await expect(authors).toHaveValue('Ada\nGrace');
+			await expect(authors.locator('div')).toHaveText(['Ada', 'Grace']);
 			// The next time, the cursor moves to the line that is there.
 			await authors.press('Control+End');
 			await authors.press(key);
@@ -400,7 +403,7 @@ test('starts a line after the last block with Tab or the arrow keys', async ({ p
 		}
 		await open({
 			type: 'table',
-			attrs: { id: 'table', caption: '' },
+			attrs: { id: 'table', caption: [] },
 			content: [
 				{ type: 'tableRow', content: [cell, cell] },
 				{ type: 'tableRow', content: [cell, cell] }
@@ -560,6 +563,138 @@ test('adds, changes and removes links, and keeps pasted ones', async ({ page }) 
 		await expect.poll(saved).toContain('https://pasted.org/');
 		await page.getByRole('button', { name: 'Switch to preview' }).click();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('links text in captions, footnotes and author names', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const saved = () => readFile(path, 'utf8');
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('Words');
+		await page.getByRole('button', { name: 'Insert table', exact: true }).click();
+		const address = page.getByLabel('Link address');
+		const caption = body.getByLabel('Table caption');
+		await caption.click();
+		await page.keyboard.type('Data from here');
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
+		await page.keyboard.press('Control+k');
+		await expect(address).toBeFocused();
+		await page.keyboard.type('data.org');
+		await page.keyboard.press('Enter');
+		await expect(caption).toBeFocused();
+		await expect(caption.locator('a')).toHaveText('here');
+		await expect(caption.locator('a')).toHaveAttribute('href', 'https://data.org');
+		await expect.poll(saved).toContain('"https://data.org"');
+		// The card belongs to the field, so it goes when the field loses the focus.
+		await expect(address).toHaveCount(1);
+		await body.getByText('Words', { exact: true }).click();
+		await expect(address).toHaveCount(0);
+
+		// The toolbar links in the field that was used last.
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Authors', exact: true }).click();
+		const authors = page.getByRole('textbox', { name: 'Authors', exact: true });
+		await authors.click();
+		await page.keyboard.type('Ada');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Grace');
+		await page.keyboard.press('Shift+Home');
+		await page.getByRole('button', { name: 'Link', exact: true }).click();
+		await expect(address).toBeFocused();
+		await page.keyboard.type('grace@navy.mil');
+		await page.keyboard.press('Enter');
+		await expect(authors.locator('div')).toHaveText(['Ada', 'Grace']);
+		await expect(authors.locator('a')).toHaveAttribute('href', 'mailto:grace@navy.mil');
+		await page.keyboard.press('Control+z');
+		await expect(authors.locator('a')).toHaveCount(0);
+		await page.keyboard.press('Control+Shift+z');
+		await expect(authors.locator('a')).toHaveText('Grace');
+
+		await body.getByText('Words', { exact: true }).click();
+		await page.keyboard.press('End');
+		await page.getByRole('button', { name: 'Insert footnote', exact: true }).click();
+		const note = page.getByLabel('Footnote text');
+		await expect(note).toBeFocused();
+		await page.keyboard.type('See ');
+		await page.keyboard.press('Control+k');
+		await address.fill('https://notes.org');
+		await address.press('Enter');
+		await expect(note).toHaveText('See https://notes.org');
+		await page.keyboard.press('Enter');
+		await expect(body).toBeFocused();
+		await page.keyboard.type(' continues');
+		const mark = body.locator('[data-kind="footnote"]');
+		await expect(mark).toHaveText('[See https://notes.org]');
+		await expect(body.locator('p', { hasText: 'continues' })).toHaveCount(1);
+		// A footnote can be changed later.
+		await mark.click();
+		await expect(note.locator('a')).toHaveCount(1);
+		await note.press('Home');
+		await page.keyboard.type('Also: ');
+		await expect.poll(saved).toContain('"Also: See "');
+
+		await page.reload();
+		await expect(caption.locator('a')).toHaveText('here');
+		await expect(authors.locator('a')).toHaveText('Grace');
+		await expect(mark).toHaveText('[Also: See https://notes.org]');
+		await page.getByRole('button', { name: 'Switch to preview' }).click();
+		await expect(page.getByTitle('PDF preview')).toBeVisible();
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('changes the text of a link, and gives a new link its text', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('See ');
+		const links = body.locator('a');
+		const text = page.getByLabel('Link text');
+		const address = page.getByLabel('Link address');
+		await page.keyboard.press('Control+k');
+		await expect(address).toBeFocused();
+		await page.keyboard.type('example.com');
+		await page.keyboard.press('Shift+Tab');
+		await expect(text).toBeFocused();
+		await page.keyboard.type('the page');
+		await page.keyboard.press('Enter');
+		await expect(body).toBeFocused();
+		await expect(links).toHaveText('the page');
+		await expect(links).toHaveAttribute('href', 'https://example.com');
+		await page.keyboard.type(' now');
+		await expect(body).toHaveText('See the page now');
+
+		await links.click();
+		await expect(text).toHaveValue('the page');
+		await text.fill('this new page');
+		// Both fields can be changed in one go.
+		await page.keyboard.press('Tab');
+		await expect(address).toBeFocused();
+		await expect(links).toHaveText('this new page');
+		await address.fill('https://other.org');
+		await page.keyboard.press('Enter');
+		await expect(links).toHaveAttribute('href', 'https://other.org');
+		await expect(body).toHaveText('See this new page now');
+		await expect.poll(() => readFile(path, 'utf8')).toContain('"text": "this new page"');
+
+		// Leaving the card stores a new link too.
+		await page.keyboard.press('Control+End');
+		await page.keyboard.press('Control+k');
+		await address.fill('left.org');
+		await body.click();
+		await expect(links).toHaveText(['this new page', 'https://left.org']);
 	} finally {
 		await rm(path, { force: true });
 	}

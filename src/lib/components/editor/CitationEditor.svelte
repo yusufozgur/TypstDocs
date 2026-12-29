@@ -52,7 +52,7 @@
 			onkeydown={(event) => {
 				if (event.key !== 'Enter' && event.key !== 'Escape') return;
 				event.preventDefault();
-				editor.commands.focus();
+				editor.view.focus();
 			}}
 		/>
 	</label>

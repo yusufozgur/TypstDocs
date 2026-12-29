@@ -10,10 +10,10 @@ const svg = (radius: number) =>
 function manuscript(...images: string[]) {
 	const figures = images.map((src, i) => ({
 		type: 'figure',
-		attrs: { id: 'f' + i, caption: '', panels: [{ src, width: 100, breakBefore: false }] }
+		attrs: { id: 'f' + i, caption: [], panels: [{ src, width: 100, breakBefore: false }] }
 	}));
 	return JSON.stringify({
-		schemaVersion: 8,
+		schemaVersion: 9,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'default', options: { fontSize: 11 } },
 		content: {

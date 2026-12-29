@@ -80,7 +80,9 @@
 		margin: auto;
 		max-width: 100%;
 	}
-	.sheet :global(span[data-kind]) {
+	.sheet :global(.tiptap span[data-kind]) {
+		/* Leaves room for the cursor beside the border. */
+		margin: 0 2px;
 		padding: 1px 3px;
 		font-size: 0.85em;
 	}
@@ -91,6 +93,7 @@
 		text-decoration: underline wavy;
 	}
 	.sheet :global(.tiptap span[data-kind='inlineEquation']) {
+		margin: 0;
 		padding: 0;
 		border: 0;
 		font-size: 1em;
@@ -261,10 +264,10 @@
 	}
 	/* Tiptap hides the cursor and selected text while a block is selected, even in the block's own
 	   text fields. */
-	.sheet :global(.tiptap.ProseMirror-hideselection *) {
+	.sheet :global(.tiptap.ProseMirror-hideselection :is(input, textarea, .text-field *)) {
 		caret-color: auto;
 	}
-	.sheet :global(.tiptap.ProseMirror-hideselection :is(input, textarea)::selection) {
+	.sheet :global(.tiptap.ProseMirror-hideselection :is(input, textarea, .text-field *)::selection) {
 		background: Highlight;
 		color: HighlightText;
 	}

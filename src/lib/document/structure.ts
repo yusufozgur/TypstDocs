@@ -1,4 +1,5 @@
 import { Extension, Node } from '@tiptap/core';
+import { parseText } from './linked-text.js';
 
 const list = (name: string, tag: string) =>
 	Node.create({
@@ -75,13 +76,13 @@ export const structure = [
 		addAttributes() {
 			return {
 				id: { default: null, parseHTML: (el) => el.dataset.id },
-				caption: { default: '', parseHTML: (el) => el.dataset.caption ?? '' }
+				caption: { default: [], parseHTML: (el) => parseText(el.dataset.caption) }
 			};
 		},
 		parseHTML: () => [{ tag: 'table' }],
 		renderHTML: ({ node }) => [
 			'table',
-			{ 'data-id': String(node.attrs.id), 'data-caption': String(node.attrs.caption) },
+			{ 'data-id': String(node.attrs.id), 'data-caption': JSON.stringify(node.attrs.caption) },
 			['tbody', 0]
 		]
 	}),

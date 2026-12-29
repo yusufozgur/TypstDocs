@@ -53,7 +53,7 @@ test('edits authors and BibTeX files inline and chooses between references block
 		await authors.fill('Ada Lovelace');
 		await authors.press('Enter');
 		await authors.pressSequentially('Alan Turing');
-		await expect(authors).toHaveValue('Ada Lovelace\nAlan Turing');
+		await expect(authors.locator('div')).toHaveText(['Ada Lovelace', 'Alan Turing']);
 
 		const blocks = body.locator('[data-kind="bibliography"]');
 		const element = pane.getByRole('button', { name: 'References', exact: true });
@@ -139,10 +139,13 @@ test('edits authors and BibTeX files inline and chooses between references block
 
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		const document = JSON.parse(await readFile(path, 'utf8')) as {
-			metadata: { authors: string[] };
+			metadata: { authors: { text: string }[][] };
 			content: { content: { type: string; attrs?: { files: string[] } }[] };
 		};
-		expect(document.metadata.authors).toEqual(['Ada Lovelace', 'Alan Turing']);
+		expect(document.metadata.authors.map(([name]) => name.text)).toEqual([
+			'Ada Lovelace',
+			'Alan Turing'
+		]);
 		expect(
 			document.content.content
 				.filter((block) => block.type === 'bibliography')
@@ -222,7 +225,7 @@ test('highlights broken citations and cross-references until they are replaced',
 		content: [{ type: 'text', text }]
 	});
 	const manuscript = {
-		schemaVersion: 8,
+		schemaVersion: 9,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: {
@@ -300,7 +303,7 @@ test('keeps the Windows line endings of a BibTeX file', async ({ page }) => {
 	const [path, bib] = [id + '.typdoc', id + '.bib'];
 	const entry = '@book{key,\r\n  title = {Title}\r\n}\r\n';
 	const manuscript = {
-		schemaVersion: 8,
+		schemaVersion: 9,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: {} },
 		content: { type: 'doc', content: [{ type: 'bibliography', attrs: { files: [bib] } }] }
@@ -332,7 +335,7 @@ test('updates an open BibTeX editor when the file changes, but keeps unsaved edi
 	const [path, bib] = [id + '.typdoc', id + '.bib'];
 	const entry = (title: string) => '@book{key, title={' + title + '}}\n';
 	const manuscript = {
-		schemaVersion: 8,
+		schemaVersion: 9,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: {} },
 		content: { type: 'doc', content: [{ type: 'bibliography', attrs: { files: [bib] } }] }
