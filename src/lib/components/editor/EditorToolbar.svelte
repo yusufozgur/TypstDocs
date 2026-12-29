@@ -5,7 +5,7 @@
 	import type { Level } from '@tiptap/extension-heading';
 	import { zoom, zoomRange } from './zoom.svelte.js';
 	import { undo, redo } from '@tiptap/pm/history';
-	import { styles } from './extensions.js';
+	import { styles, toggleStyle } from './chosen-styles.js';
 	import type { ManuscriptSession } from './session.svelte.js';
 	import type { Publishing } from './publishing.svelte.js';
 	import {
@@ -141,7 +141,7 @@
 								shortcut={markShortcuts[mark]}
 								{symbol}
 								pressed={marks.includes(mark)}
-								onclick={() => editor?.chain().focus().toggleMark(mark).run()}
+								onclick={() => editor && toggleStyle(editor, mark)}
 							/>
 						{/each}
 						<ToolbarControl

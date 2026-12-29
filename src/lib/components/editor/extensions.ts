@@ -17,6 +17,7 @@ import { showDropTarget } from './drop-cursor.js';
 import { formatNumber } from './heading-numbers.svelte.js';
 import { highlightBroken } from './broken-references.js';
 import { lostName, rememberLostNames } from './lost-names.js';
+import { keepChosenStyles } from './chosen-styles.js';
 import { suggestEquations } from './typed-equation.js';
 import { showCitationNames } from './citation-names.js';
 import { showSelectedItems } from './selected-items.js';
@@ -154,6 +155,7 @@ export const editing = Extension.create({
 			highlightBroken(),
 			showCitationNames(),
 			showSelectedItems(),
+			keepChosenStyles(),
 			suggestEquations(),
 			foldSections(),
 			...showDropTarget(),
@@ -316,10 +318,3 @@ export function listUses(doc: Node) {
 	});
 	return uses;
 }
-
-export const styles = [
-	['bold', 'B'],
-	['italic', 'I'],
-	['superscript', 'x²'],
-	['subscript', 'x₂']
-] as const;

@@ -14,10 +14,10 @@
 		editing,
 		listSections,
 		listUses,
-		styles,
 		type Section,
 		type Use
 	} from './extensions.js';
+	import { activeStyles } from './chosen-styles.js';
 	import { changedAuthors } from './authors-history.js';
 	import {
 		dropBlock,
@@ -402,7 +402,7 @@
 		selectedCounts = countSelection(e.state.doc, range);
 		selectBlock(e);
 		format = String(e.getAttributes('heading').level ?? 0);
-		marks = styles.map(([mark]) => mark).filter((mark) => e.isActive(mark));
+		marks = activeStyles(e);
 		inTable = e.isActive('table');
 	}
 	function describe(e: Editor) {
