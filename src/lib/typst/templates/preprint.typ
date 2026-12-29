@@ -26,6 +26,16 @@
 #set table(align: left)
 #show table: it => align(center, block(stroke: (y: 0.9pt), it))
 #set bibliography(title: "References")
+// Prose citations name the authors as in "Smith et al. [1]". The empty texts keep Typst from merging
+// neighboring citations, which would skip this rule.
+#show cite.where(form: "prose"): it => {
+  text("")
+  cite(it.key, form: "author", style: "chicago-author-date")
+  text("")
+  [~]
+  cite(it.key, supplement: it.supplement)
+  text("")
+}
 #show bibliography: set text(size: small-size)
 #let author-list = block(
   width: 100%,
