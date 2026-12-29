@@ -15,6 +15,6 @@ Use these names in the code, the documentation and bug reports.
 | Sheet        | The page with the text of a manuscript.                                                                                 |
 | Block        | A part of a manuscript that is selected as a whole, such as a figure, table, equation or the References block.          |
 | Card         | The box beside a selected equation, citation, footnote, link or comment, with its settings.                             |
-| Status bar   | The line at the bottom, with the word count.                                                                            |
+| Status bar   | The line at the bottom, with the word count and a warning about broken references.                                      |
 | Manuscript   | A `.typdoc` file.                                                                                                       |
 | Workspace    | The folder that holds all the files. In the browser version, it is the browser's own storage or a folder of the device. |

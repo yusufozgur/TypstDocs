@@ -140,6 +140,9 @@ Source to "GitHub Actions".
   a figure or in the outline to insert a reference. The numbers
   update when the document changes.
 - See where each source, figure or section is cited.
+- The status bar warns about citations and cross-references that point to nothing.
+  Click the warning to list them, go to each one and choose a replacement.
+- References to a section still work after it is cut and pasted elsewhere.
 
 **Export**
 

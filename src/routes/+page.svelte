@@ -64,7 +64,7 @@
 		onbibchange: () => (open.bibVersion += 1),
 		onfileschange: () => explorer.refresh()
 	};
-	let shell = $state.raw<{ reveal: () => void }>();
+	let shell = $state.raw<{ reveal: () => void; showReferences: () => void }>();
 	function jump(position: number) {
 		open.editor?.jump(position);
 		shell?.reveal();
@@ -246,10 +246,24 @@
 <AppShell
 	bind:this={shell}
 	{workspace}
+	broken={manuscriptShown ? broken.length : 0}
 	tabs={open.paths.length ? fileTabs : undefined}
 	preview={previewing && manuscriptShown ? previewPane : undefined}
 >
 	{#snippet metrics()}
+		<!-- Screen readers announce new problems. -->
+		<span class="problems" aria-live="polite">
+			{#if manuscriptShown && broken.length && !previewing}
+				<button
+					type="button"
+					title="Show the broken references"
+					onclick={() => shell?.showReferences()}
+				>
+					{broken.length}
+					{broken.length === 1 ? 'broken reference' : 'broken references'}
+				</button>
+			{/if}
+		</span>
 		{#if manuscriptShown}
 			<span aria-label="Manuscript counts">
 				{counts.words}
@@ -471,6 +485,18 @@
 	}
 	nav button:hover {
 		background: var(--hover);
+	}
+	.problems {
+		margin-left: auto;
+	}
+	.problems button {
+		padding: 3px 6px;
+		border-radius: 4px;
+		color: var(--danger);
+		font-weight: 600;
+	}
+	.problems button:hover {
+		background: var(--danger-soft);
 	}
 	.split-action {
 		position: fixed;

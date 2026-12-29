@@ -1,7 +1,8 @@
 <script lang="ts" module>
 	import type { IconName } from '#lib/components/editor/icons.js';
 
-	export type Tab = { name: string; icon: IconName };
+	// The count shows how many problems the tool lists.
+	export type Tab = { name: string; icon: IconName; problems?: number };
 </script>
 
 <script lang="ts">
@@ -40,7 +41,7 @@
 
 <aside aria-label={label + ' sidebar'} class={side} style:--width={width + 'px'}>
 	<div class="tabs" role="tablist" aria-label={label + ' tools'}>
-		{#each tabs as { name, icon }, i (name)}
+		{#each tabs as { name, icon, problems }, i (name)}
 			<button
 				type="button"
 				role="tab"
@@ -69,6 +70,7 @@
 			>
 				<Icon name={icon} size={18} />
 				{name}
+				{#if problems}<span class="problems" aria-hidden="true">{problems}</span>{/if}
 			</button>
 		{/each}
 	</div>
@@ -129,6 +131,7 @@
 		font-weight: 700;
 	}
 	button {
+		position: relative;
 		display: grid;
 		place-content: center;
 		justify-items: center;
@@ -141,6 +144,18 @@
 		color: var(--muted);
 		border-bottom: 2px solid transparent;
 		padding-top: 2px;
+	}
+	.problems {
+		position: absolute;
+		top: 3px;
+		left: calc(50% + 5px);
+		min-width: 15px;
+		padding: 0 4px;
+		border-radius: 8px;
+		background: var(--danger);
+		color: var(--panel);
+		font-size: 10px;
+		line-height: 15px;
 	}
 	button[aria-selected='true'],
 	button:hover {

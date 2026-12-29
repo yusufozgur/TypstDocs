@@ -9,6 +9,7 @@
 	import Sidebar, { type Tab } from './Sidebar.svelte';
 	let {
 		workspace,
+		broken,
 		tabs: fileTabs,
 		children,
 		left,
@@ -17,6 +18,8 @@
 		metrics
 	}: {
 		workspace: string;
+		// How many references in the manuscript are broken.
+		broken: number;
 		// Without open files, the header shows the name of the workspace instead.
 		tabs?: Snippet;
 		children: Snippet;
@@ -29,18 +32,18 @@
 	const overlayQuery = '(max-width: 760px), (max-width: 1024px) and (pointer: coarse)';
 	const key = 'typstdocs.layout.v2';
 	const document: Tab = { name: 'Document', icon: 'settings' };
-	const tabs: Record<Side, Tab[]> = {
+	const tabs: Record<Side, Tab[]> = $derived({
 		left: [
 			{ name: 'Files', icon: 'files' },
 			{ name: 'Outline', icon: 'outline' }
 		],
 		right: [
 			{ name: 'Elements', icon: 'elements' },
-			{ name: 'References', icon: 'bibliography' },
+			{ name: 'References', icon: 'bibliography', problems: broken },
 			{ name: 'Comments', icon: 'comment' },
 			document
 		]
-	};
+	});
 	const minimum = { left: 196, right: 288 };
 	const defaults = {
 		left: { open: true, width: 244, tab: 0 },
@@ -58,6 +61,11 @@
 	function toggle(side: Side) {
 		if (narrow) overlay = overlay === side ? null : side;
 		else layout[side].open = !layout[side].open;
+	}
+	export function showReferences() {
+		layout.right.tab = tabs.right.findIndex(({ name }) => name === 'References');
+		if (narrow) overlay = 'right';
+		else layout.right.open = true;
 	}
 	// On touch screens, a sidebar that covers the page closes to show where a jump leads.
 	export function reveal() {
@@ -370,10 +378,21 @@
 		font-size: 11px;
 		color: var(--muted);
 	}
+	footer {
+		gap: 14px;
+		white-space: nowrap;
+	}
 	footer span {
 		gap: 7px;
 	}
+	/* Gives way to the warnings and counts on a narrow screen. */
+	footer > span:first-child {
+		flex: 0 1 auto;
+		min-width: 0;
+		overflow: hidden;
+	}
 	i {
+		flex: none;
 		width: 6px;
 		height: 6px;
 		background: var(--accent);
