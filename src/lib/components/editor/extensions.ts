@@ -100,7 +100,23 @@ function cursorPlace() {
 	const place = document.createElement('span');
 	// This character has no width and, unlike a zero-width space, does not allow a line break.
 	place.textContent = '\u2060';
+	place.className = 'cursor-place';
 	return place;
+}
+
+// Keyboards of phones count that character as text and may delete it instead of the letter after it.
+// The browser would then delete the whole item. This deletes the letter before the cursor.
+function keepItemBefore(view: EditorView, event: InputEvent) {
+	if (event.inputType !== 'deleteContentBackward' || !view.editable) return false;
+	const start = event.getTargetRanges()[0]?.startContainer;
+	const element = start instanceof Element ? start : start?.parentElement;
+	const { empty, from, $from } = view.state.selection;
+	const text = $from.nodeBefore?.text;
+	if (!element?.closest('.cursor-place') || !empty || !text) return false;
+	const letter = [...new Intl.Segmenter().segment(text)].at(-1)!.segment;
+	event.preventDefault();
+	view.dispatch(view.state.tr.delete(from - letter.length, from).scrollIntoView());
+	return true;
 }
 function placeCursors(doc: Node) {
 	const places: Decoration[] = [];
@@ -188,6 +204,7 @@ export const editing = Extension.create({
 						compositionstart: keepSelectedItem,
 						beforeinput: (view, event) =>
 							enclosing.beforeinput(view, event) ||
+							keepItemBefore(view, event) ||
 							(event.inputType === 'insertText' && keepSelectedItem(view))
 					},
 					// Moved content keeps its ids, so that references to it still work.

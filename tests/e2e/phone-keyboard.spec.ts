@@ -35,6 +35,23 @@ async function openKeyboard(page: Page) {
 	};
 }
 
+// The buttons that a mouse shows on a folder are in a menu.
+async function createOnPhone(page: Page, path: string) {
+	await page.goto('/');
+	await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
+	await page
+		.locator('button[data-path="."]')
+		.locator('..')
+		.getByRole('button', { name: /^Actions for / })
+		.click();
+	await page.getByRole('button', { name: 'New manuscript', exact: true }).click();
+	await page.getByLabel('Manuscript filename').fill(path);
+	await page.getByLabel('Manuscript filename').press('Enter');
+	await expect(page.getByLabel('Close ' + path)).toBeVisible();
+	await expect(page.getByLabel('Manuscript body')).toBeEditable();
+	await page.keyboard.press('Escape');
+}
+
 for (const [on, off] of [
 	['off', 'on'],
 	['on', 'off']
@@ -42,19 +59,7 @@ for (const [on, off] of [
 	test('turns italic ' + on + ' after a word that the keyboard then replaces', async ({ page }) => {
 		const path = 'test-' + randomUUID() + '.typdoc';
 		try {
-			await page.goto('/');
-			await page.getByRole('button', { name: 'Toggle left sidebar' }).click();
-			await page
-				.locator('button[data-path="."]')
-				.locator('..')
-				.getByRole('button', { name: /^Actions for / })
-				.click();
-			await page.getByRole('button', { name: 'New manuscript', exact: true }).click();
-			await page.getByLabel('Manuscript filename').fill(path);
-			await page.getByLabel('Manuscript filename').press('Enter');
-			await expect(page.getByLabel('Close ' + path)).toBeVisible();
-			await expect(page.getByLabel('Manuscript body')).toBeEditable();
-			await page.keyboard.press('Escape');
+			await createOnPhone(page, path);
 			const { paragraph, italic, commit, compose } = await openKeyboard(page);
 			await paragraph.tap();
 			await expect(page.getByLabel('Manuscript body')).toBeFocused();
@@ -86,6 +91,37 @@ for (const [on, off] of [
 			await compose('x');
 			await commit('x');
 			await expect(paragraph.locator('em').last()).toHaveText(on === 'on' ? ' next more' : 'x');
+		} finally {
+			await rm(path, { force: true });
+		}
+	});
+
+// The keyboard counts the equation as one character and the invisible one after it as another.
+for (const [place, offset] of [
+	['the text', 6],
+	['the invisible character before it', 5]
+] as const)
+	test('keeps an equation when the keyboard deletes ' + place, async ({ page }) => {
+		const path = 'test-' + randomUUID() + '.typdoc';
+		try {
+			await createOnPhone(page, path);
+			const { paragraph, commit, compose } = await openKeyboard(page);
+			await paragraph.tap();
+			await expect(page.getByLabel('Manuscript body')).toBeFocused();
+			await commit('let ');
+			await page.keyboard.type('$x$');
+			await page.keyboard.press('Tab');
+			const equation = paragraph.locator('[data-kind="inlineEquation"]');
+			await expect(equation.locator('img')).toBeVisible();
+			await commit(',');
+			await expect(paragraph).toContainText(',');
+			await compose('', [offset, offset + 1]);
+			await expect(paragraph).not.toContainText(',');
+			await expect(equation).toHaveCount(1);
+			// Typing goes on after the equation.
+			await compose('so');
+			await commit('so');
+			await expect(paragraph).toHaveText('let \u2060so');
 		} finally {
 			await rm(path, { force: true });
 		}
