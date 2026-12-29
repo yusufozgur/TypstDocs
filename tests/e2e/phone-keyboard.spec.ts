@@ -266,3 +266,31 @@ test('types after and deletes a selected equation at the end of a paragraph', as
 		await rm(path, { force: true });
 	}
 });
+
+test('starts a new line of an equation with Enter', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await createOnPhone(page, path);
+		const { paragraph, commit } = await openKeyboard(page);
+		const client = await page.context().newCDPSession(page);
+		await paragraph.tap();
+		await expect(page.getByLabel('Manuscript body')).toBeFocused();
+		await page.keyboard.type('$$x$$');
+		await page.keyboard.press('Tab');
+		await page.getByLabel('Manuscript body').locator('[data-kind="equation"]').tap();
+		const math = page.getByLabel('Typst math');
+		await math.tap();
+		await math.press('End');
+		// Phones do not name the key.
+		await client.send('Input.dispatchKeyEvent', {
+			type: 'rawKeyDown',
+			key: 'Unidentified',
+			windowsVirtualKeyCode: 229,
+			commands: ['insertNewline']
+		} as never);
+		await commit('y');
+		await expect(math).toHaveValue('x \\\ny');
+	} finally {
+		await rm(path, { force: true });
+	}
+});

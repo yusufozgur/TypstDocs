@@ -795,6 +795,9 @@ test('encloses selected text in brackets, also in captions and equations', async
 		await expect(math).toHaveValue('(a + b)/2');
 		await expect.poll(() => readFile(path, 'utf8')).toContain('"source": "(a + b)/2"');
 		await math.press('Enter');
+		await expect(math).toHaveValue('(a + b)/2\n');
+		await math.press('Escape');
+		await expect(body).toBeFocused();
 
 		await page.getByRole('button', { name: 'Insert table', exact: true }).click();
 		const caption = body.getByLabel('Table caption');

@@ -32,6 +32,20 @@
 		update({ source: field.value.replaceAll(/\r\n?/g, '\n').replaceAll('\t', ' ') });
 	}
 
+	// Typst starts a new line of a block at a backslash. Inside brackets, as in a matrix, and in
+	// inline equations, a new line only arranges the source.
+	function breakLine(event: InputEvent & { currentTarget: HTMLTextAreaElement }) {
+		if (event.inputType !== 'insertLineBreak' || !block || !event.cancelable) return false;
+		const field = event.currentTarget;
+		const before = field.value.slice(0, field.selectionStart);
+		const depth = before.split(/[([{]/).length - before.split(/[)\]}]/).length;
+		if (depth > 0 || /\\\s*$/.test(before)) return false;
+		event.preventDefault();
+		const space = /(^|\s)$/.test(before) ? '' : ' ';
+		field.setRangeText(space + '\\\n', field.selectionStart, field.selectionEnd, 'end');
+		return true;
+	}
+
 	function setLayout() {
 		const transaction = switchLayout(editor.state);
 		if (transaction && writable) editor.view.dispatch(transaction.scrollIntoView());
@@ -65,24 +79,17 @@
 		readonly={!writable}
 		value={source}
 		onbeforeinput={(event) => {
-			if (encloseInField(event)) save(event.currentTarget);
+			if (encloseInField(event) || breakLine(event)) save(event.currentTarget);
 		}}
 		oninput={(event) => save(event.currentTarget)}
 		onkeydown={(event) => {
-			if (event.key !== 'Enter' && event.key !== 'Escape') return;
+			if (event.key !== 'Escape') return;
 			event.preventDefault();
-			const field = event.currentTarget;
-			if (event.key === 'Enter' && event.shiftKey) {
-				if (!writable) return;
-				// Typst starts a new line at a backslash.
-				field.setRangeText(' \\\n', field.selectionStart, field.selectionEnd, 'end');
-				save(field);
-			} else editor.view.focus();
+			editor.view.focus();
 		}}></textarea>
 	{#if problem}<p class="problem" role="status">{problem}</p>{/if}
-	{#if writable && block}<p>
-			Shift+Enter adds a line. Put &amp; where the lines should align.
-		</p>{/if}
+	{#if writable && block}<p>Enter adds a line. Put &amp; where the lines should align.</p>{/if}
+	{#if writable}<p class="keys">Escape returns to the text.</p>{/if}
 	<Choice
 		label="Equation layout"
 		options={[
@@ -116,6 +123,12 @@
 	}
 	p {
 		color: var(--muted);
+	}
+	/* Phones have no Escape key. A tap on the text returns to it. */
+	@media (pointer: coarse) {
+		.keys {
+			display: none;
+		}
 	}
 	.title {
 		position: relative;

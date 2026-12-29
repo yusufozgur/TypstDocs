@@ -347,7 +347,7 @@ test('shows the cursor beside an inline equation', async ({ page }) => {
 		await page.getByRole('button', { name: 'Inline math', exact: true }).click();
 		await page.getByLabel('Typst math').fill('x/y');
 		await expect(page.getByAltText('x/y')).toBeVisible();
-		await page.getByLabel('Typst math').press('Enter');
+		await page.getByLabel('Typst math').press('Escape');
 		await page.keyboard.press('ArrowLeft');
 		await expect(page.getByLabel('Typst math')).toHaveCount(0);
 		const line = body.locator('p').first();
@@ -388,10 +388,17 @@ test('inserts a rendered equation, reopens it and typesets the result', async ({
 		await expect(equation.locator('img')).toBeHidden();
 		await equation.click();
 		await math.fill('a &= b');
-		await math.press('Shift+Enter');
+		await math.press('Enter');
 		await math.pressSequentially('&= foo');
 		await expect(math).toHaveValue('a &= b \\\n&= foo');
 		await expect(card.getByRole('status')).toContainText('(line 2, character 4)');
+		// Lines inside brackets only arrange the source.
+		await math.fill('mat(');
+		await math.press('Enter');
+		await math.pressSequentially('1, 2)');
+		await math.press('Enter');
+		await expect(math).toHaveValue('mat(\n1, 2) \\\n');
+		await expect(math).toBeFocused();
 		await math.fill('x^2 + y^2');
 		await expect(card.getByRole('status')).toHaveCount(0);
 		await page.setViewportSize({ width: 1700, height: 800 });
