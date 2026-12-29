@@ -246,3 +246,25 @@ test('keeps editing after an idle lease expires', async ({ page, baseURL }) => {
 		await rm(path, { force: true });
 	}
 });
+
+test('edits and saves where the browser offers no random UUIDs, as over plain HTTP', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.addInitScript(() => Reflect.deleteProperty(Crypto.prototype, 'randomUUID'));
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('Word');
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Figure', exact: true }).click();
+		await expect
+			.poll(() => readFile(path, 'utf8'))
+			.toMatch(/"id": ?"[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}"/);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
