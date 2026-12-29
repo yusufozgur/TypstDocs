@@ -39,6 +39,32 @@ test('keeps the scroll position when the first click is on an equation', async (
 	}
 });
 
+test('shows the cursor beside an inline equation', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await body.click();
+		await page.keyboard.type('So ');
+		await page.getByRole('button', { name: 'Inline math', exact: true }).click();
+		await page.getByLabel('Typst math').fill('x/y');
+		await expect(page.getByAltText('x/y')).toBeVisible();
+		await page.getByLabel('Typst math').press('Enter');
+		await page.keyboard.press('ArrowLeft');
+		await expect(page.getByLabel('Typst math')).toHaveCount(0);
+		const line = body.locator('p').first();
+		await expect(line.locator('.ProseMirror-separator')).toHaveCSS('vertical-align', 'baseline');
+		const hidden = await line.screenshot({ caret: 'hide' });
+		// The cursor blinks.
+		await expect
+			.poll(async () => (await line.screenshot({ caret: 'initial' })).equals(hidden))
+			.toBe(false);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('inserts a rendered equation, reopens it and typesets the result', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {

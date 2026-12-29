@@ -369,6 +369,11 @@
 		filter: var(--drawing);
 		mix-blend-mode: var(--drawing-blend);
 	}
+	/* The editor puts this empty image where the cursor has no text to stand in. The cursor takes its
+	   height from it. */
+	.sheet :global(.tiptap img.ProseMirror-separator) {
+		vertical-align: baseline;
+	}
 	.sheet :global(.tiptap [data-kind='inlineEquation'] img) {
 		display: inline-block;
 		vertical-align: middle;

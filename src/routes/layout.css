@@ -31,7 +31,8 @@
 	--guide: #aaa;
 	/* Turns black drawings, such as equations, into light ones on a dark page. */
 	--drawing: none;
-	--drawing-blend: normal;
+	/* Hides the white background of the drawing, which would cover the cursor beside it. */
+	--drawing-blend: multiply;
 	--serif: 'Source Serif 4', Georgia, serif;
 	color: var(--ink);
 	background: var(--panel);
