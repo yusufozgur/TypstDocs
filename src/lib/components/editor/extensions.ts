@@ -303,7 +303,10 @@ export function listSections(doc: Node) {
 			level = Number(node.attrs.level);
 			headings = Array.from({ length: level }, (_, i) => headings[i] ?? 0);
 			headings[level - 1]++;
-			const title = node.textContent || 'Untitled section';
+			const title =
+				node.textBetween(0, node.content.size, '', ({ type, attrs }) =>
+					type.name === 'inlineEquation' ? String(attrs.source).trim() : ''
+				) || 'Untitled section';
 			sections.push({ id, kind, level, title, counts: headings, position: pos + 1 });
 		} else if (Object.hasOwn(numbered, kind)) {
 			const { label, detail } = numbered[kind];

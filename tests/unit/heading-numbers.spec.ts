@@ -48,3 +48,20 @@ test('numbers references like a heading of level 1', () => {
 		'3.'
 	]);
 });
+
+test('names a section with the equations in its heading', () => {
+	const doc = getSchema(documentExtensions).nodeFromJSON({
+		type: 'doc',
+		content: [
+			{
+				type: 'heading',
+				attrs: { level: 1, id: 'a' },
+				content: [
+					{ type: 'inlineEquation', attrs: { source: 'x^2' } },
+					{ type: 'text', text: ' grows' }
+				]
+			}
+		]
+	});
+	expect(listSections(doc)[0].title).toBe('x^2 grows');
+});

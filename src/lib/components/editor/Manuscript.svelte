@@ -436,7 +436,10 @@
 			await tick();
 		}
 		const node = editor?.state.doc.nodeAt(pos);
-		if (editor && node?.isAtom && !node.isText) {
+		// A heading can start with an equation, which is not what the author looks for.
+		const heading = editor?.state.doc.resolve(pos);
+		const atHeading = heading?.parent.type.name === 'heading' && !heading.parentOffset;
+		if (editor && node?.isAtom && !node.isText && !atHeading) {
 			editor.chain().focus().setNodeSelection(pos).scrollIntoView().run();
 			return;
 		}
