@@ -57,9 +57,14 @@
 		color: var(--muted);
 		font-size: 12px;
 	}
-	button:hover,
 	.count[aria-expanded='true'] {
 		background: var(--hover);
+	}
+	/* On touch screens, a tap would leave the count looking open. */
+	@media (hover: hover) {
+		button:hover {
+			background: var(--hover);
+		}
 	}
 	ul {
 		margin: 0 0 8px;

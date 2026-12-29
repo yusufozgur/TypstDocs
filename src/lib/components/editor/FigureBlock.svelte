@@ -305,10 +305,15 @@
 	button:disabled {
 		opacity: 0.4;
 	}
-	button:hover:enabled,
 	button[aria-pressed='true'],
 	button[aria-expanded='true'] {
 		background: var(--selected);
+	}
+	/* On touch screens, a tap would leave the button looking pressed. */
+	@media (hover: hover) {
+		button:hover:enabled {
+			background: var(--selected);
+		}
 	}
 	.controls,
 	.resize,

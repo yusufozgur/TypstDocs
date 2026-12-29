@@ -65,6 +65,9 @@ for (const [on, off] of [
 			await expect(italic).toHaveAttribute('aria-pressed', String(off === 'on'));
 			await italic.tap();
 			await expect(italic).toHaveAttribute('aria-pressed', String(on === 'on'));
+			// The button must also look like that, although the browser still treats it as hovered.
+			const look = expect(italic);
+			await (on === 'on' ? look.not : look).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
 			await compose('first ', [0, 5]);
 			await compose('first n');

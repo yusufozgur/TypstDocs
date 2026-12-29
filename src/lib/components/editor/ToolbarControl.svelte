@@ -109,10 +109,8 @@
 		padding: 0 6px;
 		border-radius: 5px;
 	}
-	button:hover:not(:disabled),
 	button[aria-pressed='true'],
-	button[aria-expanded='true'],
-	.control:has(select:hover:not(:disabled)) .select-icon {
+	button[aria-expanded='true'] {
 		background: var(--selected);
 	}
 	button:disabled,
@@ -180,8 +178,12 @@
 	.control:has(:focus-visible) .tooltip {
 		display: block;
 	}
-	/* On touch screens, a tap would leave the tooltip open. */
+	/* On touch screens, a tap would leave the tooltip open and the button looking pressed. */
 	@media (hover: hover) {
+		button:hover:not(:disabled),
+		.control:has(select:hover:not(:disabled)) .select-icon {
+			background: var(--selected);
+		}
 		.control:hover .tooltip {
 			display: block;
 		}
