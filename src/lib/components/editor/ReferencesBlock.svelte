@@ -95,6 +95,7 @@
 		<div class="row">
 			<input
 				aria-label="BibTeX file"
+				autocapitalize="off"
 				placeholder="references.bib"
 				disabled={!session.token || busy}
 				bind:value={input}

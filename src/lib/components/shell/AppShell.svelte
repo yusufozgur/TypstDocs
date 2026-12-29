@@ -360,8 +360,11 @@
 			padding: 10px;
 		}
 	}
-	.controls button:hover {
-		background: var(--hover);
+	/* On touch screens, a tap would leave the button looking pressed. */
+	@media (hover: hover) {
+		.controls button:hover {
+			background: var(--hover);
+		}
 	}
 	.controls button[aria-expanded='true'] {
 		color: var(--accent);

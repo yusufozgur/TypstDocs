@@ -61,6 +61,7 @@
 		aria-invalid={!!problem}
 		rows={Math.max(3, source.split('\n').length)}
 		spellcheck="false"
+		autocapitalize="off"
 		readonly={!writable}
 		value={source}
 		onbeforeinput={(event) => {

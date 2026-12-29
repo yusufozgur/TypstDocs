@@ -48,6 +48,7 @@
 			placeholder="p. 12"
 			readonly={!writable}
 			value={citation.supplement}
+			autocapitalize="off"
 			oninput={(event) => update({ supplement: event.currentTarget.value })}
 			onkeydown={(event) => {
 				if (event.key !== 'Enter' && event.key !== 'Escape') return;

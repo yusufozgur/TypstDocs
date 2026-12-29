@@ -88,7 +88,12 @@
 		manuscript.
 	</p>
 {:else}
-	<input placeholder="Search citation keys" aria-label="Search citation keys" bind:value={query} />
+	<input
+		autocapitalize="off"
+		placeholder="Search citation keys"
+		aria-label="Search citation keys"
+		bind:value={query}
+	/>
 	{#each keys.filter((k) => ('@' + k)
 			.toLowerCase()
 			.includes(query.trim().toLowerCase())) as key (key)}
