@@ -208,6 +208,7 @@ test('inserts references to a section from its heading by clicking and dragging'
 		const heading = body.locator('h1');
 		const button = heading.getByRole('button', { name: 'Insert a reference to this section' });
 		await expect(button).toHaveCount(0);
+		await expect(body).toBeFocused();
 		await page.keyboard.type('Methods');
 		const line = body.locator(':scope > p', { hasText: 'See' });
 		const references = line.locator('[data-kind="crossReference"]');

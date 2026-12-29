@@ -107,6 +107,8 @@ test('suggests an equation for text between dollar signs', async ({ page }) => {
 
 		// Code keeps its dollar signs.
 		await page.getByRole('button', { name: 'Code block', exact: true }).click();
+		// The text takes the focus in the next frame. Until then, a space presses the button again.
+		await expect(body).toBeFocused();
 		await page.keyboard.type(' $b$');
 		await expect(body.locator('pre')).toContainText('$b$');
 		await expect(inline).toHaveCount(0);
@@ -162,10 +164,14 @@ test('copies text with an equation to another manuscript and to plain text', asy
 		);
 		expect(shown).toContain('so $x^2$ holds by @ada and Equation 1');
 		// Part of a line joins the line it is pasted into.
+		// Just after a click, ProseMirror puts the cursor back when a key moves it.
 		await body.getByText('holds').click();
-		await page.keyboard.press('Home');
-		await page.keyboard.press('Shift+End');
-		await page.keyboard.press('Control+c');
+		await expect(async () => {
+			await page.keyboard.press('Home');
+			await page.keyboard.press('Shift+End');
+			await page.keyboard.press('Control+c');
+			expect(await read('text/plain')).toBe('so $x^2$ holds by @ada and Equation 1');
+		}).toPass({ timeout: 5000 });
 
 		await page.goto('/?open=' + to);
 		await body.getByText('Here:').click();
