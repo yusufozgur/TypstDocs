@@ -44,6 +44,33 @@ Figure 3: Example of classical two-pane setup in code-based typesetters. ([Image
 Source and
 license](https://commons.wikimedia.org/wiki/File:Screenshot_of_Overleaf.png))
 
+## Equations
+
+LaTeX equations are hard to read before they are compiled. Typst writes the same
+equations with far fewer backslashes and braces, so the source stays close to
+what you would write by hand:
+
+| LaTeX                                                                                   | Typst                                                          |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `\frac{a + b}{\sqrt{1 + x^2}}`                                                          | `(a + b) / sqrt(1 + x^2)`                                      |
+| `f(x) = \frac{1}{\sigma \sqrt{2\pi}} \exp\left(-\frac{(x - \mu)^2}{2\sigma^2}\right)`   | `f(x) = 1 / (sigma sqrt(2 pi)) exp(-(x - mu)^2 / (2 sigma^2))` |
+| `R = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix}` | `R = mat(cos theta, -sin theta; sin theta, cos theta)`         |
+| `g(x) = \begin{cases} x & \text{if } x \ge 0 \\ 0 & \text{otherwise} \end{cases}`       | `g(x) = cases(x &"if" x >= 0, 0 &"otherwise")`                 |
+
+Fractions need only a slash, brackets grow with their content, and symbols go by
+their names.
+
+In TypstDocs, you write this notation inside the formatted page. Type `$x^2$` and
+press Tab, and the equation takes its place in the sentence. Click an equation to
+change it: a small editor opens below it, and the equation is redrawn as you
+type. If something is wrong, the error is shown right there, so you never have to
+search for it in a compiler log.
+
+<img src="docs/typstdocs-equations.png" alt="Three equations in the TypstDocs editor. The last one is selected, and its Typst source is open in a small editor below it" width="560">
+
+Figure 4: Editing an equation in TypstDocs. The page shows the last three
+equations of the table.
+
 ## Android
 
 TypstDocs also works on phones, without a computer. Open [the
@@ -58,7 +85,7 @@ browsers, such as Brave, do not let websites open folders.
 
 <img src="docs/typstdocs-android.png" alt="TypstDocs on a phone, with two screens of the editor and two of the preview, showing the start of the example manuscript and its equations" width="840">
 
-Figure 4: TypstDocs on a phone, editor mode (left) and preview mode (right).
+Figure 5: TypstDocs on a phone, editor mode (left) and preview mode (right).
 
 Without a folder, your files are stored in the browser, and clearing its site
 data deletes them. When an update is ready, tap "Update now" below the file list.
