@@ -5,6 +5,7 @@
 	import { EditorState, Selection, TextSelection } from '@tiptap/pm/state';
 	import { EditorView } from '@tiptap/pm/view';
 	import type { LinkedText } from '#lib/document/typdoc.generated.js';
+	import { enclosing } from './enclose.js';
 	import LinkEditor from './LinkEditor.svelte';
 	import { linkAt, newLink, removeLink, setLink, setLinkText } from './links.js';
 	import { documentOf, joinLines, linesOf } from './text-field.js';
@@ -116,6 +117,7 @@
 			}),
 			handleKeyDown: keydown,
 			handleDOMEvents: {
+				...enclosing,
 				// What is dropped here goes to the page, which moves blocks and inserts references.
 				drop: () => true,
 				dragover: () => true,

@@ -16,6 +16,7 @@ import { showDropTarget } from './drop-cursor.js';
 import { formatNumber } from './heading-numbers.svelte.js';
 import { highlightBroken } from './broken-references.js';
 import { showCitationNames } from './citation-names.js';
+import { enclosing } from './enclose.js';
 import { highlightMatches } from './find.js';
 import { foldSections } from './folding.js';
 import { preparePaste } from './clipboard.js';
@@ -113,9 +114,13 @@ export const editing = Extension.create({
 							if (view.editable && !view.hasFocus()) view.focus();
 						},
 						// Keyboards on a screen do not send a keypress.
-						keypress: (view, event) => !event.ctrlKey && !event.metaKey && keepSelectedItem(view),
+						keypress: (view, event) =>
+							enclosing.keypress(view, event) ||
+							(!event.ctrlKey && !event.metaKey && keepSelectedItem(view)),
 						compositionstart: keepSelectedItem,
-						beforeinput: (view, event) => event.inputType === 'insertText' && keepSelectedItem(view)
+						beforeinput: (view, event) =>
+							enclosing.beforeinput(view, event) ||
+							(event.inputType === 'insertText' && keepSelectedItem(view))
 					},
 					// Moved content keeps its ids, so that references to it still work.
 					transformPasted: (slice, view) =>

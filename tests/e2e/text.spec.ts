@@ -699,3 +699,53 @@ test('changes the text of a link, and gives a new link its text', async ({ page 
 		await rm(path, { force: true });
 	}
 });
+
+test('encloses selected text in brackets, also in captions and equations', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('one two');
+		for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowLeft');
+		// The text stays selected for another pair.
+		await page.keyboard.type('([');
+		const line = body.locator('p').first();
+		await expect(line).toHaveText('one ([two])');
+		await page.keyboard.press('Control+z');
+		await expect(line).toHaveText('one (two)');
+		await page.keyboard.press('Control+z');
+		await expect(line).toHaveText('one two');
+		// Keyboards on a screen enter text without pressing a key.
+		await page.keyboard.insertText('{');
+		await expect(line).toHaveText('one {two}');
+		await page.keyboard.press('ArrowRight');
+		await page.keyboard.type('(');
+		await expect(line).toHaveText('one {two(}');
+
+		await page.keyboard.press('End');
+		await page.getByRole('button', { name: 'Inline math', exact: true }).click();
+		const math = page.getByLabel('Typst math');
+		await math.fill('a + b');
+		await math.press('Shift+Home');
+		await math.press('(');
+		await expect(math).toHaveValue('(a + b)');
+		await math.press('End');
+		await math.pressSequentially('/2');
+		await expect(math).toHaveValue('(a + b)/2');
+		await expect.poll(() => readFile(path, 'utf8')).toContain('"source": "(a + b)/2"');
+		await math.press('Enter');
+
+		await page.getByRole('button', { name: 'Insert table', exact: true }).click();
+		const caption = body.getByLabel('Table caption');
+		await caption.click();
+		await page.keyboard.type('Data');
+		await page.keyboard.press('Shift+Home');
+		await page.keyboard.type('(');
+		await expect(caption).toHaveText('(Data)');
+	} finally {
+		await rm(path, { force: true });
+	}
+});

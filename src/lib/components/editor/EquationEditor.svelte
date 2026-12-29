@@ -3,6 +3,7 @@
 	import type { Node } from '@tiptap/pm/model';
 	import Choice from './Choice.svelte';
 	import SideCard from './SideCard.svelte';
+	import { encloseInField } from './enclose.js';
 	import { problemOf } from './equations.svelte.js';
 	import { switchLayout } from './equation-layout.js';
 
@@ -62,6 +63,9 @@
 		spellcheck="false"
 		readonly={!writable}
 		value={source}
+		onbeforeinput={(event) => {
+			if (encloseInField(event)) save(event.currentTarget);
+		}}
 		oninput={(event) => save(event.currentTarget)}
 		onkeydown={(event) => {
 			if (event.key !== 'Enter' && event.key !== 'Escape') return;

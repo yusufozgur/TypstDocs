@@ -113,6 +113,7 @@ Source to "GitHub Actions".
 - Link text to web and email addresses with Ctrl+K, also in captions, footnotes and
   author names.
 - Drag figures, tables, equations and reference lists into place.
+- Select text and type an opening bracket to enclose it, also in equations.
 - Move a line or the selected lines with Alt+↑ and Alt+↓.
 - Paste images with Ctrl+V, or drop them from other programs. They are saved
   beside the manuscript.
