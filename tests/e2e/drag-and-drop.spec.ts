@@ -191,6 +191,34 @@ test('inserts references to a figure from its caption by clicking and dragging',
 	}
 });
 
+test('accepts text right after a click on an element or style, also on a slow device', async ({
+	page
+}) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.addInitScript(() => {
+			const next = window.requestAnimationFrame.bind(window);
+			window.requestAnimationFrame = (step) => window.setTimeout(() => next(step), 300);
+			window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+		});
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		await page.getByRole('button', { name: 'Heading 1', exact: true }).click();
+		await page.keyboard.type('Methods');
+		await expect(body.locator('h1')).toHaveText('Methods');
+		await page.keyboard.press('Enter');
+		await page.getByRole('button', { name: 'Code block', exact: true }).click();
+		await page.keyboard.type(' a = 1');
+		await expect(body.locator('pre')).toContainText(' a = 1');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('inserts references to a section from its heading by clicking and dragging', async ({
 	page
 }) => {

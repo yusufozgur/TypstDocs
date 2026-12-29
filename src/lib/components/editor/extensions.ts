@@ -8,7 +8,7 @@ import {
 } from '#lib/document/academic.js';
 import { plainText } from '#lib/document/linked-text.js';
 import type { LinkedText } from '#lib/document/typdoc.generated.js';
-import { Extension } from '@tiptap/core';
+import { Extension, isAndroid, isiOS, resolveFocusPosition } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
@@ -121,6 +121,29 @@ function keepSelectedItem(view: EditorView) {
 
 export const editing = Extension.create({
 	name: 'editing',
+	addCommands() {
+		return {
+			// Tiptap moves the focus in the next frame. That loses what is typed until then, and takes
+			// the focus away from a field that was clicked in the meantime.
+			focus:
+				(position = null, options) =>
+				({ editor, view, tr, dispatch }) => {
+					if (position === false || (position === null && view.hasFocus())) return true;
+					if (!dispatch) return true;
+					const selection = resolveFocusPosition(tr.doc, position);
+					if (selection) tr.setSelection(selection);
+					// Phones open the keyboard only during the tap.
+					if (isiOS() || isAndroid()) view.dom.focus();
+					// The other commands of a chain come first.
+					queueMicrotask(() => {
+						if (editor.isDestroyed) return;
+						view.focus();
+						if (options?.scrollIntoView !== false) editor.commands.scrollIntoView();
+					});
+					return true;
+				}
+		};
+	},
 	addProseMirrorPlugins() {
 		return [
 			history(),

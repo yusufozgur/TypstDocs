@@ -287,10 +287,8 @@
 	export function insert(name: string, value?: string) {
 		if (!editor || !session.token || publishing.preview) return;
 		insertElement(editor, name, value);
-		// Tiptap moves the focus into the text in the next frame.
-		if (name === 'equation' || name === 'inlineEquation')
-			requestAnimationFrame(() => void editEquation());
-		if (name === 'footnote') requestAnimationFrame(editFootnote);
+		if (name === 'equation' || name === 'inlineEquation') void editEquation();
+		if (name === 'footnote') void editFootnote();
 	}
 	async function editEquation() {
 		await tick();
@@ -298,7 +296,8 @@
 		if (field instanceof HTMLTextAreaElement) field.select();
 	}
 
-	function editFootnote() {
+	async function editFootnote() {
+		await tick();
 		const field = host.closest('.page')?.querySelector('[aria-label="Footnote text"]');
 		if (field instanceof HTMLElement) field.focus();
 	}
