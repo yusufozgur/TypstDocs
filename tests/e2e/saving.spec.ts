@@ -142,7 +142,8 @@ test('keeps both versions when the file changes on disk during editing', async (
 		await expect(page.getByRole('button', { name: 'Retry save' })).toHaveCount(0);
 		expect(await readFile(path, 'utf8')).toBe(other);
 		await conflict.getByRole('button', { name: 'Keep mine' }).click();
-		await expect(page.getByRole('status')).toHaveText('Saved');
+		// The list of files can have a status of its own while it loads.
+		await expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
 		await expect(conflict).toHaveCount(0);
 		expect(await readFile(path, 'utf8')).toContain('Mine');
 		const kept = (await readdir(folder)).filter((name) => name.includes('other version'));
