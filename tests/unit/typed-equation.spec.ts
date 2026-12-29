@@ -49,6 +49,28 @@ test.each([
 	else expect(suggestion).toBeUndefined();
 });
 
+// Selects part of a paragraph after a change to it.
+function select(content: string, from: number, to: number) {
+	const doc = schema.nodeFromJSON({ type: 'doc', content: [paragraph(text(content))] });
+	const state = EditorState.create({ doc, plugins: [suggestEquations()] });
+	const tr = state.tr.insertText(' ', doc.content.size - 1);
+	return state.apply(tr.setSelection(TextSelection.create(tr.doc, from, to)));
+}
+
+test.each([
+	['so $x^2$ holds', 5, 8, { from: 4, to: 9, source: 'x^2', block: false }],
+	['so $x^2$ holds', 8, 5, { from: 4, to: 9, source: 'x^2', block: false }],
+	['so $$x$$ holds', 6, 7, { from: 4, to: 9, source: 'x', block: true }],
+	['so $x$$ holds', 5, 6, undefined],
+	['so $$$x$$$', 7, 8, undefined],
+	['so $x y$', 5, 6, undefined],
+	['so x', 4, 5, undefined]
+])('reads the text selected in %j from %i to %i', (content, from, to, expected) => {
+	const suggestion = suggestedEquation(select(content, from, to));
+	if (expected) expect(suggestion).toMatchObject(expected);
+	else expect(suggestion).toBeUndefined();
+});
+
 test('splits the paragraph around a block equation', () => {
 	const state = type([paragraph(text('So $$x$ holds'))], 8);
 	const { doc, selection } = state.apply(acceptEquation(state)!);

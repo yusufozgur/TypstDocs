@@ -105,6 +105,43 @@ test('suggests an equation for text between dollar signs', async ({ page }) => {
 	}
 });
 
+test('turns selected text into an equation with dollar signs', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		const inline = page.getByRole('button', { name: 'Inline equation', exact: true });
+		const block = page.getByRole('button', { name: 'Block equation', exact: true });
+		const line = body.locator('p').first();
+		await body.click();
+		await page.keyboard.type('so x^2');
+		for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowLeft');
+		await page.keyboard.type('$');
+		await expect(line).toHaveText('so $x^2$');
+		await expect(inline).toBeVisible();
+		// The text stays selected, so another dollar sign makes a block equation.
+		await page.keyboard.type('$');
+		await expect(line).toHaveText('so $$x^2$$');
+		await expect(block).toBeVisible();
+		await page.keyboard.press('Control+z');
+		await expect(line).toHaveText('so $x^2$');
+		await expect(block).toHaveCount(0);
+		await page.keyboard.press('Control+z');
+		await expect(line).toHaveText('so x^2');
+		await page.keyboard.type('$');
+		await expect(inline).toBeVisible();
+		await page.keyboard.press('Tab');
+		await expect(inline).toHaveCount(0);
+		await expect(line.getByAltText('x^2')).toBeVisible();
+		await page.keyboard.type(' holds');
+		await expect(line).toHaveText('so \u2060 holds');
+		await expect.poll(() => readFile(path, 'utf8')).toContain('"source": "x^2"');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('keeps the page in place when a suggested equation is accepted', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	const paragraphs = Array.from({ length: 80 }, (_, i) => ({

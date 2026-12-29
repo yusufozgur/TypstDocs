@@ -22,19 +22,30 @@ function marksBetween(state: EditorState, from: number, to: number) {
 	return marks;
 }
 
-// Finds the text between dollar signs that ends at the cursor.
+// Finds the text between dollar signs that ends at the cursor, or that is selected inside them.
 function find(state: EditorState): Suggestion | null {
-	const { $from, empty, from: to } = state.selection;
-	const { parent, parentOffset } = $from;
-	if (!empty || !parent.isTextblock) return null;
-	const text = parent.textBetween(0, parentOffset, undefined, item);
+	const { selection } = state;
+	const { $from, $to, empty } = selection;
+	const { parent } = $from;
+	if (!(selection instanceof TextSelection) || !parent.isTextblock || !$to.sameParent($from))
+		return null;
+	const read = (start: number, end: number) => parent.textBetween(start, end, undefined, item);
+	let end = $to.parentOffset;
+	if (!empty) {
+		const opening = /\$*$/.exec(read(0, $from.parentOffset))![0];
+		const closing = /^\$*/.exec(read(end, parent.content.size))![0];
+		if (opening !== closing) return null;
+		end += closing.length;
+	}
+	const text = read(0, end);
 	const block = blockMath.exec(text);
 	const match = block ?? inlineMath.exec(text);
 	if (!match) return null;
+	const to = $from.start() + end;
 	const from = to - match[0].length;
 	const start = state.doc.resolve(from).index();
-	if (!parent.canReplaceWith(start, $from.indexAfter(), state.schema.nodes.inlineEquation))
-		return null;
+	const after = state.doc.resolve(to).indexAfter();
+	if (!parent.canReplaceWith(start, after, state.schema.nodes.inlineEquation)) return null;
 	const source = match[1].trim();
 	return {
 		from,
@@ -91,16 +102,16 @@ function answer(view: EditorView, event: KeyboardEvent) {
 	return event.key === 'Tab' && convertEquation(view);
 }
 
-// Offers an equation once the author closes the dollar signs, until the cursor moves away.
+// Offers an equation once the author closes the dollar signs, until the selection changes.
 export function suggestEquations() {
 	return new Plugin<Suggestion | null>({
 		key: suggestionKey,
 		state: {
 			init: () => null,
-			apply(transaction, value, _previous, state) {
+			apply(transaction, value, previous, state) {
 				if (transaction.getMeta(suggestionKey) || isHistoryTransaction(transaction)) return null;
 				if (transaction.docChanged) return find(state);
-				return transaction.selectionSet && state.selection.from !== value?.to ? null : value;
+				return state.selection.eq(previous.selection) ? value : null;
 			}
 		},
 		props: { handleKeyDown: answer }
