@@ -106,23 +106,6 @@ export function insertElement(editor: Editor, name: string, value?: string) {
 	else if (Object.hasOwn(blocks, name)) insertBlock(editor, name, value);
 }
 
-// Turns the second of two dollar signs, typed at the cursor, into an inline equation. Undo brings
-// the dollar signs back.
-export function typeEquation(editor: Editor, text: string) {
-	const { state, view } = editor;
-	const { $from, empty, from } = state.selection;
-	const { parent, parentOffset } = $from;
-	const type = state.schema.nodes.inlineEquation;
-	if (text !== '$' || !empty || !view.editable || !parentOffset) return false;
-	if (parent.textBetween(parentOffset - 1, parentOffset) !== '$') return false;
-	if (!parent.canReplaceWith($from.index(), $from.indexAfter(), type)) return false;
-	view.dispatch(state.tr.insertText('$'));
-	const tr = closeHistory(editor.state.tr).replaceWith(from - 1, from + 1, type.create());
-	tr.setSelection(NodeSelection.create(tr.doc, from - 1));
-	view.dispatch(tr.scrollIntoView());
-	return true;
-}
-
 // Finds the block of this type that the event hit.
 function blockAt(editor: Editor, event: DragEvent, name: string) {
 	if (!(event.target instanceof Element)) return;

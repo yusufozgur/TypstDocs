@@ -17,7 +17,6 @@
 		imagePlace,
 		insertElement,
 		placeImages,
-		typeEquation,
 		type ImagePlace
 	} from './insertion.js';
 	import { carriedImages, storeImage } from './images.js';
@@ -35,6 +34,8 @@
 	import CitationEditor from './CitationEditor.svelte';
 	import SideCard from './SideCard.svelte';
 	import FootnoteEditor from './FootnoteEditor.svelte';
+	import EquationSuggestion from './EquationSuggestion.svelte';
+	import { convertEquation, suggestedEquation } from './typed-equation.js';
 	import EquationEditor from './EquationEditor.svelte';
 	import EditorToolbar from './EditorToolbar.svelte';
 	import { BibSources } from './bib-sources.svelte.js';
@@ -125,6 +126,7 @@
 	// Whether the author is entering the address of a new link.
 	let linking = $state(false);
 	const link = $derived(range && (linkAt(range) ?? (linking ? newLink(range) : undefined)));
+	let suggestion = $state.raw<ReturnType<typeof suggestedEquation>>();
 	let scroll = 0;
 	let imageProblem = $state('');
 
@@ -155,11 +157,6 @@
 				editable,
 				editorProps: {
 					handleDrop: (_view, event, slice, moved) => drop(event, slice, moved),
-					handleTextInput: (_view, _from, _to, text) => {
-						if (!editor || !typeEquation(editor, text)) return false;
-						void editEquation();
-						return true;
-					},
 					handlePaste: (_view, event) => receiveImages(event.clipboardData),
 					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }
 				},
@@ -384,6 +381,7 @@
 	function selection(e: Editor) {
 		if (!range?.eq(e.state.selection)) linking = false;
 		range = e.state.selection;
+		suggestion = suggestedEquation(e.state);
 		selectedCounts = countSelection(e.state.doc, range);
 		selectBlock(e);
 		format = String(e.getAttributes('heading').level ?? 0);
@@ -599,6 +597,16 @@
 			writable={!!session.token}
 			add={() => void comment()}
 			{...commenting}
+		/>
+	{/if}
+	{#if editor && suggestion && session.token}
+		<EquationSuggestion
+			{editor}
+			position={suggestion.to}
+			block={suggestion.block}
+			accept={() => {
+				if (editor && session.token) convertEquation(editor.view);
+			}}
 		/>
 	{/if}
 	{#if editor && currentDocument && (chosen === 'equation' || chosen === 'inlineEquation')}

@@ -15,6 +15,7 @@ import { tableEditing } from '@tiptap/pm/tables';
 import { showDropTarget } from './drop-cursor.js';
 import { formatNumber } from './heading-numbers.svelte.js';
 import { highlightBroken } from './broken-references.js';
+import { suggestEquations } from './typed-equation.js';
 import { showCitationNames } from './citation-names.js';
 import { enclosing } from './enclose.js';
 import { highlightMatches } from './find.js';
@@ -92,6 +93,7 @@ export const editing = Extension.create({
 			highlightMatches(),
 			highlightBroken(),
 			showCitationNames(),
+			suggestEquations(),
 			foldSections(),
 			...showDropTarget(),
 			new Plugin<DecorationSet>({

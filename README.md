@@ -119,9 +119,10 @@ Source to "GitHub Actions".
   beside the manuscript.
 - Put several images in one figure, arrange them in rows, and resize them by
   dragging.
-- Write inline or block equations in Typst math notation. Type `$$` for an inline
-  equation. Equations render as you type, syntax errors are shown next to the equation, and a help button links to
-  Typst's math reference.
+- Write inline or block equations in Typst math notation. Type `$x^2$`
+  or `$$x^2$$` and press Tab to accept the suggested inline or block equation.
+  Equations render as you type, syntax errors are shown next to the equation, and a
+  help button links to Typst's math reference.
 - Find and replace text, move around with the outline, collapse sections, and
   open two files side by side.
 

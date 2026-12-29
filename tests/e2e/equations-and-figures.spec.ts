@@ -39,40 +39,113 @@ test('keeps the scroll position when the first click is on an equation', async (
 	}
 });
 
-test('turns two dollar signs into an inline equation', async ({ page }) => {
+test('suggests an equation for text between dollar signs', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
 		await page.goto('/');
 		await createManuscript(page, path);
 		const body = page.getByLabel('Manuscript body');
+		const inline = page.getByRole('button', { name: 'Inline equation', exact: true });
+		const block = page.getByRole('button', { name: 'Block equation', exact: true });
+		const lines = body.locator('p');
 		await body.click();
-		await page.keyboard.type('It costs $5, so $$');
-		const math = page.getByLabel('Typst math');
-		await expect(math).toBeFocused();
-		await page.keyboard.type('a + b');
-		await expect(math).toHaveValue('a + b');
-		await page.keyboard.press('Enter');
+		// Amounts of money and unfinished equations are only text.
+		await page.keyboard.type('It costs $5 and $');
+		await expect(inline).toHaveCount(0);
+		await page.keyboard.type('6, so $x^2$');
+		await expect(inline).toBeVisible();
+		await expect(body).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(inline).toHaveCount(0);
+		await expect(body).toBeFocused();
 		await page.keyboard.type(' holds');
-		const line = body.locator('p').first();
-		await expect(line.locator('[data-kind="inlineEquation"]')).toHaveCount(1);
 		// An invisible character for the cursor follows the equation.
-		await expect(line).toHaveText('It costs $5, so \u2060 holds');
+		await expect(lines).toHaveText(['It costs $5 and $6, so \u2060 holds']);
+		await expect(lines.getByAltText('x^2')).toBeVisible();
 		const saved = () => readFile(path, 'utf8');
-		await expect.poll(saved).toContain('"source": "a + b"');
+		await expect.poll(saved).toContain('"source": "x^2"');
 
-		// Undo brings the dollar signs back.
+		// Enter starts a new line, and Escape hides the suggestion. Both keep the text.
 		await page.keyboard.press('Enter');
-		await page.keyboard.type('$$');
-		await expect(math).toBeFocused();
+		await page.keyboard.type('$a$');
+		await expect(inline).toBeVisible();
+		await page.keyboard.press('Enter');
+		await expect(inline).toHaveCount(0);
+		await expect(lines).toHaveCount(3);
+		await expect(lines.nth(1)).toHaveText('$a$');
+		await page.keyboard.type('$c$');
+		await expect(inline).toBeVisible();
 		await page.keyboard.press('Escape');
+		await expect(inline).toHaveCount(0);
+		await expect(lines.nth(2)).toHaveText('$c$');
+		for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
+
+		await page.keyboard.type('Then $$y^2$');
+		await expect(inline).toHaveCount(0);
+		await page.keyboard.type('$');
+		await block.click();
+		await expect(body.locator('[data-kind="equation"]').getByAltText('y^2')).toBeVisible();
+		await expect(body).toBeFocused();
+		await page.keyboard.type('follows');
+		await expect(lines.nth(2)).toHaveText('Then');
+		await expect(lines.nth(3)).toHaveText('follows');
+		// Undo brings the dollar signs back, without another suggestion.
 		await page.keyboard.press('Control+z');
-		await expect(body.locator('p').nth(1)).toHaveText('$$');
+		await page.keyboard.press('Control+z');
+		await expect(lines.nth(2)).toHaveText('Then $$y^2$$');
+		await expect(block).toHaveCount(0);
 
 		// Code keeps its dollar signs.
 		await page.getByRole('button', { name: 'Code block', exact: true }).click();
-		await page.keyboard.type(' $$');
-		await expect(body.locator('pre')).toHaveText('$$ $$');
-		await expect(math).toHaveCount(0);
+		await page.keyboard.type(' $b$');
+		await expect(body.locator('pre')).toContainText('$b$');
+		await expect(inline).toHaveCount(0);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('keeps the page in place when a suggested equation is accepted', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const paragraphs = Array.from({ length: 80 }, (_, i) => ({
+		type: 'paragraph',
+		content: [{ type: 'text', text: 'Paragraph ' + i }]
+	}));
+	const manuscript = {
+		schemaVersion: 9,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 10 } },
+		content: { type: 'doc', content: paragraphs }
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/');
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		const body = page.getByLabel('Manuscript body');
+		const line = body.getByText('Paragraph 40');
+		const scrolled = () => page.locator('article').evaluate((article) => article.scrollTop);
+		for (const [typed, source, place, click] of [
+			[' $a$', 'a', 'center', false],
+			[' $b$', 'b', 'center', true],
+			// The new line below the block may be outside the window.
+			[' $$c$$', 'c', 'end', false],
+			[' $$d$$', 'd', 'center', true]
+		] as const) {
+			await line.evaluate((element, block) => element.scrollIntoView({ block }), place);
+			await line.click();
+			await page.keyboard.press('End');
+			await page.keyboard.type(typed);
+			const suggestion = page.getByRole('button', { name: /^(Inline|Block) equation$/ });
+			await expect(suggestion).toBeVisible();
+			const before = await scrolled();
+			expect(before).toBeGreaterThan(0);
+			const top = (await line.boundingBox())!.y;
+			if (click) await suggestion.click();
+			else await page.keyboard.press('Tab');
+			await expect(body.getByAltText(source, { exact: true })).toBeVisible();
+			expect(Math.abs((await scrolled()) - before)).toBeLessThan(2);
+			expect(Math.abs((await line.boundingBox())!.y - top)).toBeLessThan(3);
+		}
 	} finally {
 		await rm(path, { force: true });
 	}

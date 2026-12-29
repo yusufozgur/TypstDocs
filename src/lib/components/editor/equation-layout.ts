@@ -9,18 +9,18 @@ function isReferenced(doc: Node, id: string) {
 	return found;
 }
 
-// Splits the paragraph around the selected inline equation.
-function toBlock(state: EditorState, equation: Node) {
-	const { $from } = state.selection;
+// Puts a block equation in place of part of a paragraph, and splits the paragraph around it.
+export function placeBlock(state: EditorState, from: number, to: number, source: string) {
+	const $from = state.doc.resolve(from);
 	const { paragraph, equation: type } = state.schema.nodes;
 	if ($from.depth !== 1 || $from.parent.type !== paragraph) return null;
 	const { content } = $from.parent;
-	const text = (from: number, to: number) => $from.parent.textBetween(from, to);
+	const text = (start: number, end: number) => $from.parent.textBetween(start, end);
 	let start = $from.parentOffset;
-	let end = start + 1;
+	let end = start + to - from;
 	while (start > 0 && text(start - 1, start) === ' ') start--;
 	while (end < content.size && text(end, end + 1) === ' ') end++;
-	const nodes = [type.create({ id: crypto.randomUUID(), source: String(equation.attrs.source) })];
+	const nodes = [type.create({ id: crypto.randomUUID(), source })];
 	if (start > 0) nodes.unshift(paragraph.create(null, content.cut(0, start)));
 	if (end < content.size) nodes.push(paragraph.create(null, content.cut(end)));
 	const tr = state.tr.replaceWith($from.before(), $from.after(), nodes);
@@ -62,6 +62,9 @@ export function switchLayout(state: EditorState) {
 	if (!(state.selection instanceof NodeSelection)) return null;
 	const { node } = state.selection;
 	if (node.type.name === 'equation') return toInline(state, node);
-	if (node.type.name === 'inlineEquation') return toBlock(state, node);
+	if (node.type.name === 'inlineEquation') {
+		const { from, to } = state.selection;
+		return placeBlock(state, from, to, String(node.attrs.source));
+	}
 	return null;
 }
