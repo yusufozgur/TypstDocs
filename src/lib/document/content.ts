@@ -1,4 +1,4 @@
-import { academic, comment, referenceable, singletons } from './academic.js';
+import { academic, comment, link, referenceable, singletons } from './academic.js';
 import { structure } from './structure.js';
 import { TableMap } from '@tiptap/pm/tables';
 import { getSchema } from '@tiptap/core';
@@ -22,6 +22,7 @@ export const documentExtensions = [
 			return { ...this.parent?.(), id: { default: null } };
 		}
 	}),
+	link,
 	Bold,
 	Italic,
 	Superscript,

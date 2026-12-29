@@ -10,7 +10,7 @@ test('keeps the scroll position when the first click is on an equation', async (
 		content: [{ type: 'text', text: 'Paragraph ' + i }]
 	}));
 	const manuscript = {
-		schemaVersion: 7,
+		schemaVersion: 8,
 		metadata: { authors: ['You'], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: {

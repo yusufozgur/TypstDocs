@@ -198,7 +198,7 @@ test('keeps every block when a file is dropped after a block was moved', async (
 	const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 	const equation = (source: string) => ({ type: 'equation', attrs: { id: source, source } });
 	const manuscript = {
-		schemaVersion: 7,
+		schemaVersion: 8,
 		metadata: { authors: ['You'], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: {

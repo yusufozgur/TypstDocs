@@ -25,7 +25,9 @@
 		format,
 		marks,
 		inTable,
+		linked,
 		insertMath,
+		insertLink,
 		toggleFind,
 		togglePreview
 	}: {
@@ -35,7 +37,9 @@
 		format: string;
 		marks: string[];
 		inTable: boolean;
+		linked: boolean;
 		insertMath: () => void;
+		insertLink: () => void;
 		toggleFind: () => void;
 		togglePreview: () => void;
 	} = $props();
@@ -138,6 +142,13 @@
 								onclick={() => editor?.chain().focus().toggleMark(mark).run()}
 							/>
 						{/each}
+						<ToolbarControl
+							label="Link"
+							shortcut="Mod+K"
+							icon="link"
+							pressed={linked}
+							onclick={insertLink}
+						/>
 					</div>
 					<div class="group">
 						<ToolbarControl

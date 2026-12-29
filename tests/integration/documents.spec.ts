@@ -172,7 +172,7 @@ test.each(['SIGTERM', 'SIGKILL'] as const)(
 			await Promise.race([once(owner.stdout, 'data').then(() => true), exit.then(() => false)])
 		).toBe(true);
 		await expect(store.edit(path, { takeover: true })).rejects.toThrow(/Another editor/);
-		expect((await store.load(path)).document.schemaVersion).toBe(7);
+		expect((await store.load(path)).document.schemaVersion).toBe(8);
 		owner.kill(signal);
 		await exit;
 		expect((await readdir(folder)).includes('.one.typdoc.lock')).toBe(signal === 'SIGKILL');
@@ -216,7 +216,7 @@ test.each([1, 2, 3, 4])(
 		});
 		await writeFile(file, old);
 		const edit = await store.edit(path);
-		expect(edit.document.schemaVersion).toBe(7);
+		expect(edit.document.schemaVersion).toBe(8);
 		if (version < 4)
 			expect(edit.document.content.content[0]).toEqual({
 				type: 'title',

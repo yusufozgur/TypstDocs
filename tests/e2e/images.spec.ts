@@ -13,7 +13,7 @@ function manuscript(...images: string[]) {
 		attrs: { id: 'f' + i, caption: '', panels: [{ src, width: 100, breakBefore: false }] }
 	}));
 	return JSON.stringify({
-		schemaVersion: 7,
+		schemaVersion: 8,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'default', options: { fontSize: 11 } },
 		content: {

@@ -95,8 +95,13 @@ function inline(nodes: Inline = []) {
 					break;
 			}
 			const functions = { bold: 'strong', italic: 'emph', superscript: 'super', subscript: 'sub' };
-			for (const mark of node.marks ?? [])
-				if (mark.type !== 'comment') expr = functions[mark.type] + '(' + expr + ')';
+			for (const mark of node.marks ?? []) {
+				if (mark.type === 'link') {
+					// These are links of their own, and HTML cannot nest links.
+					if (!['citation', 'crossReference', 'footnote'].includes(node.type))
+						expr = 'link(' + quote(mark.attrs.href) + ', underline(' + expr + '))';
+				} else if (mark.type !== 'comment') expr = functions[mark.type] + '(' + expr + ')';
+			}
 			return '#' + expr;
 		})
 		.join('');

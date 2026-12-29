@@ -21,17 +21,20 @@
 	let card: HTMLDivElement;
 	let place = $state({ left: 0, top: 0, width: 0 });
 
-	// Use the space beside the text. Narrow panes show the card below the selected element.
+	// Use the space beside the text. Narrow panes show the card below the selected element or
+	// the line of text at the position.
 	$effect(() => {
 		// Moving the page changes the space beside it without resizing anything.
 		void pagePosition.shift;
-		const element = document.nodeAt(position) && editor.view.nodeDOM(position);
+		if (position > document.content.size) return;
+		const node = editor.view.nodeDOM(position);
+		const element = node instanceof HTMLElement ? node : undefined;
 		const frame = card.offsetParent;
-		if (!(element instanceof HTMLElement) || !frame) return;
+		if (!frame) return;
 		const observer = new ResizeObserver(() => {
 			const page = frame.getBoundingClientRect();
 			const text = editor.view.dom.getBoundingClientRect();
-			const box = element.getBoundingClientRect();
+			const box = element?.getBoundingClientRect() ?? editor.view.coordsAtPos(position);
 			const room = page.right - text.right - gap;
 			if (room >= 140)
 				place = {
@@ -45,7 +48,8 @@
 				place = { left, top: box.bottom - page.top + 8, width };
 			}
 		});
-		for (const observed of [frame, editor.view.dom, element]) observer.observe(observed);
+		for (const observed of [frame, editor.view.dom, element])
+			if (observed) observer.observe(observed);
 		return () => observer.disconnect();
 	});
 </script>

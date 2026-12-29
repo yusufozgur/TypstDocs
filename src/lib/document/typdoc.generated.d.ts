@@ -11,7 +11,7 @@ export type Value = string | number | boolean | null | Value[] | Options;
  */
 export type Comments = Comment[];
 /**
- * Use editor order: bold, italic, superscript, subscript, comment.
+ * Use editor order: link, bold, italic, superscript, subscript, comment.
  *
  * @minItems 1
  */
@@ -19,6 +19,7 @@ export type Marks = (
 	| {
 			type: 'bold' | 'italic' | 'superscript' | 'subscript';
 	  }
+	| Link
 	| Comment
 )[];
 /**
@@ -41,7 +42,7 @@ export type Inline = (
 )[];
 
 export interface TypDoc {
-	schemaVersion: 7;
+	schemaVersion: 8;
 	metadata: {
 		/**
 		 * @minItems 0
@@ -119,6 +120,15 @@ export interface Heading {
 		id: string;
 	};
 	content?: Inline;
+}
+/**
+ * A link to a web or email address.
+ */
+export interface Link {
+	type: 'link';
+	attrs: {
+		href: string;
+	};
 }
 export interface Citation {
 	type: 'citation';

@@ -67,6 +67,31 @@ function parseFiles(element: HTMLElement): string[] {
 	}
 }
 
+export function isAddress(href: string) {
+	return /^(?:https?:\/\/|mailto:)\S+$/u.test(href);
+}
+
+export const link = Mark.create({
+	name: 'link',
+	// Text typed after a link is not part of it.
+	inclusive: false,
+	addAttributes() {
+		return { href: { default: null } };
+	},
+	parseHTML: () => [
+		{
+			tag: 'a[href]',
+			// Other addresses, such as a place in the page the text was copied from, lead nowhere here.
+			getAttrs: (el) => (isAddress(el.getAttribute('href') ?? '') ? null : false)
+		}
+	],
+	renderHTML: ({ mark }) => [
+		'a',
+		{ href: String(mark.attrs.href), target: '_blank', rel: 'noreferrer' },
+		0
+	]
+});
+
 // A comment stays with its text, so that moving, deleting or restoring the text does the same to it.
 export const comment = Mark.create({
 	name: 'comment',

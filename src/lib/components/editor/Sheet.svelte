@@ -195,6 +195,10 @@
 		font: calc(var(--font-size) * var(--zoom)) / 1.75 var(--serif);
 		overflow-wrap: anywhere;
 	}
+	.sheet :global(.tiptap a) {
+		text-decoration: underline;
+		text-underline-offset: 0.15em;
+	}
 	.sheet :global(.tiptap p) {
 		margin-bottom: 1em;
 	}

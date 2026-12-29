@@ -222,7 +222,7 @@ test('highlights broken citations and cross-references until they are replaced',
 		content: [{ type: 'text', text }]
 	});
 	const manuscript = {
-		schemaVersion: 7,
+		schemaVersion: 8,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: {
@@ -300,7 +300,7 @@ test('keeps the Windows line endings of a BibTeX file', async ({ page }) => {
 	const [path, bib] = [id + '.typdoc', id + '.bib'];
 	const entry = '@book{key,\r\n  title = {Title}\r\n}\r\n';
 	const manuscript = {
-		schemaVersion: 7,
+		schemaVersion: 8,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: {} },
 		content: { type: 'doc', content: [{ type: 'bibliography', attrs: { files: [bib] } }] }
@@ -332,7 +332,7 @@ test('updates an open BibTeX editor when the file changes, but keeps unsaved edi
 	const [path, bib] = [id + '.typdoc', id + '.bib'];
 	const entry = (title: string) => '@book{key, title={' + title + '}}\n';
 	const manuscript = {
-		schemaVersion: 7,
+		schemaVersion: 8,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: {} },
 		content: { type: 'doc', content: [{ type: 'bibliography', attrs: { files: [bib] } }] }

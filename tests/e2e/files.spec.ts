@@ -175,7 +175,7 @@ test('moves a manuscript with unsaved edits into another folder', async ({ page 
 	await writeFile(folder + '/dot.svg', '<svg xmlns="http://www.w3.org/2000/svg"/>');
 	const panels = [{ src: 'dot.svg', width: 100, breakBefore: false }];
 	const manuscript = {
-		schemaVersion: 7,
+		schemaVersion: 8,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'default', options: { fontSize: 11 } },
 		content: {

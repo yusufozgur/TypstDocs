@@ -351,7 +351,7 @@ test('starts a line after the last block with Tab or the arrow keys', async ({ p
 		await writeFile(
 			path,
 			JSON.stringify({
-				schemaVersion: 7,
+				schemaVersion: 8,
 				metadata: { authors: ['Ada', 'Grace'], language: 'en' },
 				publication: { template: 'preprint', options: { fontSize: 10 } },
 				content: { type: 'doc', content }
@@ -481,6 +481,85 @@ test('keeps the toolbar in one row and shows where it continues', async ({ page 
 		await expect(right).toHaveCount(0);
 		await tool('Find').click();
 		await expect(page.getByLabel('Find text')).toBeVisible();
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('adds, changes and removes links, and keeps pasted ones', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const saved = () => readFile(path, 'utf8');
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.type('Read this');
+		for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
+		const links = body.locator('a');
+		const address = page.getByLabel('Link address');
+		await page.keyboard.press('Control+k');
+		await expect(address).toBeFocused();
+		await page.keyboard.type('not an address');
+		await page.keyboard.press('Enter');
+		const card = page.getByRole('group', { name: 'Link', exact: true });
+		await expect(card.getByRole('status')).toHaveText('Enter a web address or an email address.');
+		await address.fill('example.com/paper');
+		await page.keyboard.press('Enter');
+		await expect(links).toHaveText('this');
+		await expect(links).toHaveAttribute('href', 'https://example.com/paper');
+		await expect(body).toBeFocused();
+		await expect.poll(saved).toContain('"href": "https://example.com/paper"');
+
+		// Text typed after a link is not part of it.
+		await page.keyboard.press('ArrowRight');
+		await expect(card).toHaveCount(0);
+		await page.keyboard.type(' now ');
+		await expect(links).toHaveText('this');
+		await page.getByRole('button', { name: 'Link', exact: true }).click();
+		await address.fill('ada@example.com');
+		await address.press('Enter');
+		await expect(links.last()).toHaveAttribute('href', 'mailto:ada@example.com');
+		await expect(body).toHaveText('Read this now ada@example.com');
+
+		await links.first().click();
+		await expect(address).toHaveValue('https://example.com/paper');
+		await expect(card.getByRole('link', { name: 'Open' })).toHaveAttribute(
+			'href',
+			'https://example.com/paper'
+		);
+		await address.fill('https://other.org');
+		await address.press('Enter');
+		await expect(links.first()).toHaveAttribute('href', 'https://other.org');
+		await card.getByRole('button', { name: 'Remove link' }).click();
+		await expect(links).toHaveText(['ada@example.com']);
+		await page.keyboard.press('Control+z');
+		await expect(links).toHaveText(['this', 'ada@example.com']);
+
+		// Escape leaves the text as it was.
+		await page.keyboard.press('Control+a');
+		await page.keyboard.press('Control+k');
+		await address.fill('https://unwanted.org');
+		await address.press('Escape');
+		await expect(card).toHaveCount(0);
+		await expect(links).toHaveCount(2);
+
+		await page.keyboard.press('ArrowRight');
+		await body.evaluate((element) => {
+			const data = new DataTransfer();
+			data.setData(
+				'text/html',
+				'<p> <a href="https://pasted.org/">pasted</a> <a href="#note">note</a></p>'
+			);
+			const paste = { clipboardData: data, bubbles: true, cancelable: true };
+			element.dispatchEvent(new ClipboardEvent('paste', paste));
+		});
+		await expect(links).toHaveText(['this', 'ada@example.com', 'pasted']);
+		await expect(body).toContainText('note');
+		await expect.poll(saved).toContain('https://pasted.org/');
+		await page.getByRole('button', { name: 'Switch to preview' }).click();
+		await expect(page.getByTitle('PDF preview')).toBeVisible();
 	} finally {
 		await rm(path, { force: true });
 	}

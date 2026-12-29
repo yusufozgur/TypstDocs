@@ -42,7 +42,7 @@ test('round trips Unicode metadata, relative paths, overrides and formatted text
 	expect(parseDocument(serializeDocument(doc))).toEqual(doc);
 });
 
-test.each([0, 8])(
+test.each([0, 9])(
 	'rejects version %i before validating the rest of the document',
 	(schemaVersion) => {
 		expect(() => validateDocument({ schemaVersion })).toThrow(
@@ -246,9 +246,9 @@ test('allows line breaks in math but no code', () => {
 
 const note = { type: 'comment', attrs: { id: 'c', text: 'Why?' } };
 
-test('opens version 6 documents unchanged', () => {
+test.each([6, 7])('opens version %i documents unchanged', (schemaVersion) => {
 	const { content } = createDocument();
-	const document = { ...createDocument(), content, schemaVersion: 6 };
+	const document = { ...createDocument(), content, schemaVersion };
 	expect(parseDocument(JSON.stringify(document)).content).toEqual(content);
 });
 
@@ -278,6 +278,38 @@ test('keeps comments in the manuscript and leaves them out of exports', () => {
 	expect(source).toContain('#text("Some \\"quoted\\" ")#strong(text("bold"))');
 	expect(source).toContain('#raw("let x", block: true)');
 });
+
+const linked = (href: string, ...marks: object[]) => ({
+	type: 'paragraph',
+	content: [{ ...text, marks: [{ type: 'link', attrs: { href } }, ...marks] }]
+});
+
+test('stores links and exports them underlined', () => {
+	const block = linked('https://example.com/?q="a"', { type: 'bold' }, note);
+	const document = { ...createDocument(), content: { type: 'doc', content: [block] } };
+	const parsed = parseDocument(JSON.stringify(document));
+	expect(JSON.parse(serializeDocument(parsed))).toEqual(document);
+	expect(serializeTypst(parsed)).toContain(
+		'#strong(link("https://example.com/?q=\\"a\\"", underline(text("λ"))))'
+	);
+});
+
+test('leaves elements that are links themselves out of a link', () => {
+	const marks = [{ type: 'link', attrs: { href: 'https://example.com' } }];
+	const reference = { type: 'crossReference', attrs: { target: 'intro' }, marks };
+	const content = { type: 'doc', content: [heading, { type: 'paragraph', content: [reference] }] };
+	const source = serializeTypst(validateDocument({ ...createDocument(), content }));
+	expect(source).toContain('#ref(label("intro"))');
+	expect(source).not.toContain('link(');
+});
+
+test.each(['javascript:alert(1)', 'file:///etc/passwd', '#intro', 'https://a b', ''])(
+	'rejects a link to %j',
+	(href) => {
+		const content = { type: 'doc', content: [linked(href)] };
+		expect(() => validateDocument({ ...createDocument(), content })).toThrow();
+	}
+);
 
 test('exports only a space between citations as markup, so that Typst merges them', () => {
 	const cite = (key: string) => ({

@@ -110,6 +110,7 @@ Source to "GitHub Actions".
 
 - Edit the paper as a formatted page, with headings, lists, block quotes, code
   blocks and footnotes.
+- Link text to web and email addresses with Ctrl+K.
 - Drag figures, tables, equations and reference lists into place.
 - Move a line or the selected lines with Alt+↑ and Alt+↓.
 - Paste images with Ctrl+V, or drop them from other programs. They are saved
@@ -127,7 +128,8 @@ Source to "GitHub Actions".
 - Cite from your own BibTeX files, as "(Smith, 2020, p. 12)" or
   "Smith (2020)".
 - See the reference list in APA style while you write.
-- Refer to sections, figures, tables and equations by number. The numbers
+- Refer to sections, figures, tables and equations by number. Click or drag ↗ below
+  a figure or in the outline to insert a reference. The numbers
   update when the document changes.
 - See where each source, figure or section is cited.
 

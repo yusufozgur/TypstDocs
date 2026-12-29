@@ -45,6 +45,8 @@
 	import { findTemplate } from '#lib/typst/templates/index.js';
 	import FindReplace from './FindReplace.svelte';
 	import { countDocument, countSelection, type Counts } from './counts.js';
+	import LinkEditor from './LinkEditor.svelte';
+	import { canLink, linkAt, removeLink, setLink } from './links.js';
 	import MarginComments from './MarginComments.svelte';
 	import type Comments from './Comments.svelte';
 	import { commentView } from './comment-view.svelte.js';
@@ -117,6 +119,11 @@
 	// The comment being written, or else the one at the cursor.
 	let focused = $state('');
 	const current = $derived(focused || (range ? commentAt(range) : ''));
+	// Whether the author is entering the address of a new link.
+	let linking = $state(false);
+	const link = $derived(
+		range && (linkAt(range) ?? (linking ? { from: range.from, href: '' } : undefined))
+	);
 	let scroll = 0;
 	let imageProblem = $state('');
 
@@ -271,6 +278,19 @@
 		if (field instanceof HTMLTextAreaElement) field.select();
 	}
 
+	async function insertLink() {
+		if (!editor || !session.token || publishing.preview || !canLink(editor.state)) return;
+		linking = true;
+		await tick();
+		const field = host.closest('.page')?.querySelector('input[aria-label="Link address"]');
+		if (field instanceof HTMLInputElement) field.select();
+	}
+	function changeLink(href?: string) {
+		if (!editor || !session.token) return;
+		linking = false;
+		editor.view.dispatch(href ? setLink(editor.state, href) : removeLink(editor.state));
+	}
+
 	const commenting = {
 		focus: (id: string) => (focused = id),
 		change(id: string, text: string) {
@@ -331,6 +351,7 @@
 		if (editor && currentDocument && figureView.aside) return stackFigures(editor.view.dom);
 	});
 	function selection(e: Editor) {
+		if (!range?.eq(e.state.selection)) linking = false;
 		range = e.state.selection;
 		selectedCounts = countSelection(e.state.doc, range);
 		selectBlock(e);
@@ -451,6 +472,10 @@
 			event.preventDefault();
 			void comment();
 		}
+		if (key === 'k' && !event.altKey && !event.shiftKey && editor && !publishing.preview) {
+			event.preventDefault();
+			void insertLink();
+		}
 		if (key === 'f' && editor && !publishing.preview) {
 			event.preventDefault();
 			findOpen = true;
@@ -494,7 +519,9 @@
 		{format}
 		{marks}
 		{inTable}
+		linked={!!link}
 		insertMath={() => insert('inlineEquation')}
+		insertLink={() => void insertLink()}
 		toggleFind={() => (findOpen = !findOpen)}
 		{togglePreview}
 	/>
@@ -536,7 +563,7 @@
 			selection={range}
 			{comments}
 			{current}
-			writing={!!focused}
+			writing={!!focused || !!link}
 			writable={!!session.token}
 			add={() => void comment()}
 			{...commenting}
@@ -567,6 +594,19 @@
 		<SideCard label="Cross-reference" {editor} document={currentDocument} position={chosenAt}>
 			{@render repair()}
 		</SideCard>
+	{:else if editor && currentDocument && link}
+		{#key link.from}
+			<LinkEditor
+				{editor}
+				document={currentDocument}
+				position={link.from}
+				href={link.href}
+				writable={!!session.token}
+				save={changeLink}
+				remove={changeLink}
+				cancel={() => (linking = false)}
+			/>
+		{/key}
 	{/if}
 </Sheet>
 
