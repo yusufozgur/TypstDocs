@@ -189,6 +189,9 @@
 					rx=".7"
 				/>{/if}
 		</svg>
+		{#if side === 'right' && broken && !preview && !visible('right')}
+			<span class="problems" aria-hidden="true">{broken}</span>
+		{/if}
 	</button>
 {/snippet}
 <div class="shell">
@@ -334,7 +337,20 @@
 	.end {
 		margin-left: auto;
 	}
+	.problems {
+		position: absolute;
+		top: -1px;
+		right: -3px;
+		min-width: 15px;
+		padding: 0 4px;
+		border-radius: 8px;
+		background: var(--danger);
+		color: var(--panel);
+		font-size: 10px;
+		line-height: 15px;
+	}
 	.controls button {
+		position: relative;
 		padding: 6px;
 		border-radius: 5px;
 		color: var(--muted);

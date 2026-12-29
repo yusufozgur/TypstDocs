@@ -347,8 +347,11 @@ test('highlights broken citations and cross-references until they are replaced',
 		// The status bar tells about them, also while the sidebar is closed.
 		const pane = page.getByRole('complementary', { name: 'Right sidebar' });
 		await expect(pane.getByRole('tab', { name: 'References' })).toContainText('3');
-		await page.getByRole('button', { name: 'Toggle right sidebar' }).click();
+		const toggle = page.getByRole('button', { name: 'Toggle right sidebar' });
+		await expect(toggle).toHaveText('');
+		await toggle.click();
 		await expect(pane).toHaveCount(0);
+		await expect(toggle).toHaveText('3');
 		const warning = page.getByRole('contentinfo').getByRole('button', { name: /broken reference/ });
 		await expect(warning).toHaveText('3 broken references');
 		await warning.click();
@@ -373,6 +376,10 @@ test('highlights broken citations and cross-references until they are replaced',
 		await expect(broken).toHaveCount(0);
 		await expect(list).toHaveCount(0);
 		await expect(warning).toHaveCount(0);
+		await toggle.click();
+		await expect(toggle).toHaveText('');
+		await toggle.click();
+		await body.getByText('First', { exact: true }).click();
 		await expect(body.locator('[data-kind="crossReference"]')).toHaveAttribute(
 			'data-reference-title',
 			'[First]'
