@@ -21,6 +21,7 @@
 		type ImagePlace
 	} from './insertion.js';
 	import { carriedImages, storeImage } from './images.js';
+	import { scrollDuringDrag } from './drag-scroll.js';
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
 	import { headingNumbers } from './heading-numbers.svelte.js';
@@ -376,6 +377,10 @@
 			placeImages(target, stored.map(relative), place, pasted);
 		else imageProblem = 'Saved ' + stored.join(', ') + '. Drag it from Files into the manuscript.';
 	}
+	$effect(() => {
+		const article = host.closest('article');
+		if (article) return scrollDuringDrag(article, () => article.querySelector('.top'));
+	});
 	$effect(() => {
 		if (editor && currentDocument && figureView.aside) return stackFigures(editor.view.dom);
 	});

@@ -112,7 +112,8 @@ Source to "GitHub Actions".
   blocks and footnotes. Click a footnote to change it.
 - Link text to web and email addresses with Ctrl+K, also in captions, footnotes and
   author names.
-- Drag figures, tables, equations and reference lists into place.
+- Drag figures, tables, equations and reference lists into place. The page scrolls
+  while you drag to its top or bottom.
 - Select text and type an opening bracket to enclose it, also in equations. Type
   `$` or `$$` to turn the selected text into an equation. Press Backspace after an inline
   equation, or Delete before it, to edit it as text again.
