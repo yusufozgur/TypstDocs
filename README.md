@@ -125,6 +125,7 @@ Source to "GitHub Actions".
   equally wide. A single image then fills the text width.
 - Write inline or block equations in Typst math notation. Type `$x^2$`
   or `$$x^2$$` and press Tab to accept the suggested inline or block equation.
+  The suggestion returns when the cursor does.
   Equations render as you type, syntax errors are shown next to the equation, and a
   help button links to Typst's math reference.
 - Find and replace text, move around with the outline, collapse sections, and

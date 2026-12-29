@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { getSchema } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
-import { EditorState, TextSelection } from '@tiptap/pm/state';
+import { EditorState, TextSelection, type Transaction } from '@tiptap/pm/state';
 import {
 	acceptEquation,
 	openEquation,
@@ -70,6 +70,47 @@ test.each([
 	const suggestion = suggestedEquation(select(content, from, to));
 	if (expected) expect(suggestion).toMatchObject(expected);
 	else expect(suggestion).toBeUndefined();
+});
+
+test.each([
+	['so $x^2$ holds', 4, 'x^2'],
+	['so $x^2$ holds', 6, 'x^2'],
+	['so $x^2$ holds', 9, 'x^2'],
+	['so $x^2$ holds', 3, undefined],
+	['so $x^2$ holds', 10, undefined],
+	['so $$ x $$ holds', 5, 'x'],
+	['$x$and$y$', 5, undefined],
+	['$x$and$y$', 8, 'y'],
+	['costs $5 or $6', 8, undefined],
+	['costs $5-$6', 9, undefined],
+	['costs $5 ($x$)', 14, 'x'],
+	['$$$x$$$', 5, undefined]
+])('finds the equation in %j with the cursor at %i', (content, position, source) => {
+	expect(suggestedEquation(select(content, position, position))?.source).toBe(source);
+});
+
+test('hides a suggestion until the cursor leaves its text', () => {
+	const move = (state: EditorState, position: number) =>
+		state.apply(state.tr.setSelection(TextSelection.create(state.doc, position)));
+	let state = select('so $x^2$ or $y$', 9, 9);
+	const [plugin] = state.plugins;
+	const press = (key: string) =>
+		plugin.props.handleKeyDown!.call(
+			plugin,
+			{ state, editable: true, dispatch: (tr: Transaction) => (state = state.apply(tr)) } as never,
+			{ key } as KeyboardEvent
+		);
+	expect(press('Escape')).toBe(true);
+	expect(suggestedEquation(state)).toBeUndefined();
+	state = move(state, 6);
+	expect(suggestedEquation(state)).toBeUndefined();
+	// Typing before the text or in it changes nothing.
+	state = state.apply(state.tr.insertText('and ', 1).insertText('1', 10));
+	expect(suggestedEquation(state)).toBeUndefined();
+	expect(press('Tab')).toBe(false);
+	expect(suggestedEquation(move(state, 19))?.source).toBe('y');
+	state = move(move(state, 1), 9);
+	expect(suggestedEquation(state)).toBeDefined();
 });
 
 test('turns an inline equation back into text without one dollar sign', () => {

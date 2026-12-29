@@ -6,13 +6,18 @@ import { placeBlock } from './equation-layout.js';
 
 // Text between dollar signs that can become an equation.
 type Suggestion = { from: number; to: number; source: string; block: boolean };
+// The author can hide a suggestion until the cursor leaves its text.
+type State = { suggestion: Suggestion | null; hidden: boolean };
 
-const suggestionKey = new PluginKey<Suggestion | null>('typedEquation');
+const suggestionKey = new PluginKey<State>('typedEquation');
 // Stands for equations, citations and other items in the text, which an equation cannot contain.
 const item = '\ufffc';
-const blockMath = /(?<!\$)\$\$([^$\ufffc]*[^$\ufffc\s][^$\ufffc]*)\$\$$/;
-// As in Markdown, spaces inside the dollar signs mean something else, such as "$5 and $".
-const inlineMath = /(?<!\$)\$([^$\ufffc\s](?:[^$\ufffc]*[^$\ufffc\s])?)\$$/;
+// The source of a block equation, or of an inline one. As in Markdown, spaces inside single dollar
+// signs or a digit after them mean something else, such as "$5 and $6" or "$5-$6".
+const between =
+	/(?<!\$)(?:\$\$([^$\ufffc]*[^$\ufffc\s][^$\ufffc]*)\$\$|\$([^$\ufffc\s](?:[^$\ufffc]*[^$\ufffc\s])?)\$(?!\d))(?!\$)/;
+const everyBetween = new RegExp(between.source, 'g');
+const lastBetween = new RegExp(between.source + '$');
 
 function marksBetween(state: EditorState, from: number, to: number) {
 	let marks = Mark.none;
@@ -22,7 +27,8 @@ function marksBetween(state: EditorState, from: number, to: number) {
 	return marks;
 }
 
-// Finds the text between dollar signs that ends at the cursor, or that is selected inside them.
+// Finds the text between dollar signs that the cursor is in or beside, or that is selected inside
+// them.
 function find(state: EditorState): Suggestion | null {
 	const { selection } = state;
 	const { $from, $to, empty } = selection;
@@ -37,30 +43,38 @@ function find(state: EditorState): Suggestion | null {
 		if (opening !== closing) return null;
 		end += closing.length;
 	}
-	const text = read(0, end);
-	const block = blockMath.exec(text);
-	const match = block ?? inlineMath.exec(text);
+	const text = read(0, parent.content.size);
+	if (!text.includes('$')) return null;
+	const around =
+		empty &&
+		[...text.matchAll(everyBetween)].find(
+			({ index, 0: { length } }) => index <= end && end <= index + length
+		);
+	// A lone dollar sign before the equation, such as a price, can pair up with its first one.
+	const match = around || lastBetween.exec(text.slice(0, end));
 	if (!match) return null;
-	const to = $from.start() + end;
-	const from = to - match[0].length;
+	const from = $from.start() + match.index;
+	const to = from + match[0].length;
 	const start = state.doc.resolve(from).index();
 	const after = state.doc.resolve(to).indexAfter();
 	if (!parent.canReplaceWith(start, after, state.schema.nodes.inlineEquation)) return null;
-	const source = match[1].trim();
+	const block = match[1] !== undefined;
+	const source = (match[1] ?? match[2]).trim();
 	return {
 		from,
 		to,
 		source,
 		// Lists and tables hold only inline equations. A block has no place for a comment.
 		block:
-			!!block &&
+			block &&
 			!!placeBlock(state, from, to, source) &&
 			!marksBetween(state, from, to).some(({ type }) => type.name === 'comment')
 	};
 }
 
 export function suggestedEquation(state: EditorState) {
-	return suggestionKey.getState(state) ?? undefined;
+	const { suggestion, hidden } = suggestionKey.getState(state) ?? {};
+	return (!hidden && suggestion) || undefined;
 }
 
 // Replaces the text with the equation and puts the cursor after it. Undo brings the text back.
@@ -124,17 +138,24 @@ function answer(view: EditorView, event: KeyboardEvent) {
 	return event.key === 'Tab' && convertEquation(view);
 }
 
-// Offers an equation once the author closes the dollar signs, until the selection changes. Also turns
-// equations back into text.
+// Offers an equation while the cursor is at text between dollar signs. Also turns equations back
+// into text.
 export function suggestEquations() {
-	return new Plugin<Suggestion | null>({
+	return new Plugin<State>({
 		key: suggestionKey,
 		state: {
-			init: () => null,
+			init: () => ({ suggestion: null, hidden: false }),
 			apply(transaction, value, previous, state) {
-				if (transaction.getMeta(suggestionKey) || isHistoryTransaction(transaction)) return null;
-				if (transaction.docChanged) return find(state);
-				return state.selection.eq(previous.selection) ? value : null;
+				const hide = !!transaction.getMeta(suggestionKey) || isHistoryTransaction(transaction);
+				if (!hide && !transaction.docChanged && state.selection.eq(previous.selection))
+					return value;
+				const suggestion = find(state);
+				const before = value.suggestion;
+				const same =
+					!!before &&
+					before.block === suggestion?.block &&
+					transaction.mapping.map(before.from) === suggestion.from;
+				return { suggestion, hidden: !!suggestion && (hide || (value.hidden && same)) };
 			}
 		},
 		props: { handleKeyDown: answer }

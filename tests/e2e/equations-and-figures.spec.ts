@@ -78,6 +78,16 @@ test('suggests an equation for text between dollar signs', async ({ page }) => {
 		await page.keyboard.press('Escape');
 		await expect(inline).toHaveCount(0);
 		await expect(lines.nth(2)).toHaveText('$c$');
+		// The suggestion returns with the cursor, also inside the dollar signs.
+		await page.keyboard.press('ArrowUp');
+		await expect(inline).toBeVisible();
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('End');
+		await expect(inline).toBeVisible();
+		await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('ArrowLeft');
+		await expect(inline).toBeVisible();
+		await page.keyboard.press('End');
 		for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace');
 
 		await page.keyboard.type('Then $$y^2$');
