@@ -24,6 +24,7 @@ import { enclosing } from './enclose.js';
 import { highlightMatches } from './find.js';
 import { foldSections } from './folding.js';
 import { preparePaste } from './clipboard.js';
+import { copiedText, copySerializer } from './copied-text.js';
 import { structureShortcuts } from './structure-commands.js';
 import { history, undo, redo } from '@tiptap/pm/history';
 
@@ -35,12 +36,12 @@ function listTargets(doc: Node, sections = listSections(doc)) {
 	);
 }
 
-// Returns a function that gives the text of a cross-reference to an id.
-function referenceTexts(doc: Node, sections?: Section[]) {
+// Returns a function that names the target of a cross-reference.
+function referenceNames(doc: Node, sections?: Section[]) {
 	const titles = new Map(listTargets(doc, sections).map(({ id, title }) => [id, title]));
 	return (id: string) => {
 		const lost = lostName(id);
-		return '[' + (titles.get(id) ?? (lost ? 'Missing: ' + lost : 'Missing reference')) + ']';
+		return titles.get(id) ?? (lost ? 'Missing: ' + lost : 'Missing reference');
 	};
 }
 
@@ -55,7 +56,7 @@ function nameTargets(doc: Node) {
 
 function numberDecorations(doc: Node) {
 	const sections = listSections(doc);
-	const textOf = referenceTexts(doc, sections);
+	const nameOf = referenceNames(doc, sections);
 	const references: { pos: number; node: Node }[] = [];
 	doc.descendants((node, pos) => {
 		if (node.type.name === 'crossReference') references.push({ pos, node });
@@ -79,10 +80,16 @@ function numberDecorations(doc: Node) {
 		...placeCursors(doc),
 		...references.map(({ pos, node }) =>
 			Decoration.node(pos, pos + node.nodeSize, {
-				'data-reference-title': textOf(String(node.attrs.target))
+				'data-reference-title': '[' + nameOf(String(node.attrs.target)) + ']'
 			})
 		)
 	]);
+}
+
+// The plain text of a copy. It replaces Tiptap's, which leaves out equations and citations.
+export function copySelection(view: EditorView) {
+	const { doc, selection } = view.state;
+	return copiedText(doc, selection, referenceNames(doc));
 }
 
 // Browsers attach the cursor to the last text inside the item before it, which has another size or
@@ -141,6 +148,9 @@ export const editing = Extension.create({
 			}),
 			new Plugin({
 				props: {
+					clipboardSerializer: copySerializer(this.editor.schema, (id) =>
+						referenceNames(this.editor.state.doc)(id)
+					),
 					handleDOMEvents: {
 						// Clicking a block would let the browser focus the editor and scroll to the old cursor.
 						mousedown(view) {
@@ -266,7 +276,7 @@ export type Use = { position: number; before: string; mark: string; after: strin
 // Groups citations and cross-references by citation key or target.
 export function listUses(doc: Node) {
 	const uses: Record<string, Use[]> = Object.create(null) as Record<string, Use[]>;
-	const textOf = referenceTexts(doc);
+	const nameOf = referenceNames(doc);
 	doc.descendants((node, position, parent) => {
 		const citation = node.type.name === 'citation';
 		if (!parent || (!citation && node.type.name !== 'crossReference')) return;
@@ -277,7 +287,7 @@ export function listUses(doc: Node) {
 		(uses[target] ??= []).push({
 			position,
 			before: (start > 40 ? '…' : '') + read(Math.max(0, start - 40), start),
-			mark: citation ? citationText(node.attrs as Citation) : textOf(target),
+			mark: citation ? citationText(node.attrs as Citation) : '[' + nameOf(target) + ']',
 			after: read(start + 1, Math.min(end, start + 31)) + (end > start + 31 ? '…' : '')
 		});
 	});

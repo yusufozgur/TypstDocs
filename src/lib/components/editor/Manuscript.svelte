@@ -9,7 +9,15 @@
 	import type { TypDoc } from '#lib/document/schema.js';
 	import type { LinkedText } from '#lib/document/typdoc.generated.js';
 	import { relocate as relocateDocument } from '#lib/document/relocate.js';
-	import { editing, listSections, listUses, styles, type Section, type Use } from './extensions.js';
+	import {
+		copySelection,
+		editing,
+		listSections,
+		listUses,
+		styles,
+		type Section,
+		type Use
+	} from './extensions.js';
 	import { changedAuthors } from './authors-history.js';
 	import {
 		dropBlock,
@@ -161,6 +169,7 @@
 					// The toolbar covers the top of the area that scrolls.
 					scrollThreshold: { top: 56, right: 0, bottom: 0, left: 0 },
 					scrollMargin: { top: 110, right: 5, bottom: 40, left: 5 },
+					clipboardTextSerializer: (_slice, view) => copySelection(view),
 					handleDrop: (_view, event, slice, moved) => drop(event, slice, moved),
 					handlePaste: (_view, event) => receiveImages(event.clipboardData),
 					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }

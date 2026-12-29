@@ -129,6 +129,8 @@ Source to "GitHub Actions".
   The suggestion returns when the cursor does.
   Equations render as you type, syntax errors are shown next to the equation, and a
   help button links to Typst's math reference.
+- Copy text with equations, citations and footnotes into other programs, where they
+  appear in Typst notation, such as `$x^2$` or `@smith2020`.
 - Find and replace text, move around with the outline, collapse sections, and
   open two files side by side.
 

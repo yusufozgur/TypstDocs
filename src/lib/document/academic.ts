@@ -186,7 +186,9 @@ export const academic = [
 					'data-id': String(node.attrs.id),
 					'data-source': String(node.attrs.source)
 				},
-				String(node.attrs.source) || 'Enter an equation'
+				String(node.attrs.source).trim()
+					? '$ ' + String(node.attrs.source) + ' $'
+					: 'Enter an equation'
 			];
 		}
 	}),
@@ -204,7 +206,8 @@ export const academic = [
 			return [
 				'span',
 				{ 'data-kind': 'inlineEquation', 'data-source': source },
-				source || 'Enter math'
+				// Other programs paste this text.
+				source.trim() ? '$' + source.trim() + '$' : 'Enter math'
 			];
 		}
 	}),

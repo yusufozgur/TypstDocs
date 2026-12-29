@@ -115,6 +115,72 @@ test('suggests an equation for text between dollar signs', async ({ page }) => {
 	}
 });
 
+test('copies text with an equation to another manuscript and to plain text', async ({
+	page,
+	context
+}) => {
+	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	const base = 'test-' + randomUUID();
+	const [from, to] = [base + '-a.typdoc', base + '-b.typdoc'];
+	const manuscript = (...content: object[]) =>
+		JSON.stringify({
+			schemaVersion: 9,
+			metadata: { authors: [], language: 'en' },
+			publication: { template: 'preprint', options: { fontSize: 12 } },
+			content: { type: 'doc', content }
+		});
+	const words = (text: string) => ({ type: 'text', text });
+	const equation = { type: 'inlineEquation', attrs: { source: 'x^2' } };
+	const block = { type: 'equation', attrs: { id: 'e', source: 'y = 1' } };
+	const citation = { type: 'citation', attrs: { key: 'ada', form: 'prose', supplement: '' } };
+	const reference = { type: 'crossReference', attrs: { target: 'e' } };
+	const sentence = {
+		type: 'paragraph',
+		content: [words('so '), equation, words(' holds by '), citation, words(' and '), reference]
+	};
+	try {
+		await writeFile(from, manuscript(sentence, block, { type: 'paragraph' }));
+		await writeFile(to, manuscript({ type: 'paragraph', content: [words('Here: ')] }));
+		await page.goto('/?open=' + from);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body.getByAltText('x^2')).toBeVisible();
+		await body.getByText('holds').click();
+		await page.keyboard.press('Control+a');
+		await page.keyboard.press('Control+c');
+		// The text of the copy, and what a program that takes formatted text shows.
+		const read = (type: string) =>
+			page.evaluate(async (type) => {
+				const [item] = await navigator.clipboard.read();
+				return (await item.getType(type)).text();
+			}, type);
+		expect((await read('text/plain')).trim()).toBe(
+			'so $x^2$ holds by @ada and Equation 1\n\n$ y = 1 $'
+		);
+		const shown = await page.evaluate(
+			(html) => new DOMParser().parseFromString(html, 'text/html').body.textContent,
+			await read('text/html')
+		);
+		expect(shown).toContain('so $x^2$ holds by @ada and Equation 1');
+		// Part of a line joins the line it is pasted into.
+		await body.getByText('holds').click();
+		await page.keyboard.press('Home');
+		await page.keyboard.press('Shift+End');
+		await page.keyboard.press('Control+c');
+
+		await page.goto('/?open=' + to);
+		await body.getByText('Here:').click();
+		await page.keyboard.press('End');
+		await page.keyboard.press('Control+v');
+		await expect(body.getByAltText('x^2')).toBeVisible();
+		await expect(body.locator('p').first()).toHaveText(/^Here: so \u2060 holds by @ada/);
+		await expect(body.locator('[data-kind="citation"]')).toHaveAttribute('data-value', 'ada');
+		await expect.poll(() => readFile(to, 'utf8')).toContain('"source": "x^2"');
+		expect(await readFile(to, 'utf8')).not.toContain('$');
+	} finally {
+		for (const path of [from, to]) await rm(path, { force: true });
+	}
+});
+
 test('turns selected text into an equation with dollar signs', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
