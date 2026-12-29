@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test.js';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { createManuscript } from './manuscript.js';
@@ -31,6 +31,8 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await page.keyboard.press('Control+s');
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await page.getByLabel('Close ' + path).click();
+		// Closing saves first, and opening the file before that ends would not keep it open.
+		await expect(page.getByLabel('Close ' + path)).toHaveCount(0);
 		await page.locator('aside').getByRole('button', { name: path }).click();
 		await expect(body.getByRole('heading', { name: 'Introduction' })).toBeVisible();
 		await expect(titles).toHaveText(['Light & λ', 'Second title']);
@@ -210,6 +212,8 @@ test('autosaves and fences the prior writer after takeover', async ({ page, cont
 		await page.locator('[data-kind="title"]').fill('Recovered title');
 		await expect(page.getByText('Download unsaved copy')).toBeVisible();
 		await second.getByLabel('Close ' + path).click();
+		// Closing saves first, and opening the file before that ends would not keep it open.
+		await expect(second.getByLabel('Close ' + path)).toHaveCount(0);
 		await second.locator('aside').getByRole('button', { name: path }).click();
 		await expect(second.getByText('Restore draft')).toBeVisible();
 		await second.getByText('Restore draft').click();

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test.js';
 
 test('opens the TypstDocs home page', async ({ page }) => {
 	await page.goto('/');

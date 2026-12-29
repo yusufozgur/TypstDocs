@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test.js';
 import { randomUUID } from 'node:crypto';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { createManuscript } from './manuscript.js';
@@ -191,32 +191,40 @@ test('inserts references to a figure from its caption by clicking and dragging',
 	}
 });
 
-test('accepts text right after a click on an element or style, also on a slow device', async ({
-	page
-}) => {
-	const path = 'test-' + randomUUID() + '.typdoc';
-	try {
-		await page.addInitScript(() => {
-			const next = window.requestAnimationFrame.bind(window);
-			window.requestAnimationFrame = (step) => window.setTimeout(() => next(step), 300);
-			window.cancelAnimationFrame = (id) => window.clearTimeout(id);
-		});
-		await page.goto('/');
-		await createManuscript(page, path);
-		const body = page.getByLabel('Manuscript body');
-		await expect(body).toBeEditable();
-		await body.click();
-		await page.getByRole('tab', { name: 'Elements' }).click();
-		await page.getByRole('button', { name: 'Heading 1', exact: true }).click();
-		await page.keyboard.type('Methods');
-		await expect(body.locator('h1')).toHaveText('Methods');
-		await page.keyboard.press('Enter');
-		await page.getByRole('button', { name: 'Code block', exact: true }).click();
-		await page.keyboard.type(' a = 1');
-		await expect(body.locator('pre')).toContainText(' a = 1');
-	} finally {
-		await rm(path, { force: true });
-	}
+test.describe('with slow frames', () => {
+	test.use({ slowFrames: true });
+
+	test('accepts text right after a click on an element or style', async ({ page }) => {
+		const path = 'test-' + randomUUID() + '.typdoc';
+		try {
+			await page.goto('/');
+			await createManuscript(page, path);
+			const body = page.getByLabel('Manuscript body');
+			await expect(body).toBeEditable();
+			await body.click();
+			await page.getByRole('tab', { name: 'Elements' }).click();
+			await page.getByRole('button', { name: 'Heading 1', exact: true }).click();
+			await page.keyboard.type('Methods');
+			await expect(body.locator('h1')).toHaveText('Methods');
+			await page.keyboard.press('Enter');
+			await page.getByRole('button', { name: 'Code block', exact: true }).click();
+			await page.keyboard.type(' a = 1');
+			await expect(body.locator('pre')).toContainText(' a = 1');
+			await page.getByRole('button', { name: 'Paragraph', exact: true }).click();
+			await page.getByRole('button', { name: 'Inline math', exact: true }).click();
+			await page.keyboard.type('x^2');
+			await expect(page.getByLabel('Typst math')).toHaveValue('x^2');
+			// Nothing takes the focus later.
+			await page.getByRole('button', { name: 'Authors', exact: true }).click();
+			const authors = page.getByRole('textbox', { name: 'Authors', exact: true });
+			await authors.click();
+			await page.waitForTimeout(500);
+			await page.keyboard.type('Ada');
+			await expect(authors).toHaveText('Ada');
+		} finally {
+			await rm(path, { force: true });
+		}
+	});
 });
 
 test('inserts references to a section from its heading by clicking and dragging', async ({
@@ -313,7 +321,8 @@ test('scrolls while something is dragged to the top or bottom of the page', asyn
 		await expect
 			.poll(() => rest(box.y + box.height + 10), { intervals: [50] })
 			.toBeGreaterThan(end - 2);
-		await expect.poll(() => rest(box.y + 60), { intervals: [50] }).toBeLessThan(2);
+		// Near the edge of this zone it is slow, above all with slow frames.
+		await expect.poll(() => rest(box.y + 60), { intervals: [50], timeout: 15000 }).toBeLessThan(2);
 		await expect
 			.poll(() => rest(box.y + box.height - 10), { intervals: [50] })
 			.toBeGreaterThan(400);

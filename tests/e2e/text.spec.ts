@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test.js';
 import { randomUUID } from 'node:crypto';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { createManuscript } from './manuscript.js';
@@ -178,6 +178,8 @@ test('edits lists, quotes, code, tables and inline math, then saves and exports'
 		await page.keyboard.press('Control+s');
 		await expect(page.getByRole('status')).toHaveText('Saved');
 		await page.getByLabel('Close ' + path).click();
+		// Closing saves first, and opening the file before that ends would not keep it open.
+		await expect(page.getByLabel('Close ' + path)).toHaveCount(0);
 		await page.locator('aside').getByRole('button', { name: path }).click();
 		await expect(body.locator('ol li')).toHaveCount(2);
 		await expect(body.locator('blockquote')).toHaveCount(1);

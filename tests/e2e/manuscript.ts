@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page } from './test.js';
 
 export async function createManuscript(page: Page, path: string) {
 	const root = page.locator('button[data-path="."]');
