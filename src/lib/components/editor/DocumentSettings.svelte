@@ -2,7 +2,7 @@
 	import { fontSizes } from '#lib/document/typography.js';
 	import { headingNumbers, numberStyles, type NumberStyle } from './heading-numbers.svelte.js';
 	import Icon from './Icon.svelte';
-	import { figureView } from './margin-figures.svelte.js';
+	import { figureView, footnoteView } from './margin-figures.svelte.js';
 	import type { ManuscriptSession } from './session.svelte.js';
 	import type { Publishing } from './publishing.svelte.js';
 
@@ -50,6 +50,12 @@
 		<Icon name="figures" />
 		Show figures in the margin
 	</label>
+	<label class="toggle">
+		<input type="checkbox" checked={footnoteView.aside} onchange={() => footnoteView.toggle()} />
+		<Icon name="footnote" />
+		Show footnotes in the margin
+	</label>
+	<p>Otherwise, click the number of a footnote to open it. Narrow pages always work this way.</p>
 	<p>
 		These change the editor only, for all manuscripts in this browser. The template numbers the
 		sections of exports.

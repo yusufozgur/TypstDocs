@@ -23,7 +23,7 @@
 	} = $props();
 </script>
 
-<SideCard label="Footnote" {editor} {document} {position}>
+<SideCard label="Footnote" {editor} {document} {position} popup>
 	<span>Footnote</span>
 	<div class="field">
 		<TextField

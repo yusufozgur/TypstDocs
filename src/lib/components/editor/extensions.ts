@@ -60,8 +60,15 @@ function numberDecorations(doc: Node) {
 	const sections = listSections(doc);
 	const nameOf = referenceNames(doc, sections);
 	const references: { pos: number; node: Node }[] = [];
+	const footnotes: Decoration[] = [];
 	doc.descendants((node, pos) => {
 		if (node.type.name === 'crossReference') references.push({ pos, node });
+		if (node.type.name === 'footnote')
+			footnotes.push(
+				Decoration.node(pos, pos + node.nodeSize, {
+					style: '--number: "' + (footnotes.length + 1) + '"'
+				})
+			);
 	});
 	return DecorationSet.create(doc, [
 		// The page shows the numbers of headings in the chosen style.
@@ -79,6 +86,7 @@ function numberDecorations(doc: Node) {
 				'data-letters': formatNumber(counts!, 'letters')
 			});
 		}),
+		...footnotes,
 		...placeCursors(doc),
 		...references.map(({ pos, node }) =>
 			Decoration.node(pos, pos + node.nodeSize, {

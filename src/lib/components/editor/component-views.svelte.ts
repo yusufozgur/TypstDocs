@@ -14,6 +14,7 @@ import type { FormattedReferences } from './formatted-references.svelte.js';
 import TableCaption from './TableCaption.svelte';
 import FigureBlock from './FigureBlock.svelte';
 import ReferencesBlock from './ReferencesBlock.svelte';
+import { plainText } from '#lib/document/linked-text.js';
 import type { LinkedText, Panel } from '#lib/document/typdoc.generated.js';
 import type { BibSources } from './bib-sources.svelte.js';
 import type { ManuscriptSession } from './session.svelte.js';
@@ -143,6 +144,25 @@ function tableView(session: ManuscriptSession): NodeViewConstructor {
 	};
 }
 
+// The page shows the number of a footnote, and its text only in the margin.
+const footnoteNodeView: NodeViewConstructor = (initial) => {
+	const dom = document.createElement('span');
+	dom.dataset.kind = 'footnote';
+	const note = document.createElement('span');
+	note.className = 'margin-note';
+	dom.append(note);
+	const show = (text: string) => (dom.title = note.textContent = text || 'Empty footnote');
+	show(plainText(initial.attrs.note as LinkedText));
+	return {
+		dom,
+		update(next) {
+			if (next.type !== initial.type) return false;
+			show(plainText(next.attrs.note as LinkedText));
+			return true;
+		}
+	};
+};
+
 export function componentViews(
 	session: ManuscriptSession,
 	sources: BibSources,
@@ -157,6 +177,7 @@ export function componentViews(
 	const nodeViews = {
 		equation: equationView,
 		inlineEquation: equationView,
+		footnote: footnoteNodeView,
 		table: tableView(session),
 		authors: componentView((target, { setAuthors, leave, undo }) =>
 			mount(AuthorsBlock, {

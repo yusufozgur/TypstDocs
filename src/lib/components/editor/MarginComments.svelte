@@ -4,7 +4,7 @@
 	import CommentCard from './CommentCard.svelte';
 	import Icon from './Icon.svelte';
 	import { canComment, type Comment } from './comments.js';
-	import { figureView } from './margin-figures.svelte.js';
+	import { figureView, footnoteView, marginItems } from './margin-figures.svelte.js';
 	import { pagePosition } from './page-position.svelte.js';
 
 	let {
@@ -60,10 +60,13 @@
 		const column = paper.right - page.left + 24;
 		const width = Math.min(280, page.width - column);
 		margin = width >= 150;
-		// Figures can share the margin.
-		const taken = [...root.querySelectorAll('figure[data-kind="figure"]')]
-			.filter((figure) => getComputedStyle(figure).position === 'absolute')
-			.map((figure) => boxOf(figure.getBoundingClientRect()));
+		// Figures and footnotes can share the margin.
+		const taken = [...root.querySelectorAll(marginItems)]
+			.filter((item) => getComputedStyle(item).position === 'absolute')
+			.map((item) => item.getBoundingClientRect())
+			// A collapsed section hides what belongs to it.
+			.filter((box) => box.height)
+			.map(boxOf);
 		const next: Record<string, Place> = {};
 		let end = 0;
 		for (const { id } of visible) {
@@ -116,14 +119,15 @@
 
 	$effect(() => {
 		// Moving the page or a figure changes the margin without resizing anything.
-		void [pagePosition.shift, figureView.aside, selection];
+		const aside = [figureView.aside, footnoteView.aside].includes(true);
+		void [pagePosition.shift, selection];
 		const observer = new ResizeObserver(place);
 		observer.observe(layer);
 		observer.observe(editor.view.dom);
 		if (visible.length)
 			for (const card of layer.querySelectorAll('[data-card]')) observer.observe(card);
-		// Figures in the margin find their own places first.
-		const frame = figureView.aside ? requestAnimationFrame(place) : 0;
+		// Figures and footnotes in the margin find their own places first.
+		const frame = aside ? requestAnimationFrame(place) : 0;
 		return () => {
 			observer.disconnect();
 			cancelAnimationFrame(frame);

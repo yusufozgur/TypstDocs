@@ -136,7 +136,8 @@ Source to "GitHub Actions".
 **Writing**
 
 - Edit the paper as a formatted page, with headings, lists, block quotes, code
-  blocks and footnotes. Click a footnote to change it.
+  blocks and footnotes. Click the number of a footnote to read or change it, or show
+  footnotes in the margin with the option in the Document tab.
 - Link text to web and email addresses with Ctrl+K, also in captions, footnotes and
   author names.
 - Drag figures, tables, equations and reference lists into place. The page scrolls

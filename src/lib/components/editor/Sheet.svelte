@@ -3,7 +3,7 @@
 	import type { findTemplate } from '#lib/typst/templates/index.js';
 	import { commentView } from './comment-view.svelte.js';
 	import { headingNumbers } from './heading-numbers.svelte.js';
-	import { figureView } from './margin-figures.svelte.js';
+	import { figureView, footnoteView } from './margin-figures.svelte.js';
 	import { pagePosition } from './page-position.svelte.js';
 	import PageEdges from './PageEdges.svelte';
 	import { zoom } from './zoom.svelte.js';
@@ -14,6 +14,7 @@
 		scale,
 		fontSize,
 		commented,
+		footnotes,
 		hidden,
 		children
 	}: {
@@ -21,6 +22,7 @@
 		scale: ReturnType<typeof findTemplate>['scale'];
 		fontSize: number;
 		commented: boolean;
+		footnotes: boolean;
 		hidden: boolean;
 		children: Snippet;
 	} = $props();
@@ -33,7 +35,8 @@
 		{
 			aside: figureView.aside,
 			comments: commentView.shown,
-			commented: commentView.shown && commented
+			commented: commentView.shown && commented,
+			annotated: footnoteView.aside && footnotes
 		}
 	]}
 	{hidden}
@@ -112,6 +115,22 @@
 	.sheet :global(.tiptap span[data-kind='inlineEquation']:hover) {
 		outline: 1px solid var(--line);
 	}
+	/* Has no line height, to keep the lines of the paragraph evenly spaced. */
+	.sheet :global(.tiptap span[data-kind='footnote']) {
+		padding: 0 1px;
+		border: 0;
+		color: var(--accent);
+		font-size: 0.75em;
+		line-height: 0;
+		vertical-align: super;
+		cursor: pointer;
+	}
+	.sheet :global(.tiptap span[data-kind='footnote']::before) {
+		content: var(--number);
+	}
+	.sheet :global(.margin-note) {
+		display: none;
+	}
 	.page :global(.drop-cursor) {
 		z-index: 1;
 		background: var(--accent);
@@ -159,10 +178,10 @@
 		display: grid;
 		min-height: calc(100% - 65px);
 	}
-	/* Narrow panes keep figures inline and show comments below their text because the text would
-	   become unreadable. */
+	/* Narrow panes keep figures inline, open footnotes on a click and show comments below their
+	   text because the text would become unreadable. */
 	@container (min-width: 640px) {
-		:is(.aside, .commented) .sheet {
+		:is(.aside, .commented, .annotated) .sheet {
 			--side: clamp(160px, 26cqi, 280px);
 			--gap: 24px;
 			--pad: calc(clamp(20px, 5cqi, 64px) * var(--zoom));
@@ -186,6 +205,22 @@
 			width: var(--side);
 			margin: var(--shift, 0px) 0 0;
 			background: var(--panel);
+		}
+		/* Stays inline before it is positioned, which places it beside the line of its number. */
+		.annotated .sheet :global(.margin-note) {
+			display: inline;
+			position: absolute;
+			left: calc(100% + var(--pad) + var(--gap));
+			width: var(--side);
+			margin: var(--shift, 0px) 0 0;
+			color: var(--muted);
+			font: calc(var(--font-size) * var(--zoom) * 0.8) / 1.45 var(--serif);
+			text-align: start;
+			white-space: normal;
+		}
+		.annotated .sheet :global(.margin-note::before) {
+			content: var(--number) '\2002';
+			color: var(--accent);
 		}
 		/* A line across the text marks the figure's position. */
 		.aside .sheet :global(figure[data-kind='figure']::before),

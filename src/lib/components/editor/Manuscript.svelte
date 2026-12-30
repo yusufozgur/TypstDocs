@@ -36,7 +36,7 @@
 	import Sheet from './Sheet.svelte';
 	import { pagePosition } from './page-position.svelte.js';
 	import { zoom } from './zoom.svelte.js';
-	import { figureView, stackFigures } from './margin-figures.svelte.js';
+	import { figureView, footnoteView, stackMargin } from './margin-figures.svelte.js';
 	import BrokenReference from './BrokenReference.svelte';
 	import { findBroken, replaceTarget, setCitationKeys } from './broken-references.js';
 	import { setCitationNames } from './citation-names.js';
@@ -129,6 +129,7 @@
 	// other content changes.
 	let citations = $state('');
 	let comments = $state.raw<Comment[]>([]);
+	let hasFootnotes = $state(false);
 	let range = $state.raw<Selection>();
 	// The comment being written, or else the one at the cursor.
 	let focused = $state('');
@@ -393,7 +394,8 @@
 		if (article) return scrollDuringDrag(article, () => article.querySelector('.top'));
 	});
 	$effect(() => {
-		if (editor && currentDocument && figureView.aside) return stackFigures(editor.view.dom);
+		const aside = figureView.aside || footnoteView.aside;
+		if (editor && currentDocument && aside) return stackMargin(editor.view.dom);
 	});
 	function selection(e: Editor) {
 		if (!range?.eq(e.state.selection)) linking = false;
@@ -408,10 +410,13 @@
 	function describe(e: Editor) {
 		const groups: string[] = [];
 		const keys: string[] = [];
+		let footnotes = false;
 		e.state.doc.descendants((node) => {
+			if (node.type.name === 'footnote') footnotes = true;
 			if (node.type.name === 'citation') keys.push(String(node.attrs.key));
 			if (node.type.name === 'bibliography') groups.push((node.attrs.files as string[]).join('\n'));
 		});
+		hasFootnotes = footnotes;
 		sections = listSections(e.state.doc);
 		uses = listUses(e.state.doc);
 		comments = listComments(e.state.doc);
@@ -498,6 +503,7 @@
 
 	onMount(() => {
 		figureView.load();
+		footnoteView.load();
 		zoom.load();
 		pagePosition.load();
 		commentView.load();
@@ -614,6 +620,7 @@
 	{scale}
 	fontSize={session.fontSize}
 	commented={!!comments.length}
+	footnotes={hasFootnotes}
 	hidden={!editor || publishing.preview}
 >
 	{#if editor && range && commentView.shown}

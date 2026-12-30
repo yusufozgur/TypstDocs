@@ -1,12 +1,12 @@
-const key = 'typstdocs.figures';
-
 // A personal view setting shared by all panes. It never affects the manuscript.
-class FigureView {
+class MarginView {
 	aside = $state(false);
+
+	constructor(private key: string) {}
 
 	load() {
 		try {
-			this.aside = localStorage.getItem(key) === 'margin';
+			this.aside = localStorage.getItem(this.key) === 'margin';
 		} catch {
 			/* Storage can be disabled. */
 		}
@@ -15,35 +15,42 @@ class FigureView {
 	toggle() {
 		this.aside = !this.aside;
 		try {
-			localStorage.setItem(key, this.aside ? 'margin' : 'inline');
+			localStorage.setItem(this.key, this.aside ? 'margin' : 'inline');
 		} catch {
 			/* Keep the setting in memory. */
 		}
 	}
 }
 
-export const figureView = new FigureView();
+export const figureView = new MarginView('typstdocs.figures');
+export const footnoteView = new MarginView('typstdocs.footnotes');
 
-// CSS places each figure beside its position in the text. Shift those that would overlap.
-export function stackFigures(root: HTMLElement) {
-	const figures = [...root.querySelectorAll<HTMLElement>('figure[data-kind="figure"]')];
+// What can be in the margin, apart from cards.
+export const marginItems = 'figure[data-kind="figure"], .margin-note';
+
+// CSS places each figure and footnote beside its position in the text. Shift those that would
+// overlap.
+export function stackMargin(root: HTMLElement) {
+	const items = [...root.querySelectorAll<HTMLElement>(marginItems)];
 	function layout() {
-		for (const figure of figures) figure.style.removeProperty('--shift');
-		const boxes = figures.map((figure) =>
-			getComputedStyle(figure).position === 'absolute' ? figure.getBoundingClientRect() : undefined
+		for (const item of items) item.style.removeProperty('--shift');
+		const boxes = items.map((item) =>
+			getComputedStyle(item).position === 'absolute' ? item.getBoundingClientRect() : undefined
 		);
 		let end = -Infinity;
 		boxes.forEach((box, i) => {
 			if (!box) return;
 			const shift = Math.max(0, end - box.top);
-			if (shift) figures[i].style.setProperty('--shift', shift + 'px');
+			if (shift) items[i].style.setProperty('--shift', shift + 'px');
 			end = box.bottom + shift + 16;
 		});
 	}
+	// Cards beside the text measure these places before the observer runs.
+	layout();
 	const observer = new ResizeObserver(layout);
-	for (const element of [root, ...figures]) observer.observe(element);
+	for (const element of [root, ...items]) observer.observe(element);
 	return () => {
 		observer.disconnect();
-		for (const figure of figures) figure.style.removeProperty('--shift');
+		for (const item of items) item.style.removeProperty('--shift');
 	};
 }

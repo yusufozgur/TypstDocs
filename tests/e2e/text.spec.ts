@@ -633,7 +633,7 @@ test('links text in captions, footnotes and author names', async ({ page }) => {
 		await expect(body).toBeFocused();
 		await page.keyboard.type(' continues');
 		const mark = body.locator('[data-kind="footnote"]');
-		await expect(mark).toHaveText('[See https://notes.org]');
+		await expect(mark).toHaveText('See https://notes.org');
 		await expect(body.locator('p', { hasText: 'continues' })).toHaveCount(1);
 		// A footnote can be changed later.
 		await mark.click();
@@ -645,9 +645,87 @@ test('links text in captions, footnotes and author names', async ({ page }) => {
 		await page.reload();
 		await expect(caption.locator('a')).toHaveText('here');
 		await expect(authors.locator('a')).toHaveText('Grace');
-		await expect(mark).toHaveText('[Also: See https://notes.org]');
+		await expect(mark).toHaveText('Also: See https://notes.org');
 		await page.getByRole('button', { name: 'Switch to preview' }).click();
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('opens footnotes below their number, or shows them in the margin', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const text = (value: string) => ({ type: 'text', text: value });
+	const footnote = (note: string) => ({ type: 'footnote', attrs: { note: [text(note)] } });
+	const long = 'A long first note that takes several lines in the margin. '.repeat(4).trim();
+	await writeFile(
+		path,
+		JSON.stringify({
+			schemaVersion: 9,
+			metadata: { authors: [], language: 'en' },
+			publication: { template: 'default', options: {} },
+			content: {
+				type: 'doc',
+				content: [
+					{
+						type: 'paragraph',
+						content: [text('One'), footnote(long), text(' two'), footnote('Second'), text(' end')]
+					}
+				]
+			}
+		})
+	);
+	try {
+		await page.setViewportSize({ width: 1500, height: 800 });
+		await page.goto('/?open=' + path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		const marks = body.locator('[data-kind="footnote"]');
+		const notes = body.locator('.margin-note');
+		const card = page.getByRole('group', { name: 'Footnote', exact: true });
+		const field = card.getByLabel('Footnote text');
+		const numbers = () =>
+			marks.evaluateAll((all) => all.map((mark) => getComputedStyle(mark, '::before').content));
+		expect(await numbers()).toEqual(['"1"', '"2"']);
+		await expect(notes.first()).toBeHidden();
+		await marks.nth(1).click();
+		await expect(field).toHaveText('Second');
+		const mark = (await marks.nth(1).boundingBox())!;
+		await expect.poll(async () => Math.abs((await card.boundingBox())!.x - mark.x)).toBeLessThan(5);
+		expect((await card.boundingBox())!.y).toBeGreaterThan(mark.y);
+
+		await page.getByRole('tab', { name: 'Document' }).click();
+		const toggle = page.getByRole('checkbox', { name: 'Show footnotes in the margin' });
+		await expect(toggle).not.toBeChecked();
+		await toggle.check();
+		await body.click({ position: { x: 5, y: 300 } });
+		await expect(card).toHaveCount(0);
+		const box = async (index: number) => (await notes.nth(index).boundingBox())!;
+		await expect
+			.poll(async () => (await box(1)).y - (await box(0)).y - (await box(0)).height)
+			.toBeGreaterThan(0);
+		const column = (await body.boundingBox())!;
+		expect((await box(0)).x).toBeGreaterThan(column.x + column.width);
+		const line = (await marks.first().boundingBox())!;
+		expect(Math.abs((await box(0)).y - line.y)).toBeLessThan(20);
+
+		// The card opens in the place of the note, also after typing in it.
+		await notes.nth(1).click();
+		await field.click();
+		await page.keyboard.press('End');
+		await page.keyboard.type(' note');
+		await expect(notes.nth(1)).toHaveText('Second note');
+		await expect
+			.poll(async () => Math.abs((await card.boundingBox())!.y - (await box(1)).y))
+			.toBeLessThan(2);
+		await expect.poll(() => readFile(path, 'utf8')).toContain('"Second note"');
+
+		await page.reload();
+		await expect(toggle).toBeChecked();
+		await expect(notes.nth(1)).toBeVisible();
+		// A narrow page has no margin.
+		await page.setViewportSize({ width: 500, height: 800 });
+		await expect(notes.nth(1)).toBeHidden();
 	} finally {
 		await rm(path, { force: true });
 	}
