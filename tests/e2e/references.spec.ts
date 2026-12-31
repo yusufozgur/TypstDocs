@@ -518,3 +518,49 @@ test('updates an open BibTeX editor when the file changes, but keeps unsaved edi
 		for (const file of [path, bib]) await rm(file, { force: true });
 	}
 });
+
+test('numbers equations and refers to them from the page', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		await page.goto('/');
+		await createManuscript(page, path);
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		await body.click();
+		await page.keyboard.press('ControlOrMeta+End');
+		await page.keyboard.type('See ');
+		await page.getByRole('tab', { name: 'Elements' }).click();
+		for (const source of ['x = 1', 'y = 2']) {
+			await page.getByRole('button', { name: 'Equation', exact: true }).click();
+			await page.getByLabel('Typst math').fill(source);
+		}
+		const equations = body.locator('[data-kind="equation"]');
+		const sources = () =>
+			equations
+				.locator('img')
+				.evaluateAll((images) => images.map((image) => image.getAttribute('alt')));
+		// Until an equation is drawn, its previous drawing stays.
+		await expect.poll(sources).toEqual(['x = 1', 'y = 2']);
+		const second = equations.nth(1);
+		const number = () => second.evaluate((element) => getComputedStyle(element, '::after').content);
+		await expect.poll(number).toBe('"(2)"');
+
+		const text = body.getByText('See');
+		await text.click();
+		await page.keyboard.press('End');
+		await second.hover();
+		const button = second.getByRole('button', { name: 'Insert a reference to this equation' });
+		await button.click();
+		const reference = body.locator('[data-reference-title]');
+		await expect(reference).toHaveAttribute('data-reference-title', '[Equation 2]');
+		await expect(text.locator('[data-reference-title]')).toHaveCount(1);
+
+		// Dragging the button moves a reference, not the equation.
+		await button.dragTo(text, { targetPosition: { x: 2, y: 8 } });
+		await expect(reference).toHaveCount(2);
+		await expect(reference.first()).toHaveAttribute('data-reference-title', '[Equation 2]');
+		expect(await sources()).toEqual(['x = 1', 'y = 2']);
+	} finally {
+		await rm(path, { force: true });
+	}
+});

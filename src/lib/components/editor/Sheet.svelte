@@ -380,7 +380,7 @@
 		}
 	}
 	/* Follows the last word without taking space in the line. */
-	.sheet :global(.heading-reference) {
+	.sheet :global(.reference-button) {
 		position: absolute;
 		margin-left: 6px;
 		padding: 0 6px;
@@ -390,21 +390,41 @@
 		user-select: none;
 		opacity: 0;
 	}
-	.sheet :global(.heading-reference::before) {
+	.sheet :global(.reference-button::before) {
 		content: '↗';
 	}
-	.sheet :global(.heading-reference:hover) {
+	.sheet :global(.reference-button:hover) {
 		background: var(--selected);
 	}
-	.sheet :global(:is(h1, h2, h3, h4, h5, h6):hover > .heading-reference),
-	.sheet :global(.heading-reference:focus-visible) {
+	/* The number is at the right, as in exports. The same space at the left keeps the equation centered
+	   and has room for the button. */
+	.sheet :global(.tiptap [data-kind='equation']) {
+		position: relative;
+		padding-inline: 44px;
+	}
+	.sheet :global(.tiptap [data-kind='equation']::after) {
+		content: var(--number);
+		position: absolute;
+		top: 50%;
+		right: 8px;
+		transform: translateY(-50%);
+	}
+	.sheet :global([data-kind='equation'] > .reference-button) {
+		top: 50%;
+		left: 4px;
+		margin: 0;
+		transform: translateY(-50%);
+	}
+	.sheet :global([data-kind='equation']:is(:hover, .ProseMirror-selectednode) > .reference-button),
+	.sheet :global(:is(h1, h2, h3, h4, h5, h6):hover > .reference-button),
+	.sheet :global(.reference-button:focus-visible) {
 		opacity: 1;
 	}
-	.sheet :global(.tiptap[contenteditable='false'] .heading-reference) {
+	.sheet :global(.tiptap[contenteditable='false'] .reference-button) {
 		display: none;
 	}
 	@media (hover: none) {
-		.sheet :global(.heading-reference) {
+		.sheet :global(.reference-button) {
 			opacity: 0.5;
 		}
 	}

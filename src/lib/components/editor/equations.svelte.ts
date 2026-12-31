@@ -1,6 +1,7 @@
 import { request as send } from '#lib/request.js';
 import type { NodeViewConstructor } from '@tiptap/pm/view';
 import { SvelteMap } from 'svelte/reactivity';
+import { referenceButton } from './heading-references.js';
 
 type Rendering = { url: string; problem: string };
 
@@ -77,65 +78,80 @@ async function createImage(url: string, source: string) {
 
 // Keeps the last valid rendering visible until the next one is ready. Invalid math also
 // shows its problem, which CSS displays instead of the rendering once the author moves on.
-export const equationView: NodeViewConstructor = (initial) => {
-	const block = initial.type.name === 'equation';
-	const dom = document.createElement(block ? 'div' : 'span');
-	dom.dataset.kind = initial.type.name;
-	let source = String(initial.attrs.source);
-	let drawing = false;
-	let destroyed = false;
-	let retry: ReturnType<typeof setTimeout> | undefined;
+// Blocks offer a reference to themselves.
+export const equationView =
+	(refer: (id: string) => void): NodeViewConstructor =>
+	(initial) => {
+		const block = initial.type.name === 'equation';
+		const dom = document.createElement(block ? 'div' : 'span');
+		dom.dataset.kind = initial.type.name;
+		let id = String(initial.attrs.id);
+		let source = String(initial.attrs.source);
+		const button = block ? referenceButton('equation', () => id, refer) : undefined;
+		let drawing = false;
+		let destroyed = false;
+		let retry: ReturnType<typeof setTimeout> | undefined;
 
-	async function show(current: string) {
-		if (!current.trim()) {
-			dom.textContent = block ? 'Enter an equation' : 'Enter math';
-			return;
+		function fill(...content: (Node | string)[]) {
+			dom.replaceChildren(...content, ...(button ? [button] : []));
 		}
-		const { url, problem } = await render(current, block);
-		const image = problem ? dom.querySelector('img') : await createImage(url, current);
-		if (destroyed) return;
-		dom.replaceChildren(...(image ? [image] : []));
-		if (!problem) return;
-		const message = document.createElement('span');
-		message.className = 'problem';
-		message.textContent = problem.split('\n')[0];
-		dom.append(message);
-	}
 
-	async function draw() {
-		if (drawing) return;
-		drawing = true;
-		clearTimeout(retry);
-		try {
-			let current: string;
-			do {
-				current = source;
-				await show(current);
-			} while (!destroyed && current !== source);
-		} catch {
-			if (destroyed) return;
-			if (!dom.querySelector('img')) dom.textContent = 'Could not render this equation';
-			retry = setTimeout(() => void draw(), 3000);
-		} finally {
-			drawing = false;
-		}
-	}
-	void draw();
-
-	return {
-		dom,
-		update(next) {
-			if (next.type !== initial.type) return false;
-			if (source !== next.attrs.source) {
-				source = String(next.attrs.source);
-				void draw();
+		async function show(current: string) {
+			if (!current.trim()) {
+				fill(block ? 'Enter an equation' : 'Enter math');
+				return;
 			}
-			return true;
-		},
-		ignoreMutation: () => true,
-		destroy() {
-			destroyed = true;
-			clearTimeout(retry);
+			const { url, problem } = await render(current, block);
+			const image = problem ? dom.querySelector('img') : await createImage(url, current);
+			if (destroyed) return;
+			if (!problem) return fill(...(image ? [image] : []));
+			const message = document.createElement('span');
+			message.className = 'problem';
+			message.textContent = problem.split('\n')[0];
+			fill(...(image ? [image] : []), message);
 		}
+
+		async function draw() {
+			if (drawing) return;
+			drawing = true;
+			clearTimeout(retry);
+			try {
+				let current: string;
+				do {
+					current = source;
+					await show(current);
+				} while (!destroyed && current !== source);
+			} catch {
+				if (destroyed) return;
+				if (!dom.querySelector('img')) fill('Could not render this equation');
+				retry = setTimeout(() => void draw(), 3000);
+			} finally {
+				drawing = false;
+			}
+		}
+		void draw();
+
+		return {
+			dom,
+			update(next) {
+				if (next.type !== initial.type) return false;
+				id = String(next.attrs.id);
+				if (source !== next.attrs.source) {
+					source = String(next.attrs.source);
+					void draw();
+				}
+				return true;
+			},
+			// The button handles its own clicks and drags. Drops on it belong to the page.
+			stopEvent: ({ type, target }) =>
+				!!button &&
+				target instanceof Node &&
+				button.contains(target) &&
+				!/^drag(enter|over|leave)$|^drop$/.test(type),
+			ignoreMutation: () => true,
+			destroy() {
+				destroyed = true;
+				clearTimeout(retry);
+			}
+		};
 	};
-};

@@ -74,6 +74,13 @@ function numberDecorations(doc: Node) {
 		// The page shows the numbers of headings in the chosen style.
 		...sections.flatMap(({ kind, counts, position, title }) => {
 			if (kind === 'abstract') return [];
+			// Exports show only the number of an equation, in parentheses.
+			if (kind === 'equation') {
+				const number = '(' + title.split(' ').at(-1)! + ')';
+				return Decoration.node(position, position + doc.nodeAt(position)!.nodeSize, {
+					style: '--number: "' + number + '"'
+				});
+			}
 			// Captions and the title of a references block read their number from this property.
 			if (kind !== 'heading')
 				return Decoration.node(position, position + doc.nodeAt(position)!.nodeSize, {

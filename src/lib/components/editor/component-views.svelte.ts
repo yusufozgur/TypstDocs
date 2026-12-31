@@ -175,8 +175,8 @@ export function componentViews(
 	refer: (id: string) => void
 ) {
 	const nodeViews = {
-		equation: equationView,
-		inlineEquation: equationView,
+		equation: equationView(refer),
+		inlineEquation: equationView(refer),
 		footnote: footnoteNodeView,
 		table: tableView(session),
 		authors: componentView((target, { setAuthors, leave, undo }) =>

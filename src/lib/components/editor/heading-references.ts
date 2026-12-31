@@ -6,16 +6,18 @@ import { dragReference } from './drop-cursor.js';
 
 type Refer = (id: string) => void;
 
-function createButton(id: string, refer: Refer) {
+// The function returns the target when it is needed, because undoing can change it.
+export function referenceButton(kind: 'section' | 'equation', target: () => string, refer: Refer) {
 	const button = document.createElement('button');
 	button.type = 'button';
-	// CSS draws the arrow, so that it is not part of the heading's text.
-	button.className = 'heading-reference';
-	button.title = 'Insert a reference to this section (click or drag into the text)';
-	button.setAttribute('aria-label', 'Insert a reference to this section');
+	// CSS draws the arrow, so that it is not part of the text.
+	button.className = 'reference-button';
+	const label = 'Insert a reference to this ' + kind;
+	button.title = label + ' (click or drag into the text)';
+	button.setAttribute('aria-label', label);
 	button.draggable = true;
-	button.addEventListener('dragstart', (event) => dragReference(event, id));
-	button.addEventListener('click', () => refer(id));
+	button.addEventListener('dragstart', (event) => dragReference(event, target()));
+	button.addEventListener('click', () => refer(target()));
 	return button;
 }
 
@@ -25,12 +27,16 @@ function decorate(doc: Node, refer: Refer) {
 		if (node.type.name !== 'heading' || isEmptyHeading(node)) return !node.isTextblock;
 		const id = String(node.attrs.id);
 		buttons.push(
-			Decoration.widget(position + node.nodeSize - 1, () => createButton(id, refer), {
-				key: 'reference ' + id,
-				side: 1,
-				ignoreSelection: true,
-				stopEvent: () => true
-			})
+			Decoration.widget(
+				position + node.nodeSize - 1,
+				() => referenceButton('section', () => id, refer),
+				{
+					key: 'reference ' + id,
+					side: 1,
+					ignoreSelection: true,
+					stopEvent: () => true
+				}
+			)
 		);
 		return false;
 	});
