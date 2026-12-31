@@ -106,13 +106,35 @@ test('shows an outline beside the page', async ({ page }) => {
 		const box = (await lines.boundingBox())!;
 		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 		await expect(outline.locator('[aria-current]')).toHaveText('Two');
+		// The current section stays in the middle, and the card ends where the list does.
+		const card = outline.locator('.card');
+		const offset = () =>
+			outline.locator('.frame').evaluate((element) => {
+				const middle = (box: DOMRect) => box.top + box.height / 2;
+				const entry = element.querySelector('[aria-current]')!;
+				return Math.abs(
+					middle(entry.getBoundingClientRect()) - middle(element.getBoundingClientRect())
+				);
+			});
+		await expect.poll(offset).toBeLessThan(2);
+		await expect(outline.getByRole('button', { name: 'Five' })).toBeInViewport({ ratio: 1 });
+		await scrollTo(page, 'One');
+		await expect(outline.locator('[aria-current]')).toHaveText('One');
+		await expect.poll(offset).toBeLessThan(2);
+		const edge = (await card.boundingBox())!;
+		const first = (await outline.getByRole('button', { name: 'One' }).boundingBox())!;
+		const last = (await outline.getByRole('button', { name: 'Five' }).boundingBox())!;
+		expect(first.y - edge.y).toBeCloseTo(6, 0);
+		expect(edge.y + edge.height - last.y - last.height).toBeCloseTo(6, 0);
+		await expect(outline.getByRole('button', { name: 'Five' })).toBeInViewport({ ratio: 1 });
+		await scrollTo(page, 'Two');
+		await expect(outline.locator('[aria-current]')).toHaveText('Two');
 		// The wheel scrolls the page, also where the card is too small for all sections.
 		await page.mouse.move(600, 100);
 		await expect(lines).toHaveAttribute('aria-expanded', 'false');
 		await page.setViewportSize({ width: 1280, height: 320 });
 		const small = (await lines.boundingBox())!;
 		await page.mouse.move(small.x + small.width / 2, small.y + small.height / 2);
-		const card = outline.locator('.card');
 		const hidden = () => card.evaluate((element) => element.scrollHeight - element.clientHeight);
 		await expect.poll(hidden).toBeGreaterThan(10);
 		const pane = page.locator('article');
@@ -122,6 +144,7 @@ test('shows an outline beside the page', async ({ page }) => {
 		await page.mouse.wheel(0, 10000);
 		await expect(outline.locator('[aria-current]')).toHaveText('Five');
 		await expect(outline.locator('[aria-current]')).toBeInViewport({ ratio: 1 });
+		await expect.poll(offset).toBeLessThan(2);
 		await page.setViewportSize({ width: 1280, height: 720 });
 		await page.mouse.move(600, 100);
 		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -204,6 +227,20 @@ test('shortens long entries in the outline', async ({ page }) => {
 		// The whole text is shown when the pointer rests on the entry.
 		for (const index of [0, 1])
 			await expect(entries.nth(index)).toHaveAttribute('title', new RegExp(long + '$', 'u'));
+
+		// The outline beside the page shortens them, too.
+		await page.getByRole('tab', { name: 'Document' }).click();
+		await page.getByLabel('Show the outline beside the page').check();
+		await page.getByRole('button', { name: 'Show page outline' }).focus();
+		await page.keyboard.press('Enter');
+		const title = page.getByRole('navigation', { name: 'Page outline' }).locator('.title');
+		await expect
+			.poll(() =>
+				title.evaluate((e) =>
+					Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight))
+				)
+			)
+			.toBe(2);
 	} finally {
 		await rm(path, { force: true });
 	}

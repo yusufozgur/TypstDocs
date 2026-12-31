@@ -25,23 +25,33 @@
 	let hovered = false;
 	let nav = $state<HTMLElement>();
 	let trigger = $state<HTMLButtonElement>();
-	// The card does not scroll by itself, so that the wheel scrolls the page behind it. It follows the
-	// current section instead.
-	function follow(entry: HTMLElement) {
-		const card = entry.parentElement!;
-		const { top, bottom } = entry.getBoundingClientRect();
-		const box = card.getBoundingClientRect();
-		if (top < box.top) card.scrollTop -= box.top - top + 6;
-		else if (bottom > box.bottom) card.scrollTop += bottom - box.bottom + 6;
-	}
-	// Other sections can be listed after scrolling. A card that shrinks would leave the pointer outside
-	// and close.
-	function keepSize(card: HTMLElement) {
-		const observer = new ResizeObserver(() => {
-			card.style.minWidth = card.offsetWidth + 'px';
-			card.style.setProperty('--seen', card.offsetHeight + 'px');
-		});
-		observer.observe(card);
+	let frame = $state<HTMLElement>();
+	// The card does not scroll by itself, so that the wheel scrolls the page behind it. Instead, it keeps
+	// the current section in the middle of the frame, and ends where the list does. The frame is
+	// invisible and keeps its size, so that a card that shrinks does not leave the pointer outside, and
+	// close.
+	function center(frame: HTMLElement) {
+		const card = frame.firstElementChild as HTMLElement;
+		const list = card.firstElementChild as HTMLElement;
+		const index = shown.findIndex(({ position }) => position === current);
+		const entry = list.children[Math.max(0, index)];
+		const limit = room;
+		const place = () => {
+			const length = list.offsetHeight;
+			const size = Math.min(limit, length * 2);
+			const { top, height } = entry.getBoundingClientRect();
+			// From the start of the list to the middle of the entry.
+			const before = top + height / 2 - list.getBoundingClientRect().top;
+			const start = Math.max(0, size / 2 - before);
+			frame.style.height = size + 'px';
+			frame.style.minWidth = frame.offsetWidth + 'px';
+			card.style.top = start + 'px';
+			card.style.height = Math.min(size, size / 2 + length - before) - start + 'px';
+			card.scrollTop = before - size / 2;
+		};
+		place();
+		const observer = new ResizeObserver(place);
+		observer.observe(list);
 		return () => observer.disconnect();
 	}
 	const leaves = (target: EventTarget | null) => !(target instanceof Node && nav?.contains(target));
@@ -49,7 +59,7 @@
 
 <svelte:window
 	onpointerdown={(event: PointerEvent) => {
-		if (open && leaves(event.target)) open = false;
+		if (open && (leaves(event.target) || event.target === frame)) open = false;
 	}}
 />
 
@@ -92,25 +102,28 @@
 			{/each}
 		</button>
 		{#if open}
-			<div class="card" style:--room={room + 'px'} {@attach keepSize}>
-				{#each shown as section (section.position)}
-					<button
-						type="button"
-						aria-current={section.position === current ? 'location' : undefined}
-						style:padding-left={10 + (section.level - top) * 12 + 'px'}
-						{@attach (entry: HTMLElement) => {
-							if (section.position === current) follow(entry);
-						}}
-						onclick={() => {
-							// The author may want to look at another section next.
-							open = hovered;
-							jump(section.position);
-						}}
-					>
-						{formatNumber(section.counts ?? [], headingNumbers.style)}
-						{section.title}
-					</button>
-				{/each}
+			<div class="frame" bind:this={frame} {@attach center}>
+				<div class="card">
+					<div class="list">
+						{#each shown as section (section.position)}
+							{@const title =
+								`${formatNumber(section.counts ?? [], headingNumbers.style)} ${section.title}`.trim()}
+							<button
+								type="button"
+								aria-current={section.position === current ? 'location' : undefined}
+								{title}
+								style:padding-left={10 + (section.level - top) * 12 + 'px'}
+								onclick={() => {
+									// The author may want to look at another section next.
+									open = hovered;
+									jump(section.position);
+								}}
+							>
+								<span class="title">{title}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
 			</div>
 		{/if}
 	</nav>
@@ -151,22 +164,33 @@
 	.lines .current::after {
 		background: var(--ink);
 	}
-	.card {
+	.frame {
 		position: absolute;
 		left: 4px;
 		transform: translateY(-50%);
-		display: grid;
-		align-content: start;
 		width: max-content;
 		max-width: 280px;
-		min-height: min(var(--seen, 0px), var(--room));
-		max-height: var(--room);
-		padding: 6px;
+	}
+	.card {
+		position: relative;
 		overflow: hidden;
 		background: var(--panel);
-		border: 1px solid var(--line);
 		border-radius: 8px;
-		box-shadow: 0 4px 16px #0002;
+		/* A border would take space from the list. */
+		box-shadow:
+			0 0 0 1px var(--line),
+			0 4px 16px #0002;
+	}
+	.list {
+		display: grid;
+		padding: 6px;
+	}
+	.title {
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
 	}
 	.card button {
 		padding: 6px 10px;
