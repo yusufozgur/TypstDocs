@@ -111,6 +111,12 @@ test('shows an outline beside the page', async ({ page }) => {
 		await outline.getByRole('button', { name: 'Three' }).click();
 		await expect(body.getByRole('heading', { name: 'Three' })).toBeInViewport();
 		await expect(lines.locator('span').nth(2)).toHaveClass(/current/);
+		// The card stays open under the pointer.
+		await expect(body).toBeFocused();
+		await expect(lines).toHaveAttribute('aria-expanded', 'true');
+		await outline.getByRole('button', { name: 'Two' }).click();
+		await expect(outline.locator('[aria-current]')).toHaveText('Two');
+		await page.mouse.move(600, 100);
 		await expect(lines).toHaveAttribute('aria-expanded', 'false');
 
 		await lines.focus();

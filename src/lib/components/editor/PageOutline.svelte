@@ -22,6 +22,7 @@
 	const shown = $derived(nearbySections(sections, current, Math.floor(room / pitch)));
 	const top = $derived(Math.min(...shown.map(({ level }) => level)));
 	let open = $state(false);
+	let hovered = false;
 	let nav = $state<HTMLElement>();
 	let trigger = $state<HTMLButtonElement>();
 	// The card does not scroll by itself, so that the wheel scrolls the page behind it. It follows the
@@ -58,13 +59,13 @@
 		bind:this={nav}
 		aria-label="Page outline"
 		onpointerenter={(event) => {
-			if (event.pointerType === 'mouse') open = true;
+			if (event.pointerType === 'mouse') open = hovered = true;
 		}}
 		onpointerleave={(event) => {
-			if (event.pointerType === 'mouse') open = false;
+			if (event.pointerType === 'mouse') open = hovered = false;
 		}}
 		onfocusout={(event) => {
-			if (event.relatedTarget && leaves(event.relatedTarget)) open = false;
+			if (!hovered && event.relatedTarget && leaves(event.relatedTarget)) open = false;
 		}}
 		onkeydown={(event) => {
 			if (event.key !== 'Escape' || !open) return;
@@ -101,7 +102,8 @@
 							if (section.position === current) follow(entry);
 						}}
 						onclick={() => {
-							open = false;
+							// The author may want to look at another section next.
+							open = hovered;
 							jump(section.position);
 						}}
 					>
