@@ -1,5 +1,6 @@
 import { validateDocument } from '../document/schema.js';
 import { beside, type Bytes } from '../paths.js';
+import { listEntries, type Entry } from './bibtex.js';
 import { explainMath } from './diagnostics.js';
 import { MissingFile, stageAssets, type Read } from './project.js';
 import { math, serializeReferences, serializeTypst } from './serialize.js';
@@ -134,10 +135,7 @@ function readBibliographies(read: Read, path: string, files: string[]) {
 function citationKeys(sources: Bytes[]) {
 	const keys = new Set<string>();
 	for (const source of sources) {
-		for (const match of new TextDecoder()
-			.decode(source)
-			.matchAll(/^\s*@(?!comment\b|string\b|preamble\b)[\w-]+\s*[{(]\s*([^,\s{}]+)\s*,/gim))
-			keys.add(match[1]);
+		for (const { key } of listEntries(new TextDecoder().decode(source))) keys.add(key);
 	}
 	return keys;
 }
@@ -149,14 +147,19 @@ function onlyBibTeX(files: unknown): files is string[] {
 	);
 }
 
-// Lists the citation keys of BibTeX files.
-export async function listKeys(request: Request, { read }: Pick<Services, 'read'>) {
+// Lists the works in BibTeX files, sorted by citation key.
+export async function listWorks(request: Request, { read }: Pick<Services, 'read'>) {
 	const query = new URL(request.url).searchParams;
 	const files = query.get('bibs')?.split('\n') ?? [];
 	if (!onlyBibTeX(files)) return new Response(null, { status: 400 });
 	try {
 		const sources = await readBibliographies(read, query.get('path') ?? '', files);
-		return Response.json([...citationKeys(sources)].sort(), { headers: noStore });
+		const works = new Map<string, Entry>();
+		for (const source of sources)
+			for (const entry of listEntries(new TextDecoder().decode(source)))
+				if (!works.has(entry.key)) works.set(entry.key, entry);
+		const sorted = [...works.values()].sort((a, b) => (a.key < b.key ? -1 : 1));
+		return Response.json(sorted, { headers: noStore });
 	} catch {
 		return new Response(null, { status: 404 });
 	}

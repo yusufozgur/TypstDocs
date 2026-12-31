@@ -167,9 +167,11 @@ Source to "GitHub Actions".
 
 - Cite from your own BibTeX files, as "(Smith, 2020, p. 12)" or
   "Smith (2020)". The editor shows the authors of the second form.
+- Type `@` and part of a citation key, author, title or caption to choose from a list. Enter
+  inserts the reference, and Escape keeps the text.
 - Cite and refer to other elements in the captions of figures and tables, too.
 - See the reference list in APA style while you write.
-- Refer to sections, figures, tables and equations by number. Click or drag the circled R below
+- Refer to sections, figures, tables and equations by number. Click or drag the @ button below
   a figure, beside a heading or an equation, or in the outline to insert a reference. The numbers
   update when the document changes.
 - See where each source, figure or section is cited.

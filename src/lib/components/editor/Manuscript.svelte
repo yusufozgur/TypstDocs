@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type ComponentProps } from 'svelte';
-	import { Editor } from '@tiptap/core';
+	import { Editor, Extension } from '@tiptap/core';
 	import { NodeSelection, Selection, type Transaction } from '@tiptap/pm/state';
 	import type { Attrs, Node as ProseMirrorNode, Slice } from '@tiptap/pm/model';
 	import type { Citation } from '#lib/document/linked-text.js';
@@ -54,6 +54,8 @@
 	import CitationEditor from './CitationEditor.svelte';
 	import SideCard from './SideCard.svelte';
 	import FootnoteEditor from './FootnoteEditor.svelte';
+	import { listChoices, ReferenceMenu } from './reference-menu.svelte.js';
+	import ReferenceMenuList from './ReferenceMenu.svelte';
 	import EquationSuggestion from './EquationSuggestion.svelte';
 	import { convertEquation, suggestedEquation } from './typed-equation.js';
 	import EquationEditor from './EquationEditor.svelte';
@@ -165,6 +167,10 @@
 				extensions: [
 					...documentExtensions,
 					editing,
+					Extension.create({
+						name: 'referenceMenu',
+						addProseMirrorPlugins: () => [menu.plugin()]
+					}),
 					componentViews(
 						session,
 						bibSources,
@@ -189,6 +195,7 @@
 					scrollThreshold: { top: 56, right: 0, bottom: 0, left: 0 },
 					scrollMargin: { top: 110, right: 5, bottom: 40, left: 5 },
 					clipboardTextSerializer: (_slice, view) => copySelection(view),
+					handleKeyDown: (_view, event) => menu.answer(event),
 					handleDrop: (_view, event, slice, moved) => drop(event, slice, moved),
 					handlePaste: (_view, event) => receiveImages(event.clipboardData),
 					attributes: { role: 'textbox', 'aria-label': 'Manuscript body', 'aria-multiline': 'true' }
@@ -268,6 +275,13 @@
 					]);
 	const targets = $derived(currentDocument ? listTargetIds(currentDocument) : new Set<unknown>());
 	const targetName = $derived(currentDocument ? referenceNames(currentDocument) : String);
+	const choices = $derived(
+		listChoices(
+			citationKeys.works ?? [],
+			sections.filter(({ id }) => targets.has(id))
+		)
+	);
+	const menu = new ReferenceMenu(() => choices);
 	const references: References = {
 		get keys() {
 			return citationKeys.known;
@@ -281,6 +295,7 @@
 		get nameOf() {
 			return targetName;
 		},
+		choices: () => choices,
 		options: replacements,
 		replace(reference, target) {
 			if (editor && session.token)
@@ -726,6 +741,7 @@
 			{...commenting}
 		/>
 	{/if}
+	{#if menu.shown.length && session.token}<ReferenceMenuList {menu} />{/if}
 	{#if editor && suggestion && session.token}
 		<EquationSuggestion
 			{editor}

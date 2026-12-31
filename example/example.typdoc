@@ -185,7 +185,7 @@
         "content": [
           {
             "type": "text",
-            "text": "The Outline lists every section, figure, table and equation. Point at one and click the circled R to refer to it, as in "
+            "text": "The Outline lists every section, figure, table and equation. Point at one and click its @ button to refer to it, as in "
           },
           {
             "type": "crossReference",
@@ -205,7 +205,7 @@
           },
           {
             "type": "text",
-            "text": ". The number next to an item shows how often it is cited and leads to each place."
+            "text": ". The number beside it shows how often it is cited and leads to each place."
           }
         ]
       },
@@ -723,7 +723,7 @@
         "content": [
           {
             "type": "text",
-            "text": "Drag a References block into your manuscript and choose a BibTeX file, or create a new one. You can then cite entries from the References pane, like this: "
+            "text": "Drag a References block into your manuscript and choose a BibTeX file, or create a new one. You can then type @ and choose an entry, or click one in the References pane, like this: "
           },
           {
             "type": "citation",

@@ -1,5 +1,6 @@
 import type { Node } from '@tiptap/pm/model';
 import type { CaptionText } from '#lib/document/typdoc.generated.js';
+import type { Choice } from './reference-menu.svelte.js';
 
 // The attribute that names what each kind of reference points to.
 export const referenceTargets: Record<string, string> = {
@@ -23,6 +24,8 @@ export type References = {
 	// What cross-references can point to.
 	targets: ReadonlySet<unknown>;
 	nameOf: (id: string) => string;
+	// What the menu after @ offers.
+	choices: () => Choice[];
 	// What can replace a broken reference of this kind.
 	options: (kind: string) => [value: string, label: string][];
 	replace: (reference: Node, target: string) => void;

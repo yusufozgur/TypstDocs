@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { request } from '#lib/request.js';
+	import type { Entry } from '#lib/typst/bibtex.js';
 	import UsedIn from './UsedIn.svelte';
 	import type { Use } from './extensions.js';
 
@@ -46,7 +47,7 @@
 					{ signal: abort.signal }
 				);
 				if (!response.ok) throw new Error();
-				keys = (await response.json()) as string[];
+				keys = ((await response.json()) as Entry[]).map(({ key }) => key);
 			} catch {
 				if (!abort.signal.aborted) issue = 'Cannot load bibliography.';
 			}

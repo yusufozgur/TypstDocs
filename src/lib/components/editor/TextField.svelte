@@ -15,6 +15,8 @@
 	import { copiedText, copySerializer } from './copied-text.js';
 	import { draggedReference, isReferenceDrag } from './drop-cursor.js';
 	import { itemEvents, placeCursors, targetDecorations } from './inline-items.js';
+	import { ReferenceMenu } from './reference-menu.svelte.js';
+	import ReferenceMenuList from './ReferenceMenu.svelte';
 	import SideCard from './SideCard.svelte';
 	import LinkEditor from './LinkEditor.svelte';
 	import { linkAt, newLink, removeLink, setLink, setLinkText } from './links.js';
@@ -50,6 +52,7 @@
 	let current = $state.raw<EditorState>();
 	let active = $state(false);
 	let linking = $state(false);
+	const menu = new ReferenceMenu(() => references?.choices() ?? []);
 	// Whether a reference is dragged over the field.
 	let over = $state(false);
 	const kind = $derived(references ? 'caption' : multiple ? 'lines' : 'line');
@@ -144,6 +147,7 @@
 	const editKey = keydownHandler(baseKeymap);
 	function keydown(view: EditorView, event: KeyboardEvent) {
 		if (event.isComposing) return false;
+		if (menu.answer(event)) return true;
 		const key = event.key.toLowerCase();
 		const command = (event.ctrlKey || event.metaKey) && !event.altKey;
 		if (command && key === 'k' && !event.shiftKey) {
@@ -177,9 +181,9 @@
 		const created = new EditorView(host, {
 			state: EditorState.create({
 				doc,
-				// Shows where a reference will land.
+				// Offers references after @, and shows where a dragged one will land.
 				plugins: references
-					? [dropCursor({ width: 2, color: false, class: 'drop-cursor in-field' })]
+					? [menu.plugin(), dropCursor({ width: 2, color: false, class: 'drop-cursor in-field' })]
 					: []
 			}),
 			editable: () => writable,
@@ -290,6 +294,7 @@
 	}}
 >
 	<div class="host" data-placeholder={empty && writable ? placeholder : ''} bind:this={host}></div>
+	{#if menu.shown.length && writable}<ReferenceMenuList {menu} />{/if}
 	{#if view && current && chosen?.node.type.name === 'citation'}
 		<CitationEditor
 			editor={{ view }}

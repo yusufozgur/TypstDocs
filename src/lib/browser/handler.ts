@@ -18,7 +18,7 @@ import {
 	plainName
 } from '../files.js';
 import { beside, normalize, type Bytes } from '../paths.js';
-import { formatReferences, listKeys, publish } from '../typst/publish.js';
+import { formatReferences, listWorks, publish } from '../typst/publish.js';
 import { zip } from '../typst/zip.js';
 import { leaseExpired } from '../request.js';
 import {
@@ -217,7 +217,7 @@ async function route(request: Request) {
 		case 'POST /api/publish':
 			return publish(request, services);
 		case 'GET /api/references':
-			return listKeys(request, services);
+			return listWorks(request, services);
 		case 'POST /api/references':
 			return formatReferences(request, services);
 		case 'POST /api/document':

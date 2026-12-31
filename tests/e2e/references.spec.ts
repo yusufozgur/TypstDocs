@@ -567,3 +567,118 @@ test('numbers equations and refers to them from the page', async ({ page }) => {
 		await rm(path, { force: true });
 	}
 });
+
+test('inserts citations and cross-references after @', async ({ page }) => {
+	const base = 'test-' + randomUUID();
+	const path = base + '.typdoc';
+	const bib = base + '.bib';
+	const words = (text: string) => ({ type: 'text', text });
+	const manuscript = {
+		schemaVersion: 10,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'preprint', options: { fontSize: 10 } },
+		content: {
+			type: 'doc',
+			content: [
+				{ type: 'heading', attrs: { id: 'h', level: 1 }, content: [words('Methods')] },
+				{ type: 'paragraph', content: [words('Body')] },
+				{ type: 'figure', attrs: { id: 'f', panels: [], caption: [words('Seen')] } },
+				{ type: 'bibliography', attrs: { files: [bib] } }
+			]
+		}
+	};
+	const entry = (key: string, author: string, title: string) =>
+		`@book{${key}, title={${title}}, author={${author}}, year={2020}}\n`;
+	try {
+		await writeFile(
+			bib,
+			entry('name1', 'Lovelace, Ada', 'Engines') + entry('name2', 'Turing, Alan', 'Machines')
+		);
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/');
+		await page.locator('aside').getByRole('button', { name: path }).click();
+		const body = page.getByLabel('Manuscript body');
+		await expect(body).toBeEditable();
+		const menu = page.getByRole('listbox', { name: 'References' });
+		const options = menu.getByRole('option');
+		const line = body.locator('p').first();
+		const items = line.locator('[data-kind="citation"], [data-kind="crossReference"]');
+		await line.click();
+		await page.keyboard.press('End');
+
+		// The menu narrows down while the author types, and the keys choose an entry.
+		await page.keyboard.type(' @');
+		await expect(options).toHaveCount(4);
+		await page.keyboard.type('na');
+		await expect(options).toHaveText([/@name1.*Lovelace 2020 · Engines/, /@name2/]);
+		await page.keyboard.press('ArrowDown');
+		await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
+		await page.keyboard.press('Enter');
+		await expect(menu).toHaveCount(0);
+		await expect(items).toHaveText(['[@name2]']);
+		await expect(body.locator('p')).toHaveCount(1);
+		await page.keyboard.type(' and @lovel');
+		await options.click();
+		await expect(body).toBeFocused();
+		await page.keyboard.type(' in @figure1');
+		await expect(options).toHaveCount(1);
+		await page.keyboard.press('Enter');
+		await expect(items).toHaveText(['[@name2]', '[@name1]', '[f]']);
+
+		// Undo brings the text back without the menu.
+		await page.keyboard.press('Control+z');
+		await expect(line).toContainText('@figure1');
+		await expect(menu).toHaveCount(0);
+		await page.keyboard.press('Control+Shift+z');
+		await expect(items).toHaveCount(3);
+
+		// Escape keeps the @ as text, also while the author continues to type.
+		await page.keyboard.type(' me @na');
+		await expect(options).toHaveCount(2);
+		await page.keyboard.press('Escape');
+		await expect(menu).toHaveCount(0);
+		await page.keyboard.type('m');
+		await expect(line).toContainText('me @nam');
+		await expect(menu).toHaveCount(0);
+		await page.keyboard.press('Enter');
+		await expect(body.locator('p')).toHaveCount(2);
+		await expect(items).toHaveCount(3);
+		// The next @ opens it again, but one in an address does not.
+		await page.keyboard.type('ada@na');
+		await expect(menu).toHaveCount(0);
+		await page.keyboard.type(' @na');
+		await expect(options).toHaveCount(2);
+		// Moving away closes it.
+		await page.keyboard.press('ArrowLeft');
+		await expect(menu).toHaveCount(0);
+
+		// It also opens in front of a word, which stays.
+		await line.click();
+		await page.keyboard.press('Home');
+		await page.keyboard.type('@name1');
+		await expect(options).toHaveCount(1);
+		await page.keyboard.press('Enter');
+		await expect(items).toHaveCount(4);
+		await expect(line).toContainText('Body');
+
+		// Captions have the same menu.
+		const caption = body.getByLabel('Figure caption');
+		await caption.click();
+		await page.keyboard.press('End');
+		await page.keyboard.type(' in @meth');
+		await expect(options).toHaveText([/Methods/]);
+		await page.keyboard.press('Enter');
+		await expect(caption.locator('[data-kind="crossReference"]')).toHaveCount(1);
+		await expect(caption).toBeFocused();
+		await page.keyboard.type(' @na');
+		await expect(options).toHaveCount(2);
+		await page.keyboard.press('Escape');
+		await expect(menu).toHaveCount(0);
+		await expect(caption).toBeFocused();
+		await page.keyboard.press('Control+s');
+		await expect.poll(() => readFile(path, 'utf8')).toContain('"target": "h"');
+	} finally {
+		await rm(path, { force: true });
+		await rm(bib, { force: true });
+	}
+});
