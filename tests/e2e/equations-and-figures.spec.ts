@@ -388,16 +388,20 @@ test('inserts a rendered equation, reopens it and typesets the result', async ({
 		await expect(equation.locator('img')).toBeHidden();
 		await equation.click();
 		await math.fill('a &= b');
-		await math.press('Enter');
+		await math.press('Shift+Enter');
 		await math.pressSequentially('&= foo');
 		await expect(math).toHaveValue('a &= b \\\n&= foo');
 		await expect(card.getByRole('status')).toContainText('(line 2, character 4)');
-		// Lines inside brackets only arrange the source.
+		// Enter only arranges the source.
 		await math.fill('mat(');
 		await math.press('Enter');
 		await math.pressSequentially('1, 2)');
 		await math.press('Enter');
-		await expect(math).toHaveValue('mat(\n1, 2) \\\n');
+		await expect(math).toHaveValue('mat(\n1, 2)\n');
+		// A line that already ends in a backslash gets no second one.
+		await math.fill('a \\');
+		await math.press('Shift+Enter');
+		await expect(math).toHaveValue('a \\\n');
 		await expect(math).toBeFocused();
 		await math.fill('x^2 + y^2');
 		await expect(card.getByRole('status')).toHaveCount(0);

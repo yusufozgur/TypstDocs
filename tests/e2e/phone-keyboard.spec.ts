@@ -267,7 +267,7 @@ test('types after and deletes a selected equation at the end of a paragraph', as
 	}
 });
 
-test('starts a new line of an equation with Enter', async ({ page }) => {
+test('starts a new line in the source of an equation with Enter', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
 		await createOnPhone(page, path);
@@ -289,7 +289,7 @@ test('starts a new line of an equation with Enter', async ({ page }) => {
 			commands: ['insertNewline']
 		} as never);
 		await commit('y');
-		await expect(math).toHaveValue('x \\\ny');
+		await expect(math).toHaveValue('x\ny');
 	} finally {
 		await rm(path, { force: true });
 	}
