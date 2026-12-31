@@ -36,6 +36,13 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await page.locator('aside').getByRole('button', { name: path }).click();
 		await expect(body.getByRole('heading', { name: 'Introduction' })).toBeVisible();
 		await expect(titles).toHaveText(['Light & λ', 'Second title']);
+		// The Document tab chooses the template and format before the preview opens.
+		await page.getByRole('tab', { name: 'Document' }).click();
+		await expect(page.getByLabel('Template')).toHaveValue('preprint');
+		await page.getByLabel('Template').selectOption('default');
+		await page.getByLabel('Export format').selectOption('typ');
+		await expect(page.getByRole('region', { name: 'Typst source' })).toHaveCount(0);
+		await expect.poll(() => readFile(path, 'utf8')).toContain('"template": "default"');
 		const previewButton = page.getByRole('button', { name: 'Switch to preview' });
 		await expect(previewButton).toBeVisible();
 		const previewTooltip = page.getByText('Switch to preview', { exact: true });
@@ -45,6 +52,9 @@ test('writes, saves and reopens a manuscript', async ({ page }) => {
 		await previewButton.click();
 		const back = page.getByRole('button', { name: 'Back to editor', exact: true });
 		await expect(back).toBeInViewport();
+		await expect(page.getByRole('region', { name: 'Typst source' })).toBeVisible();
+		await expect(page.getByLabel('Template')).toHaveValue('default');
+		await page.getByLabel('Export format').selectOption('pdf');
 		await expect(page.getByTitle('PDF preview')).toBeVisible();
 		await page.getByLabel('Template').selectOption('preprint');
 		for (const format of ['pdf', 'typ', 'zip', 'html']) {

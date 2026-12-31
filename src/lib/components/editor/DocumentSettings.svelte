@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { fontSizes } from '#lib/document/typography.js';
 	import { headingNumbers, numberStyles, type NumberStyle } from './heading-numbers.svelte.js';
+	import ExportSettings from './ExportSettings.svelte';
 	import Icon from './Icon.svelte';
 	import { figureView, footnoteView } from './margin-figures.svelte.js';
 	import { pageOutline } from './page-outline.svelte.js';
@@ -20,6 +21,7 @@
 	}
 </script>
 
+<ExportSettings {session} {publishing} />
 <label>
 	Font size (pt)
 	<input

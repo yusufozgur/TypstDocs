@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { templates } from '#lib/typst/templates/index.js';
+	import ExportSettings from './ExportSettings.svelte';
 	import type { ManuscriptSession } from './session.svelte.js';
-	import type { Format, Publishing } from './publishing.svelte.js';
+	import type { Publishing } from './publishing.svelte.js';
 
 	let {
 		session,
@@ -13,34 +13,7 @@
 
 <div class="controls">
 	<button type="button" onclick={exit}><span aria-hidden="true">←</span> Back to editor</button>
-	<label>
-		Export format
-		<select
-			value={publishing.format}
-			onchange={(event) => publishing.show(event.currentTarget.value as Format, session.contents())}
-		>
-			<option value="pdf">PDF</option>
-			<option value="html">HTML</option>
-			<option value="typ">Typst source (.typ)</option>
-			<option value="zip">Typst project (.zip)</option>
-		</select>
-	</label>
-	<label>
-		Template
-		<select
-			disabled={!session.token}
-			value={session.template}
-			onchange={(event) => {
-				session.template = event.currentTarget.value;
-				session.changed();
-				void publishing.publish(session.contents());
-			}}
-		>
-			{#each Object.entries(templates) as [name, { label }] (name)}
-				<option value={name}>{label}</option>
-			{/each}
-		</select>
-	</label>
+	<div><ExportSettings {session} {publishing} /></div>
 	{#if publishing.format === 'zip'}
 		<p>Contains main.typ with its images and BibTeX files, ready to compile with Typst.</p>
 	{/if}
@@ -55,15 +28,9 @@
 		gap: 20px;
 		font-size: 13px;
 	}
-	label {
-		display: grid;
-		gap: 6px;
-		color: var(--muted);
-	}
 	p {
 		color: var(--muted);
 	}
-	select,
 	button {
 		width: 100%;
 		padding: 7px 9px;
