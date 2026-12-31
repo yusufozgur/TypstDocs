@@ -65,6 +65,12 @@ button {
 	cursor: pointer;
 }
 /* Fingers need larger targets than a mouse. */
+/* Marks the buttons that insert a reference. Typing the same sign offers references too. */
+.reference-mark::before {
+	content: '@';
+	color: var(--muted);
+	font: 13px/1 system-ui;
+}
 @media (pointer: coarse) {
 	button,
 	select {

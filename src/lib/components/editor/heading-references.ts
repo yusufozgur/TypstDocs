@@ -10,8 +10,8 @@ type Refer = (id: string) => void;
 export function referenceButton(kind: 'section' | 'equation', target: () => string, refer: Refer) {
 	const button = document.createElement('button');
 	button.type = 'button';
-	// CSS draws the arrow, so that it is not part of the text.
-	button.className = 'reference-button';
+	// CSS draws the @, so that it is not part of the text.
+	button.className = 'reference-button reference-mark';
 	const label = 'Insert a reference to this ' + kind;
 	button.title = label + ' (click or drag into the text)';
 	button.setAttribute('aria-label', label);

@@ -169,7 +169,7 @@ Source to "GitHub Actions".
   "Smith (2020)". The editor shows the authors of the second form.
 - Cite and refer to other elements in the captions of figures and tables, too.
 - See the reference list in APA style while you write.
-- Refer to sections, figures, tables and equations by number. Click or drag ↗ below
+- Refer to sections, figures, tables and equations by number. Click or drag the circled R below
   a figure, beside a heading or an equation, or in the outline to insert a reference. The numbers
   update when the document changes.
 - See where each source, figure or section is cited.

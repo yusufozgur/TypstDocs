@@ -393,9 +393,6 @@
 		user-select: none;
 		opacity: 0;
 	}
-	.sheet :global(.reference-button::before) {
-		content: '↗';
-	}
 	.sheet :global(.reference-button:hover) {
 		background: var(--selected);
 	}

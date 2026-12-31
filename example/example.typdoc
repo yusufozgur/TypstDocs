@@ -185,7 +185,7 @@
         "content": [
           {
             "type": "text",
-            "text": "The Outline lists every section, figure, table and equation. Click the arrow beside one to refer to it, as in "
+            "text": "The Outline lists every section, figure, table and equation. Point at one and click the circled R to refer to it, as in "
           },
           {
             "type": "crossReference",

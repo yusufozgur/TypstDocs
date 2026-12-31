@@ -194,6 +194,31 @@ test('highlights a collapsed section instead of those hidden in it', async ({ pa
 	}
 });
 
+test('shows the buttons of an outline entry only under the pointer', async ({ page }) => {
+	await page.goto('/?open=example/example.typdoc');
+	await page.getByRole('tab', { name: 'Outline' }).click();
+	const button = page.getByRole('button', { name: 'Insert reference to Introduction' });
+	await expect(button).toHaveCSS('opacity', '0');
+	await page.getByRole('button', { name: 'Introduction', exact: true }).hover();
+	await expect(button).toHaveCSS('opacity', '1');
+	await page.mouse.move(700, 400);
+	await expect(button).toHaveCSS('opacity', '0');
+	// So does the number of its uses, which stays while they are listed.
+	const count = page.getByRole('button', { name: 'Show where Figure 1 is cited' });
+	await expect(count).toHaveCSS('opacity', '0');
+	await page.getByRole('button', { name: /^Figure 1 This/ }).hover();
+	await expect(count).toHaveCSS('opacity', '1');
+	await count.click();
+	await page.mouse.move(700, 400);
+	await expect(page.getByRole('list', { name: 'Places that cite Figure 1' })).toBeVisible();
+	await expect(count).toHaveCSS('opacity', '1');
+	// The keyboard reaches it after its entry.
+	await page.getByRole('button', { name: 'Introduction', exact: true }).focus();
+	await page.keyboard.press('Tab');
+	await expect(button).toBeFocused();
+	await expect(button).toHaveCSS('opacity', '1');
+});
+
 test('shortens long entries in the outline', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	const long = 'A long text that would fill many lines of the outline '.repeat(5).trim();

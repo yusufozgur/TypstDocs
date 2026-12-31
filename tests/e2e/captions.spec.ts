@@ -71,7 +71,7 @@ test('adds citations and cross-references to captions in every way', async ({ pa
 		await card.getByLabel('Page or section').press('Enter');
 		await expect(table).toBeFocused();
 
-		// Dragging a source and the arrows of a section and an equation.
+		// Dragging a source and the buttons of a section and an equation.
 		const cursor = body.page().locator('.drop-cursor').filter({ visible: true });
 		const start = (await figure.locator('div').first().boundingBox())!;
 		await key('alan').hover();

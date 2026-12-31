@@ -60,8 +60,11 @@
 	.count[aria-expanded='true'] {
 		background: var(--hover);
 	}
-	/* On touch screens, a tap would leave the count looking open. */
+	/* On touch screens, a tap would leave the count looking open, and nothing would show a hidden one. */
 	@media (hover: hover) {
+		.line:not(:hover) .count:not(:focus-visible, [aria-expanded='true']) {
+			opacity: 0;
+		}
 		button:hover {
 			background: var(--hover);
 		}

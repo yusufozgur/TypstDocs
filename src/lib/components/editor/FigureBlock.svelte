@@ -231,6 +231,7 @@
 		<div class="actions">
 			<button
 				type="button"
+				class="reference-mark"
 				title="Insert a reference to this figure (click or drag into the text)"
 				aria-label="Insert a reference to this figure"
 				draggable="true"
@@ -240,9 +241,7 @@
 					dragReference(event);
 				}}
 				onclick={refer}
-			>
-				↗
-			</button>
+			></button>
 			{#if panels.length}{@render addRow('↵+')}{/if}
 			{#if panels.length}
 				{@const label =

@@ -21,7 +21,7 @@
 
 	function drag(event: DragEvent & { currentTarget: HTMLElement }, id: string) {
 		dragReference(event, id);
-		// Dragging the arrow shows its entry under the pointer, as dragging the entry does.
+		// Dragging the button shows its entry under the pointer, as dragging the entry does.
 		const entry = event.currentTarget.previousElementSibling;
 		if (!entry) return;
 		event.dataTransfer?.setDragImage(entry, 12, entry.clientHeight / 2);
@@ -31,7 +31,7 @@
 {#each sections as section (section.id || section.position)}
 	{@const element = section.detail !== undefined}
 	{@const number = formatNumber(section.counts ?? [], headingNumbers.style)}
-	<div style:padding-left={(section.level - 1) * 10 + 'px'}>
+	<div class="entry" style:padding-left={(section.level - 1) * 10 + 'px'}>
 		<UsedIn name={section.title} uses={uses[section.id]} {jump}>
 			<button
 				type="button"
@@ -58,15 +58,13 @@
 			{#if section.id}
 				<button
 					type="button"
-					class="insert-reference"
+					class="insert-reference reference-mark"
 					title={'Insert reference to ' + section.title + ' (click or drag)'}
 					draggable="true"
 					ondragstart={(event) => drag(event, section.id)}
 					aria-label={'Insert reference to ' + section.title}
 					onclick={() => insert(section.id)}
-				>
-					↗
-				</button>
+				></button>
 			{/if}
 		</UsedIn>
 	</div>
@@ -105,6 +103,12 @@
 		padding: 4px;
 		border-radius: 4px;
 		color: var(--muted);
+	}
+	/* The button keeps its space, so that titles do not wrap differently. Touch screens cannot hover. */
+	@media (hover: hover) {
+		.entry:not(:hover) .insert-reference:not(:focus-visible, :active) {
+			opacity: 0;
+		}
 	}
 	/* The entry looks the same in the drag image as when it is dragged itself. */
 	.outline-target:has(+ .insert-reference:active) {
