@@ -550,6 +550,9 @@ test('numbers equations and refers to them from the page', async ({ page }) => {
 		await page.keyboard.press('End');
 		await second.hover();
 		const button = second.getByRole('button', { name: 'Insert a reference to this equation' });
+		// The button follows the number at the right.
+		const [equation, arrow] = [(await second.boundingBox())!, (await button.boundingBox())!];
+		expect(equation.x + equation.width - arrow.x).toBeLessThan(32);
 		await button.click();
 		const reference = body.locator('[data-reference-title]');
 		await expect(reference).toHaveAttribute('data-reference-title', '[Equation 2]');

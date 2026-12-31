@@ -396,22 +396,23 @@
 	.sheet :global(.reference-button:hover) {
 		background: var(--selected);
 	}
-	/* The number is at the right, as in exports. The same space at the left keeps the equation centered
-	   and has room for the button. */
+	/* The number is at the right, as in exports, followed by the button. The same space at the left
+	   keeps the equation centered. */
 	.sheet :global(.tiptap [data-kind='equation']) {
 		position: relative;
-		padding-inline: 44px;
+		padding-inline: 56px;
 	}
 	.sheet :global(.tiptap [data-kind='equation']::after) {
 		content: var(--number);
 		position: absolute;
 		top: 50%;
-		right: 8px;
+		right: 30px;
 		transform: translateY(-50%);
 	}
 	.sheet :global([data-kind='equation'] > .reference-button) {
 		top: 50%;
-		left: 4px;
+		right: 2px;
+		min-width: 0;
 		margin: 0;
 		transform: translateY(-50%);
 	}
