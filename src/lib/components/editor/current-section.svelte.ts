@@ -47,7 +47,8 @@ export class CurrentSection {
 		let current: number | undefined;
 		for (const section of sections) {
 			const element = elementOf(view, section);
-			if (!element) continue;
+			// Headings in a collapsed section have no place on the page.
+			if (!element?.getClientRects().length) continue;
 			if (element === this.target?.element) return section.position;
 			if (element.getBoundingClientRect().top <= line) current = section.position;
 			else if (!this.target) break;

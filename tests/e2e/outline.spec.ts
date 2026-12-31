@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { createManuscript } from './manuscript.js';
 
-// Writes sections that are longer than the pane, apart from the last two.
-async function writeSections(page: Page, path: string) {
+// Writes sections that are longer than the pane, apart from the last two. All but the first have the
+// given level.
+async function writeSections(page: Page, path: string, level = 1) {
 	await page.goto('/');
 	await createManuscript(page, path);
 	const body = page.getByLabel('Manuscript body');
@@ -13,8 +14,9 @@ async function writeSections(page: Page, path: string) {
 	await page.keyboard.press('ControlOrMeta+End');
 	const long = '<p>Text</p>'.repeat(30);
 	const html =
-		['One', 'Two', 'Three'].map((name) => `<h1>${name}</h1>${long}`).join('') +
-		'<h1>Four</h1><p>Text</p><h1>Five</h1><p>Text</p>';
+		`<h1>One</h1>${long}` +
+		['Two', 'Three'].map((name) => `<h${level}>${name}</h${level}>${long}`).join('') +
+		['Four', 'Five'].map((name) => `<h${level}>${name}</h${level}><p>Text</p>`).join('');
 	await body.evaluate((element, html) => {
 		const data = new DataTransfer();
 		data.setData('text/html', html);
@@ -130,6 +132,25 @@ test('shows an outline beside the page', async ({ page }) => {
 		await expect(lines).toBeVisible();
 		await page.setViewportSize({ width: 600, height: 700 });
 		await expect(outline).toHaveCount(0);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('highlights a collapsed section instead of those hidden in it', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		const body = await writeSections(page, path, 2);
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		const current = page.getByRole('tabpanel', { name: 'Outline' }).locator('[aria-current]');
+		await scrollTo(page, 'Two');
+		await expect(current).toHaveText('Two');
+		// Sections Two to Five belong to the first one.
+		await scrollTo(page, 'One');
+		await body.getByRole('heading', { name: 'One' }).hover();
+		await body.locator('.fold-mark:has(+ h1) .fold-arrow').click();
+		await expect(body.getByRole('heading', { name: 'Two' })).toBeHidden();
+		await expect(current).toHaveText('One');
 	} finally {
 		await rm(path, { force: true });
 	}
