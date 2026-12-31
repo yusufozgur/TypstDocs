@@ -87,6 +87,25 @@ test('shows an outline beside the page', async ({ page }) => {
 		const box = (await lines.boundingBox())!;
 		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 		await expect(outline.locator('[aria-current]')).toHaveText('Two');
+		// The wheel scrolls the page, also where the card is too small for all sections.
+		await page.mouse.move(600, 100);
+		await expect(lines).toHaveAttribute('aria-expanded', 'false');
+		await page.setViewportSize({ width: 1280, height: 320 });
+		const small = (await lines.boundingBox())!;
+		await page.mouse.move(small.x + small.width / 2, small.y + small.height / 2);
+		const card = outline.locator('.card');
+		const hidden = () => card.evaluate((element) => element.scrollHeight - element.clientHeight);
+		await expect.poll(hidden).toBeGreaterThan(10);
+		const pane = page.locator('article');
+		const before = await pane.evaluate((element) => element.scrollTop);
+		await page.mouse.wheel(0, 300);
+		await expect.poll(() => pane.evaluate((element) => element.scrollTop)).toBe(before + 300);
+		await page.mouse.wheel(0, 10000);
+		await expect(outline.locator('[aria-current]')).toHaveText('Five');
+		await expect(outline.locator('[aria-current]')).toBeInViewport({ ratio: 1 });
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await page.mouse.move(600, 100);
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 		await outline.getByRole('button', { name: 'Three' }).click();
 		await expect(body.getByRole('heading', { name: 'Three' })).toBeInViewport();
 		await expect(lines.locator('span').nth(2)).toHaveClass(/current/);

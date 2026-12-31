@@ -24,6 +24,25 @@
 	let open = $state(false);
 	let nav = $state<HTMLElement>();
 	let trigger = $state<HTMLButtonElement>();
+	// The card does not scroll by itself, so that the wheel scrolls the page behind it. It follows the
+	// current section instead.
+	function follow(entry: HTMLElement) {
+		const card = entry.parentElement!;
+		const { top, bottom } = entry.getBoundingClientRect();
+		const box = card.getBoundingClientRect();
+		if (top < box.top) card.scrollTop -= box.top - top + 6;
+		else if (bottom > box.bottom) card.scrollTop += bottom - box.bottom + 6;
+	}
+	// Other sections can be listed after scrolling. A card that shrinks would leave the pointer outside
+	// and close.
+	function keepSize(card: HTMLElement) {
+		const observer = new ResizeObserver(() => {
+			card.style.minWidth = card.offsetWidth + 'px';
+			card.style.setProperty('--seen', card.offsetHeight + 'px');
+		});
+		observer.observe(card);
+		return () => observer.disconnect();
+	}
 	const leaves = (target: EventTarget | null) => !(target instanceof Node && nav?.contains(target));
 </script>
 
@@ -72,14 +91,14 @@
 			{/each}
 		</button>
 		{#if open}
-			<div class="card" style:max-height={room + 'px'}>
+			<div class="card" style:--room={room + 'px'} {@attach keepSize}>
 				{#each shown as section (section.position)}
 					<button
 						type="button"
 						aria-current={section.position === current ? 'location' : undefined}
 						style:padding-left={10 + (section.level - top) * 12 + 'px'}
 						{@attach (entry: HTMLElement) => {
-							if (section.position === current) entry.scrollIntoView({ block: 'nearest' });
+							if (section.position === current) follow(entry);
 						}}
 						onclick={() => {
 							open = false;
@@ -135,10 +154,13 @@
 		left: 4px;
 		transform: translateY(-50%);
 		display: grid;
+		align-content: start;
 		width: max-content;
 		max-width: 280px;
+		min-height: min(var(--seen, 0px), var(--room));
+		max-height: var(--room);
 		padding: 6px;
-		overflow: auto;
+		overflow: hidden;
 		background: var(--panel);
 		border: 1px solid var(--line);
 		border-radius: 8px;
