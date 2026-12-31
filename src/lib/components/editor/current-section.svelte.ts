@@ -16,8 +16,8 @@ export class CurrentSection {
 	width = $state(0);
 	height = $state(0);
 	private measure = () => {};
-	// The section of the latest jump. It stays current until the pane scrolls, because a section near
-	// the end cannot reach the top.
+	// The section of the latest jump. It stays current until the pane scrolls, also if the next
+	// one starts above the middle.
 	private target?: { element: HTMLElement; scrollTop: number };
 
 	// Measures again whenever the pane scrolls or something in it changes size.
@@ -55,16 +55,9 @@ export class CurrentSection {
 		return current;
 	}
 
-	// The last section that starts above this line is the current one. The line lies below the toolbar
-	// and moves to the bottom over the last screen, so that short sections at the end get their turn.
+	// The last section that starts above the middle of the visible page is the current one.
 	private line(pane: HTMLElement) {
-		const { bottom } = pane.getBoundingClientRect();
-		const top = this.top(pane) + 32;
-		const scrollable = pane.scrollHeight - pane.clientHeight;
-		const range = Math.min(scrollable, pane.clientHeight);
-		if (range < 1) return top;
-		const progress = 1 - Math.min(1, (scrollable - pane.scrollTop) / range);
-		return top + (bottom - top) * Math.max(0, progress);
+		return (this.top(pane) + pane.getBoundingClientRect().bottom) / 2;
 	}
 
 	private top(pane: HTMLElement) {

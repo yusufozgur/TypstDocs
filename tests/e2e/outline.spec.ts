@@ -26,14 +26,17 @@ async function writeSections(page: Page, path: string) {
 	return body;
 }
 
-const scrollTo = (page: Page, name: string) =>
+// Scrolls a heading to a distance from the middle of the visible page.
+const scrollTo = (page: Page, name: string, distance = -20) =>
 	page
 		.getByLabel('Manuscript body')
 		.getByRole('heading', { name })
-		.evaluate((heading) => {
+		.evaluate((heading, distance) => {
 			const pane = heading.closest('article')!;
-			pane.scrollTop += heading.getBoundingClientRect().top - pane.getBoundingClientRect().top - 60;
-		});
+			const top = pane.querySelector('.top')!.getBoundingClientRect().bottom;
+			const middle = (top + pane.getBoundingClientRect().bottom) / 2;
+			pane.scrollTop += heading.getBoundingClientRect().top - middle - distance;
+		}, distance);
 
 test('highlights the section in view in the outline', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
@@ -45,16 +48,15 @@ test('highlights the section in view in the outline', async ({ page }) => {
 		await expect(current).toHaveText('Two');
 		await scrollTo(page, 'Three');
 		await expect(current).toHaveText('Three');
-		const pane = page.locator('article');
-		await pane.evaluate((element) => (element.scrollTop = element.scrollHeight));
-		await expect(current).toHaveText('Five');
-
-		// A jump brings the section to the top, and highlights one that cannot get there.
-		await page.getByRole('button', { name: 'Two', exact: true }).click();
+		await scrollTo(page, 'Three', 20);
 		await expect(current).toHaveText('Two');
+
+		// A jump brings the section to the top, and highlights it even if the next one is close.
+		await page.getByRole('button', { name: 'Three', exact: true }).click();
+		await expect(current).toHaveText('Three');
 		await expect(body).toBeFocused();
 		const distance = await body
-			.getByRole('heading', { name: 'Two' })
+			.getByRole('heading', { name: 'Three' })
 			.evaluate(
 				(heading) =>
 					heading.getBoundingClientRect().top -
