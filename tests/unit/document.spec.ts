@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { parseText, textOf } from '../../src/lib/document/linked-text.js';
+import { parseCaption, parseText, textOf } from '../../src/lib/document/linked-text.js';
 import { createDocument } from '../../src/lib/document/defaults.js';
 import { math, serializeTypst } from '../../src/lib/typst/serialize.js';
 import { templates } from '../../src/lib/typst/templates/index.js';
@@ -43,7 +43,7 @@ test('round trips Unicode metadata, relative paths, overrides and formatted text
 	expect(parseDocument(serializeDocument(doc))).toEqual(doc);
 });
 
-test.each([0, 10])(
+test.each([0, 11])(
 	'rejects version %i before validating the rest of the document',
 	(schemaVersion) => {
 		expect(() => validateDocument({ schemaVersion })).toThrow(
@@ -247,7 +247,7 @@ test('allows line breaks in math but no code', () => {
 
 const note = { type: 'comment', attrs: { id: 'c', text: 'Why?' } };
 
-test.each([6, 7, 8])('opens version %i documents unchanged', (schemaVersion) => {
+test.each([6, 7, 8, 9])('opens version %i documents unchanged', (schemaVersion) => {
 	const { content } = createDocument();
 	const document = { ...createDocument(), content, schemaVersion };
 	expect(parseDocument(JSON.stringify(document)).content).toEqual(content);
@@ -389,4 +389,54 @@ test('reads copied text without keeping what it cannot store', () => {
 	expect(parseText(JSON.stringify(parts))).toEqual(textOf('a'));
 	expect(parseText('{')).toEqual([]);
 	expect(parseText()).toEqual([]);
+});
+
+const caption = [
+	{ type: 'text' as const, text: 'From ' },
+	{
+		type: 'citation' as const,
+		attrs: { key: 'ada', form: 'prose' as const, supplement: 'p. 2' },
+		marks: [site]
+	},
+	{ type: 'crossReference' as const, attrs: { target: 'intro' } }
+];
+
+test('stores and exports citations and cross-references in captions', () => {
+	const doc = createDocument();
+	doc.publication.template = 'default';
+	doc.content.content = [
+		{ ...heading, type: 'heading' },
+		{ type: 'table', attrs: { id: 't', caption }, content: rows }
+	] as typeof doc.content.content;
+	expect(parseDocument(serializeDocument(doc))).toEqual(doc);
+	const source = serializeTypst(doc);
+	expect(source).toContain(
+		'caption: [#text("From ")#cite(label("ada"), form: "prose", supplement: "p. 2")#ref(label("intro"))]'
+	);
+	// A reference in a caption also needs a numbered heading.
+	expect(source).toContain('#set heading(numbering: "1.")');
+});
+
+test('rejects what captions cannot show', () => {
+	const document = (part: object) => ({
+		...createDocument(),
+		content: {
+			type: 'doc',
+			content: [{ type: 'table', attrs: { id: 't', caption: [part] }, content: rows }]
+		}
+	});
+	const [, citation] = caption;
+	expect(() => validateDocument(document(citation))).not.toThrow();
+	for (const part of [
+		{ type: 'footnote', attrs: { note: [] } },
+		{ ...citation, marks: [{ type: 'bold' }] },
+		{ ...citation, attrs: { key: ' ', form: 'prose', supplement: '' } }
+	])
+		expect(() => validateDocument(document(part))).toThrow();
+});
+
+test('reads copied captions with their references, which footnotes drop', () => {
+	const json = JSON.stringify([...caption, { type: 'citation', attrs: { key: ' ' } }, null]);
+	expect(parseCaption(json)).toEqual(caption);
+	expect(parseText(json)).toEqual(textOf('From '));
 });

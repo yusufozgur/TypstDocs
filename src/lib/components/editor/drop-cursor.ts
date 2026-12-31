@@ -27,6 +27,18 @@ export function dragReference(event: DragEvent, id: string) {
 	event.dataTransfer?.setData('application/x-typstdocs-ref', id);
 }
 
+// Whether a drag carries a citation or cross-reference. Its value can be read only at the drop.
+export function isReferenceDrag({ dataTransfer }: DragEvent) {
+	return !!dataTransfer?.types.some((type) => /^application\/x-typstdocs-(cite|ref)$/.test(type));
+}
+
+export function draggedReference({ dataTransfer }: DragEvent) {
+	const key = dataTransfer?.getData('application/x-typstdocs-cite');
+	if (key) return { name: 'citation', value: key };
+	const target = dataTransfer?.getData('application/x-typstdocs-ref');
+	if (target) return { name: 'crossReference', value: target };
+}
+
 // Returns the block that a drag carries, unless it carries text or part of a block.
 export function draggedBlock(doc: ProseMirrorNode, slice?: Slice) {
 	const block = slice?.content.childCount === 1 ? slice.content.firstChild : null;

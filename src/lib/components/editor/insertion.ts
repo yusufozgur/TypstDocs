@@ -6,7 +6,7 @@ import { dropPoint } from '@tiptap/pm/transform';
 import { blocks, singletons } from '#lib/document/academic.js';
 import { plainText } from '#lib/document/linked-text.js';
 import { addPanel, panelRows, placePanel, removePanel } from '#lib/document/panels.js';
-import type { LinkedText, Panel } from '#lib/document/typdoc.generated.js';
+import type { CaptionText, Panel } from '#lib/document/typdoc.generated.js';
 import {
 	draggedBlock,
 	draggedPanel,
@@ -16,12 +16,7 @@ import {
 	textKinds
 } from './drop-cursor.js';
 import { listSections } from './extensions.js';
-
-// The attribute that holds the value of each inline element.
-const inlineValues: Record<string, string> = {
-	citation: 'key',
-	crossReference: 'target'
-};
+import { isReferenced, referenceTargets } from './caption-items.js';
 
 // Finds the block boundary nearest to a position, where the block can go.
 function boundary(editor: Editor, position: number, block: Node) {
@@ -73,7 +68,7 @@ function insertInline(editor: Editor, name: string, value?: string) {
 	editor
 		.chain()
 		.focus()
-		.insertContent({ type: name, attrs: { [inlineValues[name]]: value } })
+		.insertContent({ type: name, attrs: { [referenceTargets[name]]: value } })
 		.run();
 }
 
@@ -116,7 +111,7 @@ export function insertElement(editor: Editor, name: string, value?: string) {
 		const position = editor.state.selection.from - 1;
 		if (editor.state.doc.nodeAt(position)?.type.name === name)
 			editor.commands.setNodeSelection(position);
-	} else if (Object.hasOwn(inlineValues, name)) insertInline(editor, name, value);
+	} else if (Object.hasOwn(referenceTargets, name)) insertInline(editor, name, value);
 	else if (Object.hasOwn(blocks, name)) insertBlock(editor, name, value);
 }
 
@@ -207,15 +202,6 @@ function dragSource({ view, state }: Editor) {
 	return (view.dragging as { node?: NodeSelection } | null)?.node ?? state.selection;
 }
 
-function isReferenced(doc: Node, id: unknown) {
-	let found = false;
-	doc.descendants((node) => {
-		if (node.type.name === 'crossReference' && node.attrs.target === id) found = true;
-		return !found;
-	});
-	return found;
-}
-
 // Moves or copies an image to where it was dropped on a figure. Dropped elsewhere, it takes its
 // whole figure along.
 export function dropPanel(editor: Editor, event: DragEvent, move: boolean) {
@@ -240,7 +226,7 @@ export function dropPanel(editor: Editor, event: DragEvent, move: boolean) {
 		const rest = removePanel(panels, index);
 		const { id, caption } = figure.attrs;
 		// An empty figure stays if removing it would lose its caption or break a reference.
-		if (rest.length || plainText(caption as LinkedText).trim() || isReferenced(state.doc, id))
+		if (rest.length || plainText(caption as CaptionText).trim() || isReferenced(state.doc, id))
 			tr.setNodeMarkup(from, undefined, { ...figure.attrs, panels: rest });
 		else {
 			tr.delete(from, from + figure.nodeSize);

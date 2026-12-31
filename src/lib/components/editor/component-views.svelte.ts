@@ -15,7 +15,8 @@ import TableCaption from './TableCaption.svelte';
 import FigureBlock from './FigureBlock.svelte';
 import ReferencesBlock from './ReferencesBlock.svelte';
 import { plainText } from '#lib/document/linked-text.js';
-import type { LinkedText, Panel } from '#lib/document/typdoc.generated.js';
+import type { CaptionText, LinkedText, Panel } from '#lib/document/typdoc.generated.js';
+import type { References } from './caption-items.js';
 import type { BibSources } from './bib-sources.svelte.js';
 import type { ManuscriptSession } from './session.svelte.js';
 import type { Section } from './extensions.js';
@@ -92,7 +93,7 @@ function componentView(
 }
 
 // Shows the caption above the table and leaves the cells to the editor.
-function tableView(session: ManuscriptSession): NodeViewConstructor {
+function tableView(session: ManuscriptSession, references: References): NodeViewConstructor {
 	return (initial, view, getPos) => {
 		let node = $state.raw(initial);
 		const dom = document.createElement('div');
@@ -106,8 +107,9 @@ function tableView(session: ManuscriptSession): NodeViewConstructor {
 		const component = mount(TableCaption, {
 			target: heading,
 			props: {
+				references,
 				get caption() {
-					return node.attrs.caption as LinkedText;
+					return node.attrs.caption as CaptionText;
 				},
 				get writable() {
 					return !!session.token;
@@ -170,6 +172,7 @@ export function componentViews(
 	resolve: (src: string) => string,
 	filesChanged: () => void,
 	formatted: FormattedReferences,
+	references: References,
 	contents: () => Section[],
 	jump: (position: number) => void,
 	refer: (id: string) => void
@@ -178,7 +181,7 @@ export function componentViews(
 		equation: equationView(refer),
 		inlineEquation: equationView(refer),
 		footnote: footnoteNodeView,
-		table: tableView(session),
+		table: tableView(session, references),
 		authors: componentView((target, { setAuthors, leave, undo }) =>
 			mount(AuthorsBlock, {
 				target,
@@ -206,6 +209,7 @@ export function componentViews(
 				target,
 				props: {
 					session,
+					references,
 					relative,
 					resolve,
 					update,
@@ -217,7 +221,7 @@ export function componentViews(
 						return attrs().panels as Panel[];
 					},
 					get caption() {
-						return attrs().caption as LinkedText;
+						return attrs().caption as CaptionText;
 					}
 				}
 			})

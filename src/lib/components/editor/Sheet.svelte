@@ -135,6 +135,9 @@
 		z-index: 1;
 		background: var(--accent);
 	}
+	/* Only one of the page and a caption shows where a reference will land. */
+	.page:has(:global(.takes-drop)) :global(.drop-cursor:not(.in-field)),
+	.page:not(:has(:global(.takes-drop))) :global(.drop-cursor.in-field),
 	.page:has(:global(.drop-target)) :global(.drop-cursor) {
 		display: none;
 	}

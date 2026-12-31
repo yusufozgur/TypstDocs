@@ -10,7 +10,7 @@ test('keeps the scroll position when the first click is on an equation', async (
 		content: [{ type: 'text', text: 'Paragraph ' + i }]
 	}));
 	const manuscript = {
-		schemaVersion: 9,
+		schemaVersion: 10,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: {
@@ -126,7 +126,7 @@ test('copies text with an equation to another manuscript and to plain text', asy
 	const [from, to] = [base + '-a.typdoc', base + '-b.typdoc'];
 	const manuscript = (...content: object[]) =>
 		JSON.stringify({
-			schemaVersion: 9,
+			schemaVersion: 10,
 			metadata: { authors: [], language: 'en' },
 			publication: { template: 'preprint', options: { fontSize: 12 } },
 			content: { type: 'doc', content }
@@ -231,7 +231,7 @@ test('keeps the page in place when a suggested equation is accepted', async ({ p
 		content: [{ type: 'text', text: 'Paragraph ' + i }]
 	}));
 	const manuscript = {
-		schemaVersion: 9,
+		schemaVersion: 10,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: { type: 'doc', content: paragraphs }
@@ -279,7 +279,7 @@ test('keeps the cursor out of inline items, and deletes them or opens equations'
 		{ type: 'inlineEquation', attrs: { source: 'x' } }
 	];
 	const manuscript = {
-		schemaVersion: 9,
+		schemaVersion: 10,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 12 } },
 		content: {

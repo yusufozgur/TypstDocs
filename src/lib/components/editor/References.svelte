@@ -65,7 +65,7 @@
 			{broken.length}
 			{broken.length === 1 ? 'broken reference' : 'broken references'}
 		</strong>
-		{#each broken as use (use.position)}
+		{#each broken as use (use.place)}
 			<button type="button" onclick={() => jump(use.position)}>
 				{use.before}<mark>{use.mark}</mark>{use.after}
 			</button>

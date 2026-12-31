@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { LinkedText } from '#lib/document/typdoc.generated.js';
+	import type { CaptionText, LinkedText } from '#lib/document/typdoc.generated.js';
 	import type { ManuscriptSession } from './session.svelte.js';
 	import TextField from './TextField.svelte';
 
@@ -23,7 +23,7 @@
 	multiple
 	placeholder="One author per line"
 	writable={!!session.token}
-	{update}
+	update={(lines: CaptionText[]) => update(lines as LinkedText[])}
 	{leave}
 	{undo}
 />

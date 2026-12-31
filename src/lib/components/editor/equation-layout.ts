@@ -1,13 +1,6 @@
 import { Fragment, type Node } from '@tiptap/pm/model';
 import { NodeSelection, type EditorState } from '@tiptap/pm/state';
-
-function isReferenced(doc: Node, id: string) {
-	let found = false;
-	doc.descendants((node) => {
-		if (node.type.name === 'crossReference' && node.attrs.target === id) found = true;
-	});
-	return found;
-}
+import { isReferenced } from './caption-items.js';
 
 // Puts a block equation in place of part of a paragraph, and splits the paragraph around it.
 export function placeBlock(state: EditorState, from: number, to: number, source: string) {

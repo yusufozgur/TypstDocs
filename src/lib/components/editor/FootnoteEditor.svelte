@@ -2,7 +2,7 @@
 	import type { Editor } from '@tiptap/core';
 	import { redo, undo } from '@tiptap/pm/history';
 	import type { Node } from '@tiptap/pm/model';
-	import type { LinkedText } from '#lib/document/typdoc.generated.js';
+	import type { CaptionText, LinkedText } from '#lib/document/typdoc.generated.js';
 	import SideCard from './SideCard.svelte';
 	import TextField from './TextField.svelte';
 
@@ -31,7 +31,7 @@
 			lines={[note]}
 			placeholder="Write a footnote"
 			{writable}
-			update={(lines: LinkedText[]) => update({ note: lines[0] })}
+			update={(lines: CaptionText[]) => update({ note: lines[0] as LinkedText })}
 			leave={() => editor.view.focus()}
 			undo={(again) => void (again ? redo : undo)(editor.state, editor.view.dispatch)}
 		/>

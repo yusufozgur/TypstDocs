@@ -7,7 +7,8 @@ import v5 from '../../../schemas/typdoc-v5.schema.json';
 import v6 from '../../../schemas/typdoc-v6.schema.json';
 import v7 from '../../../schemas/typdoc-v7.schema.json';
 import v8 from '../../../schemas/typdoc-v8.schema.json';
-import schema from '../../../schemas/typdoc-v9.schema.json';
+import v9 from '../../../schemas/typdoc-v9.schema.json';
+import schema from '../../../schemas/typdoc-v10.schema.json';
 import { textOf } from './linked-text.js';
 import { validateContent } from './content.js';
 import type { TypDoc } from './typdoc.generated.js';
@@ -40,6 +41,8 @@ const isV6 = ajv.compile<PlainDocument>(v6);
 // Version 8 added links.
 const isV7 = ajv.compile<PlainDocument>(v7);
 const isV8 = ajv.compile<PlainDocument>(v8);
+// Version 10 added citations and cross-references in captions.
+const isV9 = ajv.compile<Omit<TypDoc, 'schemaVersion'>>(v9);
 const isDocument = ajv.compile<TypDoc>(schema);
 
 export function validateDocument(value: unknown): TypDoc {
@@ -99,6 +102,7 @@ function upgrade(document: PlainDocument, content: ContentNode): TypDoc {
 
 export function parseDocument(json: string): TypDoc {
 	const raw: unknown = JSON.parse(json);
+	if (isV9(raw)) return validateDocument({ ...raw, schemaVersion });
 	if (isV6(raw) || isV7(raw) || isV8(raw)) return upgrade(raw, raw.content);
 	const legacy = isV1(raw) || isV2(raw) || isV3(raw) || isV4(raw);
 	if (!legacy && !isV5(raw)) return validateDocument(raw);

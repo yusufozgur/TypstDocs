@@ -2,6 +2,7 @@ import type { Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { lostName } from './lost-names.js';
+import { listReferences, referenceTargets, retargetCaption } from './caption-items.js';
 import { isEmptyHeading, referenceable } from '#lib/document/academic.js';
 
 // The citation keys that exist, or undefined while they are unknown.
@@ -9,20 +10,20 @@ type Keys = readonly string[] | undefined;
 type State = { keys: Keys; decorations: DecorationSet };
 
 const brokenKey = new PluginKey<State>('brokenReferences');
-// The attribute that names what each kind of reference points to.
-const targets: Record<string, string> = { citation: 'key', crossReference: 'target' };
-
-// Finds the citations and cross-references that point to nothing.
-export function findBroken(doc: Node, keys: Keys) {
+// Lists the ids that cross-references can point to.
+export function listTargetIds(doc: Node): ReadonlySet<unknown> {
 	const ids = new Set<unknown>();
-	const references: { node: Node; position: number }[] = [];
-	doc.descendants((node, position) => {
-		if (referenceable.includes(node.type.name)) {
-			if (!isEmptyHeading(node)) ids.add(node.attrs.id);
-		} else if (Object.hasOwn(targets, node.type.name)) references.push({ node, position });
+	doc.descendants((node) => {
+		if (referenceable.includes(node.type.name) && !isEmptyHeading(node)) ids.add(node.attrs.id);
 	});
+	return ids;
+}
+
+// Finds the citations and cross-references that point to nothing. A caption is a document of its
+// own, whose cross-references point to the manuscript.
+export function findBroken(doc: Node, keys: Keys, ids = listTargetIds(doc)) {
 	const known = keys && new Set<unknown>(keys);
-	return references.filter(({ node }) =>
+	return listReferences(doc).filter(({ node }) =>
 		node.type.name === 'citation'
 			? known && !known.has(node.attrs.key)
 			: !ids.has(node.attrs.target)
@@ -38,14 +39,19 @@ export function explainBroken(node: Node) {
 		: 'The section, figure, table or equation this pointed to is gone or empty.';
 }
 
+export function brokenDecorations(doc: Node, keys: Keys, ids?: ReadonlySet<unknown>) {
+	return findBroken(doc, keys, ids)
+		.filter(({ caption }) => !caption)
+		.map(({ node, position }) =>
+			Decoration.node(position, position + node.nodeSize, {
+				class: 'broken-reference',
+				title: explainBroken(node)
+			})
+		);
+}
+
 function decorate(doc: Node, keys: Keys): State {
-	const decorations = findBroken(doc, keys).map(({ node, position }) =>
-		Decoration.node(position, position + node.nodeSize, {
-			class: 'broken-reference',
-			title: explainBroken(node)
-		})
-	);
-	return { keys, decorations: DecorationSet.create(doc, decorations) };
+	return { keys, decorations: DecorationSet.create(doc, brokenDecorations(doc, keys)) };
 }
 
 export function highlightBroken() {
@@ -72,10 +78,15 @@ export function setCitationKeys(state: EditorState, keys: Keys) {
 // Points every reference that shares the target of this one to another target.
 export function replaceTarget(state: EditorState, reference: Node, target: string) {
 	const { tr, selection } = state;
-	const name = targets[reference.type.name];
+	const kind = reference.type.name;
+	const name = referenceTargets[kind];
 	state.doc.descendants((node, position) => {
-		if (node.type === reference.type && node.attrs[name] === reference.attrs[name])
+		if (node.type.name === kind && node.attrs[name] === reference.attrs[name])
 			tr.setNodeAttribute(position, name, target);
+		const caption = retargetCaption(node, (other, old) =>
+			other === kind && old === reference.attrs[name] ? target : undefined
+		);
+		if (caption) tr.setNodeAttribute(position, 'caption', caption);
 	});
 	return tr.setSelection(selection.map(tr.doc, tr.mapping));
 }

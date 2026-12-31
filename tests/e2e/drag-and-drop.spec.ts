@@ -286,7 +286,7 @@ test('scrolls while something is dragged to the top or bottom of the page', asyn
 		content: [{ type: 'text', text: 'Line ' + (i + 1) }]
 	}));
 	const manuscript = {
-		schemaVersion: 9,
+		schemaVersion: 10,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'default', options: { fontSize: 11 } },
 		content: { type: 'doc', content: paragraphs }
@@ -350,7 +350,7 @@ test('keeps every block when a file is dropped after a block was moved', async (
 	const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 	const equation = (source: string) => ({ type: 'equation', attrs: { id: source, source } });
 	const manuscript = {
-		schemaVersion: 9,
+		schemaVersion: 10,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 10 } },
 		content: {

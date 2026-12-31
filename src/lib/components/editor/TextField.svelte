@@ -1,33 +1,45 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { baseKeymap } from '@tiptap/pm/commands';
+	import { dropCursor } from '@tiptap/pm/dropcursor';
 	import { keydownHandler } from '@tiptap/pm/keymap';
-	import { EditorState, Selection, TextSelection } from '@tiptap/pm/state';
-	import { EditorView } from '@tiptap/pm/view';
-	import type { LinkedText } from '#lib/document/typdoc.generated.js';
-	import { enclosing } from './enclose.js';
-	import { answerPhoneKey } from './phone-keys.js';
+	import { EditorState, NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
+	import { DecorationSet, EditorView } from '@tiptap/pm/view';
+	import type { Citation } from '#lib/document/linked-text.js';
+	import type { CaptionText } from '#lib/document/typdoc.generated.js';
+	import { brokenDecorations, findBroken } from './broken-references.js';
+	import BrokenReference from './BrokenReference.svelte';
+	import { referenceTargets, type References } from './caption-items.js';
+	import CitationEditor from './CitationEditor.svelte';
+	import { nameDecorations } from './citation-names.js';
+	import { copiedText, copySerializer } from './copied-text.js';
+	import { draggedReference, isReferenceDrag } from './drop-cursor.js';
+	import { itemEvents, placeCursors, targetDecorations } from './inline-items.js';
+	import SideCard from './SideCard.svelte';
 	import LinkEditor from './LinkEditor.svelte';
 	import { linkAt, newLink, removeLink, setLink, setLinkText } from './links.js';
 	import { documentOf, joinLines, linesOf } from './text-field.js';
 
-	// A small field for text with links that is stored outside the page's own text.
+	// A small field for text with links that is stored outside the page's own text. It can also hold
+	// citations and cross-references if it knows those of the manuscript.
 	let {
 		label,
 		lines,
 		multiple = false,
 		placeholder,
+		references,
 		writable,
 		update,
 		leave,
 		undo
 	}: {
 		label: string;
-		lines: LinkedText[];
+		lines: CaptionText[];
 		multiple?: boolean;
 		placeholder: string;
+		references?: References;
 		writable: boolean;
-		update: (lines: LinkedText[]) => void;
+		update: (lines: CaptionText[]) => void;
 		// Continues writing after the field.
 		leave: () => void;
 		undo: (redo: boolean) => void;
@@ -38,11 +50,66 @@
 	let current = $state.raw<EditorState>();
 	let active = $state(false);
 	let linking = $state(false);
+	// Whether a reference is dragged over the field.
+	let over = $state(false);
+	const kind = $derived(references ? 'caption' : multiple ? 'lines' : 'line');
 	const link = $derived.by(() => {
 		if (!active || !current) return;
 		const { selection } = current;
 		return linkAt(selection) ?? (linking ? newLink(selection) : undefined);
 	});
+
+	const chosen = $derived.by(() => {
+		const selection = active && current?.selection;
+		if (!(selection instanceof NodeSelection)) return;
+		return { node: selection.node, position: selection.from };
+	});
+	const broken = $derived(
+		references && current && chosen
+			? findBroken(current.doc, references.keys, references.targets).find(
+					({ position }) => position === chosen.position
+				)?.node
+			: undefined
+	);
+
+	function changeItem(attrs: Partial<Citation>) {
+		if (!view?.editable || !chosen) return;
+		const { node, position } = chosen;
+		const { tr } = view.state;
+		tr.setNodeMarkup(position, undefined, { ...node.attrs, ...attrs });
+		view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, position)));
+	}
+
+	// Inserts a citation or cross-reference after the selection or at another position.
+	function insertReference(name: string, value: string, position?: number) {
+		if (!view?.editable || !references) return;
+		if (name === 'crossReference' && !references.targets.has(value)) return;
+		const { tr, schema, selection } = view.state;
+		const at = position ?? selection.to;
+		tr.insert(at, schema.nodes[name].create({ [referenceTargets[name]]: value }));
+		view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 1)));
+		view.focus();
+	}
+
+	// Takes references that are dragged here. Everything else goes to the page, which moves blocks.
+	function dragOver(event: DragEvent) {
+		if (!references || !writable || !isReferenceDrag(event)) return true;
+		event.preventDefault();
+		event.stopPropagation();
+		over = true;
+		return true;
+	}
+
+	function drop(view: EditorView, event: DragEvent) {
+		over = false;
+		const dragged = references && writable && draggedReference(event);
+		if (!dragged) return true;
+		event.preventDefault();
+		event.stopPropagation();
+		const place = view.posAtCoords({ left: event.clientX, top: event.clientY });
+		insertReference(dragged.name, dragged.value, place?.pos);
+		return true;
+	}
 
 	async function addLink() {
 		if (!view?.editable) return;
@@ -105,8 +172,16 @@
 	}
 
 	onMount(() => {
+		const doc = documentOf(lines, kind);
+		const nameOf = (id: string) => references?.nameOf(id) ?? id;
 		const created = new EditorView(host, {
-			state: EditorState.create({ doc: documentOf(lines, multiple) }),
+			state: EditorState.create({
+				doc,
+				// Shows where a reference will land.
+				plugins: references
+					? [dropCursor({ width: 2, color: false, class: 'drop-cursor in-field' })]
+					: []
+			}),
 			editable: () => writable,
 			attributes: () => ({
 				role: 'textbox',
@@ -116,15 +191,26 @@
 				// Read-only text can still be selected and copied.
 				tabindex: '0'
 			}),
+			decorations: ({ doc }) =>
+				references &&
+				DecorationSet.create(doc, [
+					...nameDecorations(doc, references.names),
+					...brokenDecorations(doc, references.keys, references.targets),
+					...targetDecorations(doc, references.nameOf),
+					...placeCursors(doc)
+				]),
+			clipboardTextSerializer: (_slice, { state }) =>
+				copiedText(state.doc, state.selection, nameOf),
+			clipboardSerializer: copySerializer(doc.type.schema, nameOf),
 			handleKeyDown: keydown,
 			handleDOMEvents: {
-				keypress: enclosing.keypress,
-				beforeinput: (view, event) =>
-					enclosing.beforeinput(view, event) || answerPhoneKey(view, event),
-				// What is dropped here goes to the page, which moves blocks and inserts references.
-				drop: () => true,
-				dragover: () => true,
-				dragenter: () => true
+				...itemEvents,
+				drop,
+				dragover: (_view, event) => dragOver(event),
+				dragenter: (_view, event) => dragOver(event),
+				dragleave(view, { relatedTarget }) {
+					if (!(relatedTarget instanceof Node) || !view.dom.contains(relatedTarget)) over = false;
+				}
 			},
 			transformPasted: (slice) => (multiple ? slice : joinLines(slice)),
 			dispatchTransaction(transaction) {
@@ -140,7 +226,12 @@
 		// The toolbar asks for a link in the field that was used last.
 		const add = () => void addLink();
 		root.addEventListener('addlink', add);
+		// The sidebars and the page insert references into the field that was used last.
+		const insert = (event: CustomEvent<{ name: string; value: string }>) =>
+			insertReference(event.detail.name, event.detail.value);
+		root.addEventListener('insertreference', insert as EventListener);
 		return () => {
+			root.removeEventListener('insertreference', insert as EventListener);
 			root.removeEventListener('addlink', add);
 			created.destroy();
 		};
@@ -148,21 +239,40 @@
 
 	// Shows changes from elsewhere, such as undo.
 	$effect(() => {
-		const document = documentOf(lines, multiple);
+		const document = documentOf(lines, kind);
 		if (!view || view.state.doc.eq(document)) return;
 		const { tr, doc } = view.state;
 		view.dispatch(tr.replaceWith(0, doc.content.size, document.content).setMeta('outside', true));
 	});
 	$effect(() => {
 		void writable;
+		// The names and problems of references change with the manuscript.
+		if (references) void [references.keys, references.names, references.targets];
 		view?.setProps({});
 	});
-	const empty = $derived(!current?.doc.textContent && (current?.doc.childCount ?? 1) === 1);
+	const empty = $derived(
+		(current?.doc.childCount ?? 1) === 1 && !current?.doc.firstChild?.childCount
+	);
 </script>
 
+<svelte:window ondragend={() => (over = false)} />
+{#snippet repair()}
+	{#if broken && references}
+		<BrokenReference
+			node={broken}
+			options={references.options(broken.type.name)}
+			{writable}
+			replace={(target: string) => {
+				if (broken && writable) references.replace(broken, target);
+			}}
+		/>
+	{/if}
+{/snippet}
 <div
 	class="text-field"
 	class:writable
+	class:takes-drop={over}
+	data-takes-references={references ? '' : undefined}
 	bind:this={root}
 	ondragstart={(event) => {
 		// Dragging selected text must not drag the block around the field.
@@ -180,7 +290,27 @@
 	}}
 >
 	<div class="host" data-placeholder={empty && writable ? placeholder : ''} bind:this={host}></div>
-	{#if view && current && link}
+	{#if view && current && chosen?.node.type.name === 'citation'}
+		<CitationEditor
+			editor={{ view }}
+			document={current.doc}
+			position={chosen.position}
+			citation={chosen.node.attrs as Citation}
+			{writable}
+			update={changeItem}
+		>
+			{@render repair()}
+		</CitationEditor>
+	{:else if view && current && chosen && broken}
+		<SideCard
+			label="Cross-reference"
+			editor={{ view }}
+			document={current.doc}
+			position={chosen.position}
+		>
+			{@render repair()}
+		</SideCard>
+	{:else if view && current && link}
 		{#key link.from}
 			<LinkEditor
 				editor={{ view }}
@@ -208,6 +338,8 @@
 		cursor: text;
 	}
 	.host {
+		/* Holds the line that shows where a reference will land. The page would remove it. */
+		position: relative;
 		display: grid;
 	}
 	/* The field shares its place with the hint. */

@@ -1,16 +1,9 @@
-import {
-	blocks,
-	citationText,
-	isEmptyHeading,
-	numbered,
-	referenceable,
-	type Citation
-} from '#lib/document/academic.js';
-import { plainText } from '#lib/document/linked-text.js';
-import type { LinkedText } from '#lib/document/typdoc.generated.js';
+import { blocks, isEmptyHeading, numbered, referenceable } from '#lib/document/academic.js';
+import { citationText, plainText, type Citation } from '#lib/document/linked-text.js';
+import type { CaptionText } from '#lib/document/typdoc.generated.js';
 import { Extension, isAndroid, isiOS, resolveFocusPosition } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
-import { NodeSelection, Plugin, TextSelection } from '@tiptap/pm/state';
+import { Plugin, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { tableEditing } from '@tiptap/pm/tables';
 import { showDropTarget } from './drop-cursor.js';
@@ -21,8 +14,8 @@ import { keepChosenStyles } from './chosen-styles.js';
 import { suggestEquations } from './typed-equation.js';
 import { showCitationNames } from './citation-names.js';
 import { showSelectedItems } from './selected-items.js';
-import { enclosing } from './enclose.js';
-import { answerPhoneKey, leaveItem } from './phone-keys.js';
+import { itemEvents, placeCursors, targetDecorations } from './inline-items.js';
+import { listReferences, type Reference } from './caption-items.js';
 import { highlightMatches } from './find.js';
 import { foldSections } from './folding.js';
 import { preparePaste } from './clipboard.js';
@@ -39,7 +32,7 @@ function listTargets(doc: Node, sections = listSections(doc)) {
 }
 
 // Returns a function that names the target of a cross-reference.
-function referenceNames(doc: Node, sections?: Section[]) {
+export function referenceNames(doc: Node, sections?: Section[]) {
 	const titles = new Map(listTargets(doc, sections).map(({ id, title }) => [id, title]));
 	return (id: string) => {
 		const lost = lostName(id);
@@ -59,10 +52,8 @@ function nameTargets(doc: Node) {
 function numberDecorations(doc: Node) {
 	const sections = listSections(doc);
 	const nameOf = referenceNames(doc, sections);
-	const references: { pos: number; node: Node }[] = [];
 	const footnotes: Decoration[] = [];
 	doc.descendants((node, pos) => {
-		if (node.type.name === 'crossReference') references.push({ pos, node });
 		if (node.type.name === 'footnote')
 			footnotes.push(
 				Decoration.node(pos, pos + node.nodeSize, {
@@ -95,11 +86,7 @@ function numberDecorations(doc: Node) {
 		}),
 		...footnotes,
 		...placeCursors(doc),
-		...references.map(({ pos, node }) =>
-			Decoration.node(pos, pos + node.nodeSize, {
-				'data-reference-title': '[' + nameOf(String(node.attrs.target)) + ']'
-			})
-		)
+		...targetDecorations(doc, nameOf)
 	]);
 }
 
@@ -107,49 +94,6 @@ function numberDecorations(doc: Node) {
 export function copySelection(view: EditorView) {
 	const { doc, selection } = view.state;
 	return copiedText(doc, selection, referenceNames(doc));
-}
-
-// Browsers attach the cursor to the last text inside the item before it, which has another size or
-// height. An invisible character after each equation, citation or other inline item gives the
-// cursor text of the paragraph instead.
-function cursorPlace() {
-	const place = document.createElement('span');
-	// This character has no width and, unlike a zero-width space, does not allow a line break.
-	place.textContent = '\u2060';
-	place.className = 'cursor-place';
-	return place;
-}
-
-// Keyboards of phones count that character as text and may delete it instead of the letter after it.
-// The browser would then delete the whole item. This deletes the letter before the cursor.
-function keepItemBefore(view: EditorView, event: InputEvent) {
-	if (event.inputType !== 'deleteContentBackward' || !view.editable) return false;
-	const start = event.getTargetRanges()[0]?.startContainer;
-	const element = start instanceof Element ? start : start?.parentElement;
-	const { empty, from, $from } = view.state.selection;
-	const text = $from.nodeBefore?.text;
-	if (!element?.closest('.cursor-place') || !empty || !text) return false;
-	const letter = [...new Intl.Segmenter().segment(text)].at(-1)!.segment;
-	event.preventDefault();
-	view.dispatch(view.state.tr.delete(from - letter.length, from).scrollIntoView());
-	return true;
-}
-function placeCursors(doc: Node) {
-	const places: Decoration[] = [];
-	doc.descendants((node, pos) => {
-		if (node.isInline && node.isAtom && !node.isText && node.type.name !== 'hardBreak')
-			places.push(Decoration.widget(pos + 1, cursorPlace, { side: -1, key: 'cursor-place' }));
-	});
-	return places;
-}
-
-// Text typed while a reference, citation or other inline item is selected goes after it. By default
-// it would replace the item, which a tap on a touch screen selects easily.
-function keepSelectedItem(view: EditorView) {
-	const { selection, doc, tr } = view.state;
-	if (view.editable && selection instanceof NodeSelection && selection.node.isInline)
-		view.dispatch(tr.setSelection(TextSelection.create(doc, selection.to)));
-	return false;
 }
 
 export const editing = Extension.create({
@@ -209,21 +153,11 @@ export const editing = Extension.create({
 						referenceNames(this.editor.state.doc)(id)
 					),
 					handleDOMEvents: {
+						...itemEvents,
 						// Clicking a block would let the browser focus the editor and scroll to the old cursor.
 						mousedown(view) {
 							if (view.editable && !view.hasFocus()) view.focus();
-						},
-						keydown: leaveItem,
-						// Keyboards on a screen do not send a keypress.
-						keypress: (view, event) =>
-							enclosing.keypress(view, event) ||
-							(!event.ctrlKey && !event.metaKey && keepSelectedItem(view)),
-						compositionstart: keepSelectedItem,
-						beforeinput: (view, event) =>
-							enclosing.beforeinput(view, event) ||
-							answerPhoneKey(view, event) ||
-							keepItemBefore(view, event) ||
-							(event.inputType === 'insertText' && keepSelectedItem(view))
+						}
 					},
 					// Moved content keeps its ids, so that references to it still work.
 					transformPasted: (slice, view) =>
@@ -308,6 +242,7 @@ export type Section = {
 // counted by type in document order, as Typst counts them.
 export function listSections(doc: Node) {
 	const sections: Section[] = [];
+	const captions: { section: Section; text: CaptionText }[] = [];
 	const counts: Record<string, number> = {};
 	let headings: number[] = [];
 	let level = 0;
@@ -325,16 +260,18 @@ export function listSections(doc: Node) {
 			sections.push({ id, kind, level, title, counts: headings, position: pos + 1 });
 		} else if (Object.hasOwn(numbered, kind)) {
 			const { label, detail } = numbered[kind];
-			const value = node.attrs[detail] as string | LinkedText | undefined;
+			const value = node.attrs[detail] as string | CaptionText | undefined;
 			counts[kind] = (counts[kind] ?? 0) + 1;
-			sections.push({
+			const section = {
 				id,
 				kind,
 				level: level + 1,
 				title: label + ' ' + counts[kind],
-				detail: typeof value === 'string' ? value : plainText(value ?? []),
+				detail: typeof value === 'string' ? value : '',
 				position: pos
-			});
+			};
+			sections.push(section);
+			if (typeof value !== 'string') captions.push({ section, text: value ?? [] });
 		} else if (kind === 'abstract') {
 			sections.push({ id: '', kind, level: 1, title: blocks[kind], position: pos });
 		} else if (kind === 'bibliography') {
@@ -344,29 +281,42 @@ export function listSections(doc: Node) {
 			sections.push({ id: '', kind, level, title: blocks[kind], counts: headings, position: pos });
 		}
 	});
+	// A caption can refer to something below it.
+	const titles = new Map(sections.map(({ id, title }) => [id, title]));
+	for (const { section, text } of captions)
+		section.detail = plainText(text, (id) => titles.get(id) ?? 'Missing reference');
 	return sections;
 }
 
 // A place that cites a section, figure, table, equation or bibliography entry, with the text around it.
-export type Use = { position: number; before: string; mark: string; after: string };
+// Places in the same caption share its position, but not the name of the place.
+export type Use = { place: string; position: number; before: string; mark: string; after: string };
 
 // Groups citations and cross-references by citation key or target.
 export function listUses(doc: Node) {
 	const uses: Record<string, Use[]> = Object.create(null) as Record<string, Use[]>;
 	const nameOf = referenceNames(doc);
-	doc.descendants((node, position, parent) => {
-		const citation = node.type.name === 'citation';
-		if (!parent || (!citation && node.type.name !== 'crossReference')) return;
-		const target = String(citation ? node.attrs.key : node.attrs.target);
-		const start = doc.resolve(position).parentOffset;
-		const end = parent.content.size;
+	const around = ({ node, position, caption }: Reference) => {
+		if (caption) {
+			const { text, index } = caption;
+			return [plainText(text.slice(0, index)), plainText(text.slice(index + 1))];
+		}
+		const { parent, parentOffset } = doc.resolve(position);
 		const read = (from: number, to: number) => parent.textBetween(from, to, ' ', '…');
+		return [read(0, parentOffset), read(parentOffset + node.nodeSize, parent.content.size)];
+	};
+	for (const reference of listReferences(doc)) {
+		const { node, position, caption } = reference;
+		const citation = node.type.name === 'citation';
+		const target = String(citation ? node.attrs.key : node.attrs.target);
+		const [before, after] = around(reference);
 		(uses[target] ??= []).push({
+			place: position + (caption ? '.' + caption.index : ''),
 			position,
-			before: (start > 40 ? '…' : '') + read(Math.max(0, start - 40), start),
+			before: (before.length > 40 ? '…' : '') + before.slice(-40),
 			mark: citation ? citationText(node.attrs as Citation) : '[' + nameOf(target) + ']',
-			after: read(start + 1, Math.min(end, start + 31)) + (end > start + 31 ? '…' : '')
+			after: after.slice(0, 30) + (after.length > 30 ? '…' : '')
 		});
-	});
+	}
 	return uses;
 }

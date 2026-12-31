@@ -3,7 +3,7 @@
 	import { Editor } from '@tiptap/core';
 	import { NodeSelection, Selection, type Transaction } from '@tiptap/pm/state';
 	import type { Attrs, Node as ProseMirrorNode, Slice } from '@tiptap/pm/model';
-	import type { Citation } from '#lib/document/academic.js';
+	import type { Citation } from '#lib/document/linked-text.js';
 	import { beside, relativeTo } from '#lib/paths.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
@@ -14,6 +14,7 @@
 		editing,
 		listSections,
 		listUses,
+		referenceNames,
 		type Section,
 		type Use
 	} from './extensions.js';
@@ -41,7 +42,13 @@
 	import { zoom } from './zoom.svelte.js';
 	import { figureView, footnoteView, stackMargin } from './margin-figures.svelte.js';
 	import BrokenReference from './BrokenReference.svelte';
-	import { findBroken, replaceTarget, setCitationKeys } from './broken-references.js';
+	import { listReferences, referenceTargets, type References } from './caption-items.js';
+	import {
+		findBroken,
+		listTargetIds,
+		replaceTarget,
+		setCitationKeys
+	} from './broken-references.js';
 	import { setCitationNames } from './citation-names.js';
 	import { CitationKeys } from './citation-keys.svelte.js';
 	import CitationEditor from './CitationEditor.svelte';
@@ -165,9 +172,14 @@
 						resolveImage,
 						() => onfileschange(),
 						formatted,
+						references,
 						() => contents,
 						(position) => void jump(position),
-						(id) => insert('crossReference', id)
+						(id) => {
+							// The button took the focus from the field.
+							if (!insertInField(lastField ?? pressedAfter, 'crossReference', id))
+								insertOnPage('crossReference', id);
+						}
 					)
 				],
 				content,
@@ -230,10 +242,14 @@
 	});
 	const broken = $derived(currentDocument ? findBroken(currentDocument, citationKeys.known) : []);
 	const brokenUses = $derived.by(() => {
-		const positions = new Set(broken.map(({ position }) => position));
-		return Object.values(uses)
-			.flat()
-			.filter(({ position }) => positions.has(position))
+		const places = new Set(
+			broken.map(({ node, position, caption }) => {
+				const target = String(node.attrs[referenceTargets[node.type.name]]);
+				return position + (caption ? '.' + caption.index : '') + ' ' + target;
+			})
+		);
+		return Object.entries(uses)
+			.flatMap(([target, list]) => list.filter(({ place }) => places.has(place + ' ' + target)))
 			.sort((a, b) => a.position - b.position);
 	});
 	const chosenBroken = $derived(
@@ -241,16 +257,36 @@
 			? broken.find(({ position }) => position === chosenAt)?.node
 			: undefined
 	);
-	const replacements = $derived(
-		chosen === 'citation'
+	const replacements = (kind: string) =>
+		kind === 'citation'
 			? (citationKeys.known ?? []).map((key): [string, string] => [key, '@' + key])
 			: sections
 					.filter(({ id }) => id)
 					.map(({ id, title, detail }): [string, string] => [
 						id,
 						title + (detail ? ': ' + detail : '')
-					])
-	);
+					]);
+	const targets = $derived(currentDocument ? listTargetIds(currentDocument) : new Set<unknown>());
+	const targetName = $derived(currentDocument ? referenceNames(currentDocument) : String);
+	const references: References = {
+		get keys() {
+			return citationKeys.known;
+		},
+		get names() {
+			return formatted.names;
+		},
+		get targets() {
+			return targets;
+		},
+		get nameOf() {
+			return targetName;
+		},
+		options: replacements,
+		replace(reference, target) {
+			if (editor && session.token)
+				editor.view.dispatch(replaceTarget(editor.state, reference, target));
+		}
+	};
 	const scale = $derived(findTemplate(session.template).scale);
 	const bibSources = new BibSources(path, () => onbibchange());
 	$effect(() => {
@@ -291,7 +327,19 @@
 		tr.setSelection(NodeSelection.create(tr.doc, pos));
 		editor.view.dispatch(tr);
 	}
+	// References from the sidebars go into the caption that was used last, if the author did not
+	// return to the text since then.
 	export function insert(name: string, value?: string) {
+		if (!insertInField(lastField, name, value)) insertOnPage(name, value);
+	}
+	function insertInField(field: Element | null, name: string, value?: string) {
+		if (!value || !Object.hasOwn(referenceTargets, name)) return false;
+		if (!field?.isConnected || !field.matches('[data-takes-references]')) return false;
+		if (!session.token || publishing.preview) return false;
+		field.dispatchEvent(new CustomEvent('insertreference', { detail: { name, value } }));
+		return true;
+	}
+	function insertOnPage(name: string, value?: string) {
 		if (!editor || !session.token || publishing.preview) return;
 		insertElement(editor, name, value);
 		if (name === 'equation' || name === 'inlineEquation') void editEquation();
@@ -312,12 +360,22 @@
 	// The caption, footnote or list of authors that was used last on the page. The toolbar takes
 	// the focus from it.
 	let lastField: Element | null = null;
+	// The field that was used last before the current click on the page.
+	let pressedAfter: Element | null = null;
 	$effect(() => {
 		const page = host.closest('.page');
 		const remember = ({ target }: Event) =>
 			(lastField = target instanceof Element ? target.closest('.text-field') : null);
+		const press = () => (pressedAfter = lastField);
+		const forget = () => (pressedAfter = null);
 		page?.addEventListener('focusin', remember);
-		return () => page?.removeEventListener('focusin', remember);
+		page?.addEventListener('pointerdown', press, true);
+		page?.addEventListener('keydown', forget, true);
+		return () => {
+			page?.removeEventListener('focusin', remember);
+			page?.removeEventListener('pointerdown', press, true);
+			page?.removeEventListener('keydown', forget, true);
+		};
 	});
 	async function insertLink() {
 		if (lastField?.isConnected && !publishing.preview) {
@@ -362,7 +420,7 @@
 
 	function drop(event: DragEvent, slice: Slice, moved: boolean) {
 		if (!editor || !session.token) return false;
-		if (dropElement(editor, event, insert, relative)) return true;
+		if (dropElement(editor, event, insertOnPage, relative)) return true;
 		if (!editor.view.dragging && receiveImages(event.dataTransfer, event)) return true;
 		return dropPanel(editor, event, moved) || dropBlock(editor, event, slice, moved);
 	}
@@ -419,9 +477,10 @@
 		let footnotes = false;
 		e.state.doc.descendants((node) => {
 			if (node.type.name === 'footnote') footnotes = true;
-			if (node.type.name === 'citation') keys.push(String(node.attrs.key));
 			if (node.type.name === 'bibliography') groups.push((node.attrs.files as string[]).join('\n'));
 		});
+		for (const { node } of listReferences(e.state.doc))
+			if (node.type.name === 'citation') keys.push(String(node.attrs.key));
 		hasFootnotes = footnotes;
 		sections = listSections(e.state.doc);
 		uses = listUses(e.state.doc);
@@ -588,7 +647,7 @@
 	{#if chosenBroken}
 		<BrokenReference
 			node={chosenBroken}
-			options={replacements}
+			options={replacements(chosen)}
 			writable={!!session.token}
 			replace={(target: string) => {
 				if (editor && session.token && chosenBroken)

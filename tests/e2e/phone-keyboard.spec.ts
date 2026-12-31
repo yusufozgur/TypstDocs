@@ -159,7 +159,7 @@ test('joins and splits paragraphs without losing equations or lists', async ({ p
 	const paragraph = (...content: object[]) => ({ type: 'paragraph', content });
 	const inline = { type: 'inlineEquation', attrs: { source: 'x' } };
 	const manuscript = {
-		schemaVersion: 9,
+		schemaVersion: 10,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 12 } },
 		content: {

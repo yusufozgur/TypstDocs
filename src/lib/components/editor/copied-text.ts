@@ -1,8 +1,7 @@
 import { getTextBetween, type TextSerializer } from '@tiptap/core';
 import { DOMSerializer, type Node, type Schema } from '@tiptap/pm/model';
 import type { Selection } from '@tiptap/pm/state';
-import type { Citation } from '#lib/document/academic.js';
-import { plainText } from '#lib/document/linked-text.js';
+import { plainText, type Citation } from '#lib/document/linked-text.js';
 import type { LinkedText } from '#lib/document/typdoc.generated.js';
 import { math } from '#lib/typst/serialize.js';
 

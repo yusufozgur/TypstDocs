@@ -1,4 +1,4 @@
-import type { TypDoc, Inline, LinkedText, Panel } from '../document/typdoc.generated.js';
+import type { CaptionText, TypDoc, Inline, Panel } from '../document/typdoc.generated.js';
 import { fontSizes } from '../document/typography.js';
 import { plainText } from '../document/linked-text.js';
 import { panelRows } from '../document/panels.js';
@@ -195,7 +195,7 @@ function table(rows: Extract<Block, { type: 'table' }>['content']) {
 	return 'table(columns: ' + first.content.length + ', ' + cells.join(', ') + ')';
 }
 
-function caption(text: LinkedText) {
+function caption(text: CaptionText) {
 	return 'caption: [' + (inline(text) || '#text("")') + ']';
 }
 
@@ -207,11 +207,14 @@ type ContentNode = {
 	type: string;
 	text?: string;
 	marks?: { type: string }[];
+	attrs?: object;
 	content?: ContentNode[];
 };
 
 function hasCrossReference(node: ContentNode): boolean {
-	return node.type === 'crossReference' || !!node.content?.some(hasCrossReference);
+	const { caption = [] } = (node.attrs ?? {}) as { caption?: ContentNode[] };
+	const parts = [...(node.content ?? []), ...caption];
+	return node.type === 'crossReference' || parts.some(hasCrossReference);
 }
 
 // The variables every template can use.

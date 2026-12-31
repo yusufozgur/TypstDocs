@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { showImage } from '#lib/request.js';
-	import type { LinkedText, Panel } from '#lib/document/typdoc.generated.js';
+	import type { CaptionText, Panel } from '#lib/document/typdoc.generated.js';
 	import FileExplorer from '#lib/components/files/FileExplorer.svelte';
 	import { Explorer } from '#lib/components/files/explorer.svelte.js';
 	import { requestFile } from '#lib/components/files/api.js';
@@ -15,6 +15,7 @@
 		toggleRow
 	} from '#lib/document/panels.js';
 	import Caption from './Caption.svelte';
+	import type { References } from './caption-items.js';
 	import { viewImage } from './image-viewer.js';
 	import type { ManuscriptSession } from './session.svelte.js';
 
@@ -22,6 +23,7 @@
 		session,
 		panels,
 		caption,
+		references,
 		update,
 		leave,
 		undo,
@@ -32,8 +34,9 @@
 	}: {
 		session: ManuscriptSession;
 		panels: Panel[];
-		caption: LinkedText;
-		update: (attrs: { panels?: Panel[]; caption?: LinkedText }) => void;
+		caption: CaptionText;
+		references: References;
+		update: (attrs: { panels?: Panel[]; caption?: CaptionText }) => void;
 		leave: () => void;
 		undo: (redo: boolean) => void;
 		relative: (path: string) => string;
@@ -222,7 +225,7 @@
 <!-- The node view supplies the figure element. -->
 <!-- svelte-ignore a11y_figcaption_parent -->
 <figcaption>
-	<Caption label="Figure caption" {caption} {writable} {update} {leave} {undo} />
+	<Caption label="Figure caption" {caption} {references} {writable} {update} {leave} {undo} />
 	{#if writable}
 		{#if !panels.length}{@render addRow('+ Image')}{/if}
 		<div class="actions">

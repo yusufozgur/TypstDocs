@@ -33,7 +33,7 @@
 </div>
 {#if open && uses.length}
 	<ul aria-label={'Places that cite ' + name}>
-		{#each uses as use (use.position)}
+		{#each uses as use (use.place)}
 			<li>
 				<button type="button" onclick={() => jump(use.position)}>
 					{use.before}<mark>{use.mark}</mark>{use.after}

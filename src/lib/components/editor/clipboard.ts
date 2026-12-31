@@ -1,4 +1,5 @@
 import { isEmptyHeading, referenceable, singletons } from '#lib/document/academic.js';
+import { retargetCaption } from './caption-items.js';
 import { Fragment, Slice, type Node } from '@tiptap/pm/model';
 
 // Gives copied sections, figures, tables and equations new ids. Those that were cut keep theirs, so
@@ -38,10 +39,14 @@ export function preparePaste(slice: Slice, document: Node) {
 				present.add(name);
 			}
 			if (referenceable.includes(name)) {
+				const caption = retargetCaption(node, (kind, target) =>
+					kind === 'crossReference' ? ids.get(target) : undefined
+				);
 				nodes.push(
 					node.type.create(
 						{
 							...node.attrs,
+							...(caption && { caption }),
 							id: ids.get(String(node.attrs.id)) ?? crypto.randomUUID()
 						},
 						rewrite(node.content),

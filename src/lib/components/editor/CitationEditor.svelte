@@ -2,7 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import type { Editor } from '@tiptap/core';
 	import type { Node } from '@tiptap/pm/model';
-	import type { Citation } from '#lib/document/academic.js';
+	import type { Citation } from '#lib/document/linked-text.js';
 	import Choice from './Choice.svelte';
 	import SideCard from './SideCard.svelte';
 
@@ -15,7 +15,7 @@
 		update,
 		children
 	}: {
-		editor: Editor;
+		editor: Pick<Editor, 'view'>;
 		document: Node;
 		position: number;
 		citation: Citation;

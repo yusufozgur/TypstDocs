@@ -8,15 +8,7 @@
 /**
  * Text that can contain links. The list is empty if there is no text.
  */
-export type LinkedText = {
-	type: 'text';
-	text: string;
-	/**
-	 * @minItems 1
-	 * @maxItems 1
-	 */
-	marks?: Link[];
-}[];
+export type LinkedText = LinkedTextPart[];
 export type Value = string | number | boolean | null | Value[] | Options;
 /**
  * @minItems 1
@@ -52,9 +44,13 @@ export type Inline = (
 	| Footnote
 	| InlineEquation
 )[];
+/**
+ * Text that can contain links, citations and cross-references. The list is empty if there is no text.
+ */
+export type CaptionText = (LinkedTextPart | CaptionCitation | CaptionCrossReference)[];
 
 export interface TypDoc {
-	schemaVersion: 9;
+	schemaVersion: 10;
 	metadata: {
 		/**
 		 * @minItems 0
@@ -94,6 +90,15 @@ export interface TypDoc {
 			| Table
 		)[];
 	};
+}
+export interface LinkedTextPart {
+	type: 'text';
+	text: string;
+	/**
+	 * @minItems 1
+	 * @maxItems 1
+	 */
+	marks?: Link[];
 }
 /**
  * A link to a web or email address.
@@ -144,25 +149,27 @@ export interface Heading {
 }
 export interface Citation {
 	type: 'citation';
-	attrs: {
-		key: string;
-		/**
-		 * Prose citations name the authors as part of the sentence.
-		 */
-		form: 'parenthetical' | 'prose';
-		/**
-		 * The cited place, such as "p. 12".
-		 */
-		supplement: string;
-	};
+	attrs: CitationAttributes;
 	marks?: Marks;
+}
+export interface CitationAttributes {
+	key: string;
+	/**
+	 * Prose citations name the authors as part of the sentence.
+	 */
+	form: 'parenthetical' | 'prose';
+	/**
+	 * The cited place, such as "p. 12".
+	 */
+	supplement: string;
 }
 export interface CrossReference {
 	type: 'crossReference';
-	attrs: {
-		target: string;
-	};
+	attrs: CrossReferenceAttributes;
 	marks?: Marks;
+}
+export interface CrossReferenceAttributes {
+	target: string;
 }
 export interface Footnote {
 	type: 'footnote';
@@ -216,13 +223,31 @@ export interface Figure {
 	attrs: {
 		id: string;
 		panels: Panel[];
-		caption: LinkedText;
+		caption: CaptionText;
 	};
 }
 export interface Panel {
 	src: string;
 	width: number;
 	breakBefore: boolean;
+}
+export interface CaptionCitation {
+	type: 'citation';
+	attrs: CitationAttributes;
+	/**
+	 * @minItems 1
+	 * @maxItems 1
+	 */
+	marks?: Link[];
+}
+export interface CaptionCrossReference {
+	type: 'crossReference';
+	attrs: CrossReferenceAttributes;
+	/**
+	 * @minItems 1
+	 * @maxItems 1
+	 */
+	marks?: Link[];
 }
 export interface BulletList {
 	type: 'bulletList';
@@ -267,7 +292,7 @@ export interface Table {
 	type: 'table';
 	attrs: {
 		id: string;
-		caption: LinkedText;
+		caption: CaptionText;
 	};
 	/**
 	 * @minItems 1

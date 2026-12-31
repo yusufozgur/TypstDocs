@@ -1,5 +1,5 @@
 import { Extension, Node } from '@tiptap/core';
-import { parseText } from './linked-text.js';
+import { parseCaption } from './linked-text.js';
 
 const list = (name: string, tag: string) =>
 	Node.create({
@@ -76,7 +76,7 @@ export const structure = [
 		addAttributes() {
 			return {
 				id: { default: null, parseHTML: (el) => el.dataset.id },
-				caption: { default: [], parseHTML: (el) => parseText(el.dataset.caption) }
+				caption: { default: [], parseHTML: (el) => parseCaption(el.dataset.caption) }
 			};
 		},
 		parseHTML: () => [{ tag: 'table' }],

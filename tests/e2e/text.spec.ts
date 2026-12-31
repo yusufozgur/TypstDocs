@@ -353,7 +353,7 @@ test('starts a line after the last block with Tab or the arrow keys', async ({ p
 		await writeFile(
 			path,
 			JSON.stringify({
-				schemaVersion: 9,
+				schemaVersion: 10,
 				metadata: {
 					authors: ['Ada', 'Grace'].map((text) => [{ type: 'text', text }]),
 					language: 'en'
@@ -661,7 +661,7 @@ test('opens footnotes below their number, or shows them in the margin', async ({
 	await writeFile(
 		path,
 		JSON.stringify({
-			schemaVersion: 9,
+			schemaVersion: 10,
 			metadata: { authors: [], language: 'en' },
 			publication: { template: 'default', options: {} },
 			content: {
@@ -787,7 +787,7 @@ test('marks citations, equations and figures inside selected text', async ({ pag
 	const equation = { type: 'inlineEquation', attrs: { source: 'x^2' } };
 	const panels = [{ src: 'docs/typstdocs-preview.png', width: 40, breakBefore: false }];
 	const manuscript = {
-		schemaVersion: 9,
+		schemaVersion: 10,
 		metadata: { authors: [], language: 'en' },
 		publication: { template: 'preprint', options: { fontSize: 12 } },
 		content: {
