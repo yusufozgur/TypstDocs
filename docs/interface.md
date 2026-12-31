@@ -13,6 +13,7 @@ Use these names in the code, the documentation and bug reports.
 | Second pane  | The pane that a split adds, to the right or, where there is little room, below.                                         |
 | Toolbar      | The row of formatting buttons at the top of a pane.                                                                     |
 | Sheet        | The page with the text of a manuscript.                                                                                 |
+| Page outline | The lines at the left edge of a pane, one for each section, which open a card with the titles. Off by default.          |
 | Block        | A part of a manuscript that is selected as a whole, such as a figure, table, equation or the References block.          |
 | Card         | The box beside a selected equation, citation, footnote, link or comment, with its settings.                             |
 | Status bar   | The line at the bottom, with the word count and a warning about broken references.                                      |

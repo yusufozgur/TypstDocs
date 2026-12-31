@@ -160,7 +160,8 @@ Source to "GitHub Actions".
 - Copy text with equations, citations and footnotes into other programs, where they
   appear in Typst notation, such as `$x^2$` or `@smith2020`.
 - Find and replace text, move around with the outline, collapse sections, and
-  open two files side by side.
+  open two files side by side. The outline highlights the section in view, and an
+  option in the Document tab shows it as lines beside the page.
 
 **Citations and cross-references**
 

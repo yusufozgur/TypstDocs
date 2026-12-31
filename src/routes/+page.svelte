@@ -31,6 +31,7 @@
 	const open = new OpenFiles(explorer);
 	const manuscriptShown = $derived(isManuscript(open.current));
 	let sections = $state<Section[]>([]);
+	let section = $state<number>();
 	let uses = $state.raw<Record<string, Use[]>>({});
 	let counts = $state.raw<Counts>({ words: 0, characters: 0, selected: false });
 	let commentary = $state.raw<ComponentProps<typeof Comments>>();
@@ -56,6 +57,7 @@
 	const reports = {
 		onoutline: (items: Section[], cited: Record<string, Use[]>) =>
 			([sections, uses] = [items, cited]),
+		onsection: (position?: number) => (section = position),
 		oncounts: (value: Counts) => (counts = value),
 		onpreview: (value?: typeof previewing) => (previewing = value),
 		onsettings: (value: typeof settings) => (settings = value),
@@ -201,6 +203,7 @@
 		<Outline
 			{sections}
 			{uses}
+			current={section}
 			{jump}
 			insert={(id: string) => open.editor?.insert('crossReference', id)}
 		/>

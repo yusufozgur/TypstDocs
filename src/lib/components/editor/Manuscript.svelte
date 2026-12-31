@@ -33,6 +33,9 @@
 	import { ManuscriptSession } from './session.svelte.js';
 	import { Publishing } from './publishing.svelte.js';
 	import { headingNumbers } from './heading-numbers.svelte.js';
+	import { CurrentSection } from './current-section.svelte.js';
+	import { isSection, pageOutline } from './page-outline.svelte.js';
+	import PageOutline from './PageOutline.svelte';
 	import Sheet from './Sheet.svelte';
 	import { pagePosition } from './page-position.svelte.js';
 	import { zoom } from './zoom.svelte.js';
@@ -84,6 +87,7 @@
 		onsettings,
 		oncomments,
 		onoutline,
+		onsection,
 		onrefs,
 		onbibchange,
 		onfileschange
@@ -100,6 +104,8 @@
 		onbibchange: () => void;
 		onfileschange: () => void;
 		onoutline: (sections: Section[], uses: Record<string, Use[]>) => void;
+		// Reports the position of the section that the author sees.
+		onsection: (position?: number) => void;
 	} = $props();
 	let host = $state.raw<HTMLDivElement>()!;
 	let editor = $state.raw<Editor>();
@@ -435,6 +441,15 @@
 		if (active)
 			onpreview(publishing.preview ? { session, publishing, exit: togglePreview } : undefined);
 	});
+	const section = new CurrentSection();
+	$effect(() => {
+		const article = host.closest('article');
+		if (article && editor && !publishing.preview)
+			return section.follow(article, editor.view, sections);
+	});
+	$effect(() => {
+		if (active) onsection(publishing.preview ? undefined : section.position);
+	});
 	export async function jump(pos: number) {
 		if (publishing.preview) {
 			publishing.exit();
@@ -451,6 +466,13 @@
 		if (!editor) return;
 		// A table's position lies outside its text.
 		const text = Selection.near(editor.state.doc.resolve(pos)).from;
+		const start = sections.find((item) => item.position === pos && isSection(item));
+		const article = host.closest('article');
+		if (start && article) {
+			editor.chain().focus(null, { scrollIntoView: false }).setTextSelection(text).run();
+			section.show(article, editor.view, start);
+			return;
+		}
 		editor.chain().focus().setTextSelection(text).scrollIntoView().run();
 	}
 
@@ -508,6 +530,7 @@
 		pagePosition.load();
 		commentView.load();
 		headingNumbers.load();
+		pageOutline.load();
 		const stop = session.start();
 		return () => {
 			stop();
@@ -575,6 +598,15 @@
 	{/if}
 {/snippet}
 <EditorStatus {session} />
+<!-- Narrow panes need the room for the text. The Outline tab lists the sections there. -->
+{#if pageOutline.shown && editor && !publishing.preview && section.width >= 640}
+	<PageOutline
+		{sections}
+		current={section.position}
+		height={section.height}
+		jump={(position: number) => void jump(position)}
+	/>
+{/if}
 <div class="top">
 	<EditorToolbar
 		{editor}

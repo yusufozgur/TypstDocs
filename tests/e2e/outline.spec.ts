@@ -1,0 +1,109 @@
+import { expect, test, type Page } from './test.js';
+import { randomUUID } from 'node:crypto';
+import { rm } from 'node:fs/promises';
+import { createManuscript } from './manuscript.js';
+
+// Writes sections that are longer than the pane, apart from the last two.
+async function writeSections(page: Page, path: string) {
+	await page.goto('/');
+	await createManuscript(page, path);
+	const body = page.getByLabel('Manuscript body');
+	await expect(body).toBeEditable();
+	await body.click();
+	await page.keyboard.press('ControlOrMeta+End');
+	const long = '<p>Text</p>'.repeat(30);
+	const html =
+		['One', 'Two', 'Three'].map((name) => `<h1>${name}</h1>${long}`).join('') +
+		'<h1>Four</h1><p>Text</p><h1>Five</h1><p>Text</p>';
+	await body.evaluate((element, html) => {
+		const data = new DataTransfer();
+		data.setData('text/html', html);
+		element.dispatchEvent(
+			new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })
+		);
+	}, html);
+	await expect(body.getByRole('heading', { name: 'Five' })).toBeAttached();
+	return body;
+}
+
+const scrollTo = (page: Page, name: string) =>
+	page
+		.getByLabel('Manuscript body')
+		.getByRole('heading', { name })
+		.evaluate((heading) => {
+			const pane = heading.closest('article')!;
+			pane.scrollTop += heading.getBoundingClientRect().top - pane.getBoundingClientRect().top - 60;
+		});
+
+test('highlights the section in view in the outline', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		const body = await writeSections(page, path);
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		const current = page.getByRole('tabpanel', { name: 'Outline' }).locator('[aria-current]');
+		await scrollTo(page, 'Two');
+		await expect(current).toHaveText('Two');
+		await scrollTo(page, 'Three');
+		await expect(current).toHaveText('Three');
+		const pane = page.locator('article');
+		await pane.evaluate((element) => (element.scrollTop = element.scrollHeight));
+		await expect(current).toHaveText('Five');
+
+		// A jump brings the section to the top, and highlights one that cannot get there.
+		await page.getByRole('button', { name: 'Two', exact: true }).click();
+		await expect(current).toHaveText('Two');
+		await expect(body).toBeFocused();
+		const distance = await body
+			.getByRole('heading', { name: 'Two' })
+			.evaluate(
+				(heading) =>
+					heading.getBoundingClientRect().top -
+					heading.closest('article')!.querySelector('.top')!.getBoundingClientRect().bottom
+			);
+		expect(Math.abs(distance - 16)).toBeLessThan(2);
+		await page.getByRole('button', { name: 'Four', exact: true }).click();
+		await expect(current).toHaveText('Four');
+		await page.keyboard.type('Now ');
+		await expect(current).toHaveText('Now Four');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('shows an outline beside the page', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	try {
+		const body = await writeSections(page, path);
+		const outline = page.getByRole('navigation', { name: 'Page outline' });
+		await expect(outline).toHaveCount(0);
+		await page.getByRole('tab', { name: 'Document' }).click();
+		await page.getByLabel('Show the outline beside the page').check();
+		const lines = outline.getByRole('button', { name: 'Show page outline' });
+		await expect(lines.locator('span')).toHaveCount(5);
+		await scrollTo(page, 'Two');
+		await expect(lines.locator('span').nth(1)).toHaveClass(/current/);
+
+		// The card opens over the lines, which a hover by Playwright would take for an obstacle.
+		const box = (await lines.boundingBox())!;
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await expect(outline.locator('[aria-current]')).toHaveText('Two');
+		await outline.getByRole('button', { name: 'Three' }).click();
+		await expect(body.getByRole('heading', { name: 'Three' })).toBeInViewport();
+		await expect(lines.locator('span').nth(2)).toHaveClass(/current/);
+		await expect(lines).toHaveAttribute('aria-expanded', 'false');
+
+		await lines.focus();
+		await page.keyboard.press('Enter');
+		await expect(outline.getByRole('button', { name: 'One' })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(lines).toHaveAttribute('aria-expanded', 'false');
+		await expect(lines).toBeFocused();
+
+		await page.reload();
+		await expect(lines).toBeVisible();
+		await page.setViewportSize({ width: 600, height: 700 });
+		await expect(outline).toHaveCount(0);
+	} finally {
+		await rm(path, { force: true });
+	}
+});

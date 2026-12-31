@@ -3,6 +3,7 @@
 	import { headingNumbers, numberStyles, type NumberStyle } from './heading-numbers.svelte.js';
 	import Icon from './Icon.svelte';
 	import { figureView, footnoteView } from './margin-figures.svelte.js';
+	import { pageOutline } from './page-outline.svelte.js';
 	import type { ManuscriptSession } from './session.svelte.js';
 	import type { Publishing } from './publishing.svelte.js';
 
@@ -56,6 +57,12 @@
 		Show footnotes in the margin
 	</label>
 	<p>Otherwise, click the number of a footnote to open it. Narrow pages always work this way.</p>
+	<label class="toggle">
+		<input type="checkbox" checked={pageOutline.shown} onchange={() => pageOutline.toggle()} />
+		<Icon name="outline" />
+		Show the outline beside the page
+	</label>
+	<p>Point at the lines to see the sections. Narrow pages have no room for it.</p>
 	<p>
 		These change the editor only, for all manuscripts in this browser. The template numbers the
 		sections of exports.

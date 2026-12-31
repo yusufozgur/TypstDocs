@@ -7,11 +7,14 @@
 	let {
 		sections,
 		uses,
+		current,
 		jump,
 		insert
 	}: {
 		sections: Section[];
 		uses: Record<string, Use[]>;
+		// The position of the section that the author sees.
+		current?: number;
 		jump: (position: number) => void;
 		insert: (id: string) => void;
 	} = $props();
@@ -31,6 +34,10 @@
 			<button
 				type="button"
 				class="outline-target py-2 text-left hover:underline"
+				aria-current={section.position === current ? 'location' : undefined}
+				{@attach (entry: HTMLElement) => {
+					if (section.position === current) entry.scrollIntoView({ block: 'nearest' });
+				}}
 				draggable={!!section.id}
 				ondragstart={(event) => drag(event, section.id)}
 				onclick={() => jump(section.position)}
@@ -64,6 +71,13 @@
 	.outline-target {
 		flex: 1;
 		overflow-wrap: anywhere;
+	}
+	/* The shadow widens the background without moving the text. */
+	.outline-target[aria-current] {
+		border-radius: 1px;
+		background: var(--selected);
+		box-shadow: 0 0 0 4px var(--selected);
+		font-weight: 600;
 	}
 	.outline-label {
 		color: var(--muted);
