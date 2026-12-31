@@ -40,6 +40,17 @@ const scrollTo = (page: Page, name: string, distance = -20) =>
 			pane.scrollTop += heading.getBoundingClientRect().top - middle - distance;
 		}, distance);
 
+const sectionInMiddle = (page: Page) =>
+	page.getByLabel('Manuscript body').evaluate((body) => {
+		const pane = body.closest('article')!;
+		const top = pane.querySelector('.top')!.getBoundingClientRect().bottom;
+		const middle = (top + pane.getBoundingClientRect().bottom) / 2;
+		const above = [...body.querySelectorAll('h1, h2')].filter(
+			(heading) => heading.getBoundingClientRect().top <= middle
+		);
+		return above.at(-1)!.textContent;
+	});
+
 test('highlights the section in view in the outline', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
 	try {
@@ -53,7 +64,7 @@ test('highlights the section in view in the outline', async ({ page }) => {
 		await scrollTo(page, 'Three', 20);
 		await expect(current).toHaveText('Two');
 
-		// A jump brings the section to the top, and highlights it even if the next one is close.
+		// A jump brings the section to the top.
 		await page.getByRole('button', { name: 'Three', exact: true }).click();
 		await expect(current).toHaveText('Three');
 		await expect(body).toBeFocused();
@@ -65,10 +76,14 @@ test('highlights the section in view in the outline', async ({ page }) => {
 					heading.closest('article')!.querySelector('.top')!.getBoundingClientRect().bottom
 			);
 		expect(Math.abs(distance - 16)).toBeLessThan(2);
+		// The highlight follows the middle of the page after a jump, too.
+		await scrollTo(page, 'Two');
 		await page.getByRole('button', { name: 'Four', exact: true }).click();
-		await expect(current).toHaveText('Four');
+		await expect(body.getByRole('heading', { name: 'Four' })).toBeInViewport();
+		await expect(current).toHaveText(await sectionInMiddle(page));
+		await expect(current).not.toHaveText('Four');
 		await page.keyboard.type('Now ');
-		await expect(current).toHaveText('Now Four');
+		await expect(body.getByRole('heading', { name: 'Now Four' })).toBeVisible();
 	} finally {
 		await rm(path, { force: true });
 	}

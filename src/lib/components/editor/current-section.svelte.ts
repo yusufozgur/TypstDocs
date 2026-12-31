@@ -16,9 +16,6 @@ export class CurrentSection {
 	width = $state(0);
 	height = $state(0);
 	private measure = () => {};
-	// The section of the latest jump. It stays current until the pane scrolls, also if the next
-	// one starts above the middle.
-	private target?: { element: HTMLElement; scrollTop: number };
 
 	// Measures again whenever the pane scrolls or something in it changes size.
 	follow(pane: HTMLElement, view: EditorView, sections: Section[]) {
@@ -42,16 +39,14 @@ export class CurrentSection {
 	}
 
 	private find(pane: HTMLElement, view: EditorView, sections: Section[]) {
-		if (this.target && this.target.scrollTop !== pane.scrollTop) this.target = undefined;
 		const line = this.line(pane);
 		let current: number | undefined;
 		for (const section of sections) {
 			const element = elementOf(view, section);
 			// Headings in a collapsed section have no place on the page.
 			if (!element?.getClientRects().length) continue;
-			if (element === this.target?.element) return section.position;
-			if (element.getBoundingClientRect().top <= line) current = section.position;
-			else if (!this.target) break;
+			if (element.getBoundingClientRect().top > line) break;
+			current = section.position;
 		}
 		return current;
 	}
@@ -71,7 +66,6 @@ export class CurrentSection {
 		const element = elementOf(view, section);
 		if (!element) return;
 		pane.scrollTop += element.getBoundingClientRect().top - this.top(pane) - 16;
-		this.target = { element, scrollTop: pane.scrollTop };
 		this.measure();
 	}
 }
