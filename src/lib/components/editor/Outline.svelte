@@ -29,6 +29,8 @@
 </script>
 
 {#each sections as section (section.id || section.position)}
+	{@const element = section.detail !== undefined}
+	{@const number = formatNumber(section.counts ?? [], headingNumbers.style)}
 	<div style:padding-left={(section.level - 1) * 10 + 'px'}>
 		<UsedIn name={section.title} uses={uses[section.id]} {jump}>
 			<button
@@ -38,17 +40,20 @@
 				{@attach (entry: HTMLElement) => {
 					if (section.position === current) entry.scrollIntoView({ block: 'nearest' });
 				}}
+				title={element ? `${section.title} ${section.detail}` : `${number} ${section.title}`.trim()}
 				draggable={!!section.id}
 				ondragstart={(event) => drag(event, section.id)}
 				onclick={() => jump(section.position)}
 			>
-				{#if section.detail !== undefined}
-					<span class="outline-label">{section.title}</span>
-					{section.detail}
-				{:else}
-					{formatNumber(section.counts ?? [], headingNumbers.style)}
-					{section.title}
-				{/if}
+				<span class={['outline-text', { element }]}>
+					{#if element}
+						<span class="outline-label">{section.title}</span>
+						{section.detail}
+					{:else}
+						{number}
+						{section.title}
+					{/if}
+				</span>
 			</button>
 			{#if section.id}
 				<button
@@ -71,6 +76,18 @@
 	.outline-target {
 		flex: 1;
 		overflow-wrap: anywhere;
+	}
+	/* The outline gives an overview, so long titles and captions end in an ellipsis. */
+	.outline-text {
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+	}
+	.outline-text.element {
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
 	}
 	/* The shadow widens the background without moving the text. */
 	.outline-target[aria-current] {

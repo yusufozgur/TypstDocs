@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './test.js';
 import { randomUUID } from 'node:crypto';
-import { rm } from 'node:fs/promises';
+import { rm, writeFile } from 'node:fs/promises';
 import { createManuscript } from './manuscript.js';
 
 // Writes sections that are longer than the pane, apart from the last two. All but the first have the
@@ -151,6 +151,44 @@ test('highlights a collapsed section instead of those hidden in it', async ({ pa
 		await body.locator('.fold-mark:has(+ h1) .fold-arrow').click();
 		await expect(body.getByRole('heading', { name: 'Two' })).toBeHidden();
 		await expect(current).toHaveText('One');
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
+test('shortens long entries in the outline', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const long = 'A long text that would fill many lines of the outline '.repeat(5).trim();
+	const text = [{ type: 'text', text: long }];
+	const manuscript = {
+		schemaVersion: 10,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'default', options: { fontSize: 11 } },
+		content: {
+			type: 'doc',
+			content: [
+				{ type: 'heading', attrs: { id: 'long', level: 1 }, content: text },
+				{ type: 'paragraph', content: text },
+				{ type: 'figure', attrs: { id: 'figure', panels: [], caption: text } }
+			]
+		}
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/?open=' + path);
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		const entries = page.getByRole('tabpanel', { name: 'Outline' }).locator('.outline-target');
+		await expect(entries).toHaveCount(2);
+		const lines = (index: number) =>
+			entries
+				.nth(index)
+				.locator('.outline-text')
+				.evaluate((e) => Math.round(e.clientHeight / parseFloat(getComputedStyle(e).lineHeight)));
+		await expect.poll(() => lines(0)).toBe(2);
+		await expect.poll(() => lines(1)).toBe(1);
+		// The whole text is shown when the pointer rests on the entry.
+		for (const index of [0, 1])
+			await expect(entries.nth(index)).toHaveAttribute('title', new RegExp(long + '$', 'u'));
 	} finally {
 		await rm(path, { force: true });
 	}
