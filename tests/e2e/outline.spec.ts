@@ -194,6 +194,58 @@ test('highlights a collapsed section instead of those hidden in it', async ({ pa
 	}
 });
 
+test('limits the outline to the chosen levels of headings', async ({ page }) => {
+	const path = 'test-' + randomUUID() + '.typdoc';
+	const text = (text: string) => [{ type: 'text', text }];
+	const heading = (level: number) => ({
+		type: 'heading',
+		attrs: { id: 'level-' + level, level },
+		content: text('Level ' + level)
+	});
+	const manuscript = {
+		schemaVersion: 10,
+		metadata: { authors: [], language: 'en' },
+		publication: { template: 'default', options: { fontSize: 11 } },
+		content: {
+			type: 'doc',
+			content: [
+				...[1, 2, 3, 4].map(heading),
+				{ type: 'figure', attrs: { id: 'figure', panels: [], caption: text('Caption') } },
+				...Array.from({ length: 40 }, () => ({ type: 'paragraph', content: text('Text') }))
+			]
+		}
+	};
+	try {
+		await writeFile(path, JSON.stringify(manuscript));
+		await page.goto('/?open=' + path);
+		const entries = page.locator('.outline-target');
+		const lines = page.getByRole('button', { name: 'Show page outline' }).locator('span');
+		const depth = page.getByLabel('Show in the outline');
+		await page.getByRole('tab', { name: 'Outline' }).click();
+		await expect(entries).toHaveCount(5);
+		await page.getByRole('tab', { name: 'Document' }).click();
+		await page.getByLabel('Show the outline beside the page').check();
+		await expect(lines).toHaveCount(4);
+		for (const level of [3, 2, 1]) {
+			await depth.selectOption(String(level));
+			await expect(entries).toHaveCount(level);
+			await expect(lines).toHaveCount(level);
+		}
+		// The text under a heading that is left out belongs to the section around it.
+		await scrollTo(page, 'Level 4');
+		await expect(page.locator('.outline-target[aria-current]')).toHaveText('Level 1');
+
+		await page.reload();
+		await expect(lines).toHaveCount(1);
+		await page.getByRole('tab', { name: 'Document' }).click();
+		await expect(depth).toHaveValue('1');
+		await depth.selectOption('all');
+		await expect(lines).toHaveCount(4);
+	} finally {
+		await rm(path, { force: true });
+	}
+});
+
 test('shows the buttons of an outline entry only under the pointer', async ({ page }) => {
 	await page.goto('/?open=example/example.typdoc');
 	await page.getByRole('tab', { name: 'Outline' }).click();

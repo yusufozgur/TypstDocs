@@ -6,6 +6,7 @@
 	import FileExplorer from '#lib/components/files/FileExplorer.svelte';
 	import { isManuscript, OpenFiles } from '#lib/components/files/open-files.svelte.js';
 	import Outline from '#lib/components/editor/Outline.svelte';
+	import { outlineDepth } from '#lib/components/editor/outline-depth.svelte.js';
 	import Elements from '#lib/components/editor/Elements.svelte';
 	import Welcome from '#lib/components/shell/Welcome.svelte';
 	import { Explorer } from '#lib/components/files/explorer.svelte.js';
@@ -207,6 +208,8 @@
 			{jump}
 			insert={(id: string) => open.editor?.insert('crossReference', id)}
 		/>
+	{:else if manuscriptShown && outlineDepth.depth !== 'all'}
+		<p>Headings of the levels chosen in the Document tab will appear here.</p>
 	{:else}
 		<p>Section headings will appear here.</p>
 	{/if}

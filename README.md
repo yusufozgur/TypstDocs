@@ -161,7 +161,8 @@ Source to "GitHub Actions".
   appear in Typst notation, such as `$x^2$` or `@smith2020`.
 - Find and replace text, move around with the outline, collapse sections, and
   open two files side by side. The outline highlights the section in view, and an
-  option in the Document tab shows it as lines beside the page.
+  option in the Document tab shows it as lines beside the page. Another sets how many
+  levels of headings it lists, and whether it includes figures, tables and equations.
 
 **Citations and cross-references**
 

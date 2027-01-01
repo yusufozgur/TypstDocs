@@ -35,6 +35,7 @@
 	import { Publishing } from './publishing.svelte.js';
 	import { headingNumbers } from './heading-numbers.svelte.js';
 	import { CurrentSection } from './current-section.svelte.js';
+	import { limitOutline, outlineDepth } from './outline-depth.svelte.js';
 	import { isSection, pageOutline } from './page-outline.svelte.js';
 	import PageOutline from './PageOutline.svelte';
 	import Sheet from './Sheet.svelte';
@@ -119,6 +120,8 @@
 	let host = $state.raw<HTMLDivElement>()!;
 	let editor = $state.raw<Editor>();
 	let sections = $state.raw<Section[]>([]);
+	// What the Outline tab and the page outline list.
+	const outlined = $derived(limitOutline(sections, outlineDepth.depth));
 	// What the table of contents of an export lists.
 	const contents = $derived(
 		sections.filter(
@@ -507,7 +510,7 @@
 		counts = countDocument(e.state.doc);
 	}
 	$effect(() => {
-		if (active) onoutline(sections, uses);
+		if (active) onoutline(outlined, uses);
 		if (active) onsettings({ session, publishing });
 		if (active) onrefs(bibs, brokenUses);
 		if (active) oncomments({ comments, current, ...commenting, writable: !!session.token, jump });
@@ -519,7 +522,7 @@
 	$effect(() => {
 		const article = host.closest('article');
 		if (article && editor && !publishing.preview)
-			return section.follow(article, editor.view, sections);
+			return section.follow(article, editor.view, outlined);
 	});
 	$effect(() => {
 		if (active) onsection(publishing.preview ? undefined : section.position);
@@ -604,6 +607,7 @@
 		pagePosition.load();
 		commentView.load();
 		headingNumbers.load();
+		outlineDepth.load();
 		pageOutline.load();
 		const stop = session.start();
 		return () => {
@@ -675,7 +679,7 @@
 <!-- Narrow panes need the room for the text. The Outline tab lists the sections there. -->
 {#if pageOutline.shown && editor && !publishing.preview && section.width >= 640}
 	<PageOutline
-		{sections}
+		sections={outlined}
 		current={section.position}
 		height={section.height}
 		jump={(position: number) => void jump(position)}

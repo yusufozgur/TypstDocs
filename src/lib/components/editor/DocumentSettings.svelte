@@ -4,6 +4,7 @@
 	import ExportSettings from './ExportSettings.svelte';
 	import Icon from './Icon.svelte';
 	import { figureView, footnoteView } from './margin-figures.svelte.js';
+	import { outlineDepth, outlineDepths, type OutlineDepth } from './outline-depth.svelte.js';
 	import { pageOutline } from './page-outline.svelte.js';
 	import type { ManuscriptSession } from './session.svelte.js';
 	import type { Publishing } from './publishing.svelte.js';
@@ -48,6 +49,17 @@
 			{/each}
 		</select>
 	</label>
+	<label>
+		Show in the outline
+		<select
+			value={outlineDepth.depth}
+			onchange={(event) => outlineDepth.set(event.currentTarget.value as OutlineDepth)}
+		>
+			{#each Object.entries(outlineDepths) as [depth, label] (depth)}
+				<option value={depth}>{label}</option>
+			{/each}
+		</select>
+	</label>
 	<label class="toggle">
 		<input type="checkbox" checked={figureView.aside} onchange={() => figureView.toggle()} />
 		<Icon name="figures" />
@@ -77,6 +89,9 @@
 		gap: 6px;
 		font-size: 13px;
 		color: var(--muted);
+	}
+	label + label {
+		margin-top: 14px;
 	}
 	.toggle {
 		display: flex;
