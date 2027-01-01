@@ -230,7 +230,7 @@
 	$effect(() => {
 		void bibVersion;
 		if (!citations) return;
-		const { blocks, cited } = JSON.parse(citations) as { blocks: string[][]; cited: string[] };
+		const { blocks, cited } = JSON.parse(citations) as { blocks: string[][]; cited: string[][] };
 		return formatted.load(blocks, cited);
 	});
 	const citationKeys = new CitationKeys(path, () => onbibchange());
@@ -493,20 +493,28 @@
 	}
 	function describe(e: Editor) {
 		const groups: string[] = [];
-		const keys: string[] = [];
+		const places: number[] = [];
 		let footnotes = false;
-		e.state.doc.descendants((node) => {
+		e.state.doc.descendants((node, position) => {
 			if (node.type.name === 'footnote') footnotes = true;
-			if (node.type.name === 'bibliography') groups.push((node.attrs.files as string[]).join('\n'));
+			if (node.type.name !== 'bibliography') return;
+			const files = node.attrs.files as string[];
+			groups.push(files.join('\n'));
+			if (files.length) places.push(position);
 		});
-		for (const { node } of listReferences(e.state.doc))
-			if (node.type.name === 'citation') keys.push(String(node.attrs.key));
+		// The keys cited before each references block, and after the last one.
+		const cited = [...places, Infinity].map((): string[] => []);
+		for (const { node, position } of listReferences(e.state.doc)) {
+			if (node.type.name !== 'citation') continue;
+			const keys = cited[places.filter((place) => place < position).length];
+			if (!keys.includes(String(node.attrs.key))) keys.push(String(node.attrs.key));
+		}
 		hasFootnotes = footnotes;
 		sections = listSections(e.state.doc);
 		uses = listUses(e.state.doc);
 		comments = listComments(e.state.doc);
 		const blocks = groups.map((files) => files.split('\n').filter(Boolean));
-		citations = JSON.stringify({ blocks, cited: [...new Set(keys)] });
+		citations = JSON.stringify({ blocks, cited });
 		bibs = [...new Set(groups.filter(Boolean))];
 		currentDocument = e.state.doc;
 		counts = countDocument(e.state.doc);

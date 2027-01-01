@@ -1,7 +1,8 @@
 // What the editor shows of a BibTeX entry. Typst reads the files itself for exports.
 export type Entry = { key: string; authors: string[]; title: string; year: string };
 
-const start = /^\s*@(?!comment\b|string\b|preamble\b)[\w-]+\s*[{(]\s*([^,\s{}]+)\s*,/gim;
+// An entry can also follow the end of another one on the same line.
+const start = /(?<=^|[})])\s*@(?!comment\b|string\b|preamble\b)[\w-]+\s*[{(]\s*([^,\s{}]+)\s*,/gim;
 
 const accents: Record<string, string> = {
 	'"': '\u0308',
@@ -78,7 +79,21 @@ function familyName(author: string) {
 	return readable(first === undefined ? family.trim().split(/\s+/).at(-1)! : family);
 }
 
-export function listEntries(source: string): Entry[] {
+// BibTeX skips comments in braces, including any entries in them.
+function withoutComments(source: string) {
+	let kept = '';
+	let end = 0;
+	for (const { index, 0: name } of source.matchAll(/^\s*@comment\s*(?=\{)/gim)) {
+		if (index < end) continue;
+		const text = readValue(source.slice(index + name.length));
+		kept += source.slice(end, index) + '\n';
+		end = index + name.length + (text ? text.length + 2 : 0);
+	}
+	return kept + source.slice(end);
+}
+
+export function listEntries(file: string): Entry[] {
+	const source = withoutComments(file);
 	const starts = [...source.matchAll(start)];
 	return starts.map((match, i) => {
 		const body = source.slice(match.index + match[0].length, starts[i + 1]?.index);

@@ -33,3 +33,18 @@ test('reads unfinished entries without failing', () => {
 		{ key: 'next', authors: [], title: 'N', year: '' }
 	]);
 });
+
+test('reads entries that share a line, and skips those in comments', () => {
+	const source = `@comment{
+	@book{hidden, title={No}}
+}
+@book{one, title={One}} @book{two, title={Two}}@book(three, title={Three})
+@comment{unfinished
+@book{four, title={Mail ada@example.org, or {x} @home}}`;
+	expect(listEntries(source).map(({ key, title }) => [key, title])).toEqual([
+		['one', 'One'],
+		['two', 'Two'],
+		['three', 'Three'],
+		['four', 'Mail ada@example.org, or x @home']
+	]);
+});

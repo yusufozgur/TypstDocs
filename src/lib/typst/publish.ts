@@ -172,7 +172,9 @@ export async function formatReferences(request: Request, { read, compile }: Serv
 		typeof path !== 'string' ||
 		!Array.isArray(blocks) ||
 		!blocks.every(onlyBibTeX) ||
-		!Array.isArray(cited)
+		!Array.isArray(cited) ||
+		cited.length !== blocks.length + 1 ||
+		!cited.every(Array.isArray)
 	)
 		return new Response(null, { status: 400 });
 	const files = [...new Set(blocks.flat())];
@@ -180,8 +182,10 @@ export async function formatReferences(request: Request, { read, compile }: Serv
 	try {
 		const sources = await readBibliographies(read, path, files);
 		const known = citationKeys(sources);
-		const keys = cited.filter((key): key is string => typeof key === 'string' && known.has(key));
-		if (!keys.length) return new Response('', { headers });
+		const keys = cited.map((group: unknown[]) =>
+			group.filter((key): key is string => typeof key === 'string' && known.has(key))
+		);
+		if (!keys.flat().length) return new Response('', { headers });
 		const names = sources.map((_, i) => 'asset-' + i + '.bib');
 		const staged = blocks.map((block) => block.map((file) => names[files.indexOf(file)]));
 		const page = await compile(

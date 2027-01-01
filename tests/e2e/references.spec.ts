@@ -1,7 +1,7 @@
 import { expect, test } from './test.js';
 import { randomUUID } from 'node:crypto';
 import { readFile, rm, writeFile } from 'node:fs/promises';
-import { createManuscript } from './manuscript.js';
+import { cite, createManuscript, manuscript, paragraph } from './manuscript.js';
 
 test('numbers the references block like a heading', async ({ page }) => {
 	const path = 'test-' + randomUUID() + '.typdoc';
@@ -677,6 +677,28 @@ test('inserts citations and cross-references after @', async ({ page }) => {
 		await expect(caption).toBeFocused();
 		await page.keyboard.press('Control+s');
 		await expect.poll(() => readFile(path, 'utf8')).toContain('"target": "h"');
+	} finally {
+		await rm(path, { force: true });
+		await rm(bib, { force: true });
+	}
+});
+
+test('lists the references of each block in the order they are cited', async ({ page }) => {
+	const base = 'test-' + randomUUID();
+	const path = base + '.typdoc';
+	const bib = base + '.bib';
+	const book = (key: string, name: string) =>
+		'@book{' + key + ', title={' + name + '}, author={Ash, Ada}, year={2020}}\n';
+	const references = { type: 'bibliography', attrs: { files: [bib] } };
+	try {
+		await writeFile(bib, book('one', 'Ponds') + book('two', 'Rivers') + book('three', 'Lakes'));
+		await writeFile(
+			path,
+			manuscript([paragraph(cite('two'), cite('one')), references, paragraph(cite('three'))])
+		);
+		await page.goto('/?open=' + path);
+		const entries = page.getByLabel('Manuscript body').getByRole('listitem');
+		await expect(entries).toHaveText([/Rivers/, /Ponds/, /Lakes/]);
 	} finally {
 		await rm(path, { force: true });
 		await rm(bib, { force: true });

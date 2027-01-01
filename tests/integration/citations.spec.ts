@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { createDocument } from '../../src/lib/document/defaults.js';
 import { validateDocument } from '../../src/lib/document/schema.js';
 import { compileTypst } from '../../src/lib/server/typst.js';
+import { formatReferences } from '../../src/lib/typst/publish.js';
 import { serializeTypst } from '../../src/lib/typst/serialize.js';
 
 const works = `
@@ -96,4 +97,23 @@ test.each([
 		.replace(/&nbsp;|&#xa0;|\s+/giu, ' ');
 	expect(text).toMatch(/From \S.*Section 1/u);
 	expect(text).toContain('Two');
+});
+
+test('lists the references of each block in the order of the exports', async () => {
+	const lists = async (blocks: string[][], cited: string[][]) => {
+		const request = new Request('http://localhost/api/references', {
+			method: 'POST',
+			body: JSON.stringify({ path: 'paper.typdoc', blocks, cited })
+		});
+		const read = () => Promise.resolve(new TextEncoder().encode(works));
+		const response = await formatReferences(request, { read, compile: compileTypst });
+		expect(response.status).toBe(200);
+		return (await response.text())
+			.split('role="doc-bibliography"')
+			.slice(1)
+			.map((list) => [...list.matchAll(/Many|Two/gu)].map(([title]) => title));
+	};
+	expect(await lists([['works.bib']], [['two', 'many'], []])).toEqual([['Two', 'Many']]);
+	expect(await lists([['works.bib']], [['many'], ['two', 'gone']])).toEqual([['Many', 'Two']]);
+	expect(await lists([['a.bib'], ['b.bib']], [['two'], ['many'], []])).toEqual([['Two'], ['Many']]);
 });

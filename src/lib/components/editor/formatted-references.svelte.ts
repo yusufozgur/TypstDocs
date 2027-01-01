@@ -35,11 +35,12 @@ export class FormattedReferences {
 
 	constructor(private readonly path: string) {}
 
-	// Takes the files of each block and the cited keys. Returns a function that cancels the request.
+	// Takes the files of each block, and the keys cited before each block with files and after the last.
+	// Returns a function that cancels the request.
 	// The previous lists stay visible until the next ones are ready.
-	load(blocks: string[][], cited: string[]) {
+	load(blocks: string[][], cited: string[][]) {
 		this.problem = '';
-		if (!cited.length || !blocks.some((files) => files.length)) {
+		if (!cited.flat().length || !blocks.some((files) => files.length)) {
 			this.lists = [];
 			this.names = {};
 			return;
@@ -52,7 +53,7 @@ export class FormattedReferences {
 		};
 	}
 
-	private async request(blocks: string[][], cited: string[], signal: AbortSignal) {
+	private async request(blocks: string[][], cited: string[][], signal: AbortSignal) {
 		try {
 			const response = await send('/api/references', {
 				method: 'POST',
