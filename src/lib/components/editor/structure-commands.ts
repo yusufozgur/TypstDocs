@@ -9,10 +9,13 @@ import {
 	deleteRow,
 	deleteTable,
 	goToNextCell,
+	isInTable,
 	toggleHeaderRow
 } from '@tiptap/pm/tables';
 import { NodeSelection, Selection, TextSelection, type Command } from '@tiptap/pm/state';
-import { leaveSelection } from './insertion.js';
+import { addAfterTable, leaveSelection } from './insertion.js';
+import { joinAsText } from './join-text.js';
+import { suggestedEquation } from './typed-equation.js';
 import { moveLines } from './move-lines.js';
 
 export function run(editor: Editor, command: Command) {
@@ -102,8 +105,10 @@ export function insertTable(editor: Editor) {
 	const { table, tableRow, tableHeader, tableCell } = editor.schema.nodes;
 	const row = (type: typeof tableCell) =>
 		tableRow.create(null, [type.createAndFill()!, type.createAndFill()!]);
+	const added = table.create(null, [row(tableHeader), row(tableCell)]);
+	if (addAfterTable(editor, added)) return;
 	leaveSelection(editor);
-	editor.commands.insertContent(table.create(null, [row(tableHeader), row(tableCell)]));
+	editor.commands.insertContent(added);
 }
 
 export function toggleCodeBlock(editor: Editor) {
@@ -117,13 +122,26 @@ export function toggleCodeBlock(editor: Editor) {
 	editor.chain().focus().toggleNode('codeBlock', 'paragraph').run();
 }
 
+// Keeps the cursor in the text, where the browser would move it to the next field on the page. Adds a
+// row after the last table cell, and a tab to code. Typst shows a tab in other text as a space.
+function stayInText(editor: Editor) {
+	const { selection, tr } = editor.state;
+	// Tab also accepts a suggested equation.
+	if (!editor.isEditable || suggestedEquation(editor.state)) return false;
+	if (isInTable(editor.state)) return run(editor, addRowAfter) && run(editor, goToNextCell(1));
+	if (selection.$from.parent.type.spec.code)
+		editor.view.dispatch(tr.insertText('\t').scrollIntoView());
+	return true;
+}
+
 export function structureShortcuts(editor: Editor) {
 	const item = editor.schema.nodes.listItem;
-	const backspace = () => run(editor, backspaceInList);
+	const backspace = () => joinAsText(editor, false) || run(editor, backspaceInList);
 	return {
 		Backspace: backspace,
 		'Mod-Backspace': backspace,
 		'Shift-Backspace': backspace,
+		Delete: () => joinAsText(editor, true),
 		'Mod-Shift-7': () => toggleList(editor, 'orderedList'),
 		'Mod-Shift-8': () => toggleList(editor, 'bulletList'),
 		'Mod-Shift-9': () => editor.isEditable && editor.commands.toggleWrap('blockquote'),
@@ -137,7 +155,9 @@ export function structureShortcuts(editor: Editor) {
 		Tab: () =>
 			run(editor, goToNextCell(1)) ||
 			run(editor, sinkListItem(item)) ||
-			run(editor, leaveLastBlock('Tab')),
-		'Shift-Tab': () => run(editor, goToNextCell(-1)) || run(editor, liftListItem(item))
+			run(editor, leaveLastBlock('Tab')) ||
+			stayInText(editor),
+		'Shift-Tab': () =>
+			run(editor, goToNextCell(-1)) || run(editor, liftListItem(item)) || editor.isEditable
 	};
 }

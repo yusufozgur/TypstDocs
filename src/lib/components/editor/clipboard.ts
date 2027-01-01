@@ -2,6 +2,30 @@ import { isEmptyHeading, referenceable, singletons } from '#lib/document/academi
 import { retargetCaption } from './caption-items.js';
 import { Fragment, Slice, type Node } from '@tiptap/pm/model';
 
+// Tables from other programs can have merged cells and a caption element. Fills each merged cell up
+// with empty ones, so that the others keep their columns, and keeps the caption as the table's own.
+export function readTables(html: string) {
+	if (!/<table/i.test(html) || !/\b(col|row)span\b|<caption/i.test(html)) return html;
+	const page = new DOMParser().parseFromString(html, 'text/html');
+	for (const table of page.querySelectorAll('table')) {
+		const text = table.caption?.textContent.replace(/\s+/g, ' ').trim();
+		if (text) table.dataset.caption = JSON.stringify([{ type: 'text', text }]);
+		table.caption?.remove();
+		const rows = [...table.rows];
+		rows.forEach((row, index) => {
+			for (const cell of [...row.cells]) {
+				const { colSpan, rowSpan, cellIndex } = cell;
+				const empty = () => page.createElement(cell.tagName);
+				for (let column = 1; column < colSpan; column++) cell.after(empty());
+				for (const below of rows.slice(index + 1, index + rowSpan))
+					for (let column = 0; column < colSpan; column++)
+						below.insertBefore(empty(), below.cells[cellIndex] ?? null);
+			}
+		});
+	}
+	return page.body.innerHTML;
+}
+
 // Gives copied sections, figures, tables and equations new ids. Those that were cut keep theirs, so
 // that references to them still work. A copied reference follows its copied target within the same
 // paste.

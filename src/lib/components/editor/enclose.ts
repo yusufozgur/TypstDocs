@@ -30,6 +30,12 @@ export const enclosing = {
 		event.inputType === 'insertText' && !event.isComposing && enclose(view, event, event.data)
 };
 
+// Replaces the selected text of a field. Unlike setRangeText, this keeps the browser's undo history.
+export function insertInField(field: HTMLTextAreaElement, text: string) {
+	field.focus();
+	document.execCommand('insertText', false, text);
+}
+
 // Does the same with brackets in the source of an equation, where dollar signs have no place. Returns whether it changed the text.
 export function encloseInField(event: InputEvent & { currentTarget: HTMLTextAreaElement }) {
 	const field = event.currentTarget;
@@ -38,7 +44,7 @@ export function encloseInField(event: InputEvent & { currentTarget: HTMLTextArea
 	if (event.inputType !== 'insertText' || event.isComposing || field.readOnly) return false;
 	if (start === end || !Object.hasOwn(brackets, typed)) return false;
 	event.preventDefault();
-	field.setRangeText(typed + value.slice(start, end) + brackets[typed], start, end);
+	insertInField(field, typed + value.slice(start, end) + brackets[typed]);
 	field.setSelectionRange(start + 1, end + 1, selectionDirection);
 	return true;
 }

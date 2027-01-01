@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
 import { Fragment, Slice, type Node } from '@tiptap/pm/model';
 import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 import { dropPoint } from '@tiptap/pm/transform';
 import { blocks, singletons } from '#lib/document/academic.js';
 import { plainText } from '#lib/document/linked-text.js';
@@ -63,6 +64,36 @@ export function leaveSelection(editor: Editor) {
 	} else editor.commands.setTextSelection(after);
 }
 
+// The end of the table with the selection. Table cells cannot hold blocks, which would split it.
+function tableEnd({ $from }: Selection) {
+	for (let depth = $from.depth; depth > 0; depth--)
+		if ($from.node(depth).type.name === 'table') return $from.after(depth);
+}
+
+// Adds blocks below the table with the cursor. Returns false if the cursor is elsewhere.
+export function addAfterTable(
+	{ state, view }: Pick<Editor, 'state' | 'view'>,
+	blocks: Node | Fragment
+) {
+	const end = tableEnd(state.selection);
+	if (end === undefined) return false;
+	const tr = closeHistory(state.tr).insert(end, blocks);
+	tr.setSelection(Selection.near(tr.doc.resolve(end)));
+	view.dispatch(tr.scrollIntoView());
+	return true;
+}
+
+// Puts pasted figures, lists and other blocks below the table with the cursor. Text and cells go
+// into the table.
+export function pasteAfterTable(view: EditorView, slice: Slice) {
+	const { doc } = view.state;
+	const blocks = slice.content.content;
+	const fits = blocks.every(({ type }) => type.name === 'paragraph');
+	const text = blocks.length === 1 && blocks[0].isTextblock && slice.openStart && slice.openEnd;
+	if (fits || text || !doc.type.validContent(slice.content)) return false;
+	return addAfterTable({ state: view.state, view }, slice.content);
+}
+
 function insertInline(editor: Editor, name: string, value?: string) {
 	if (!value) return;
 	editor
@@ -80,7 +111,10 @@ function insertBlock(editor: Editor, name: string, value?: string) {
 			: name === 'equation'
 				? { id }
 				: {};
-	editor.chain().focus().insertContent({ type: name, attrs }).run();
+	const block = editor.schema.nodes[name].createAndFill(attrs);
+	if (!block) return;
+	if (addAfterTable(editor, block)) editor.view.focus();
+	else editor.chain().focus().insertContent({ type: name, attrs }).run();
 	editor.state.doc.forEach((node, position) => {
 		if (node.type.name !== name || (!singletons.includes(name) && node.attrs.id !== id)) return;
 		if (name === 'abstract') editor.commands.setTextSelection(position + 1);

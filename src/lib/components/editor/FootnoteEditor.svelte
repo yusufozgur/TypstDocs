@@ -33,7 +33,11 @@
 			{writable}
 			update={(lines: CaptionText[]) => update({ note: lines[0] as LinkedText })}
 			leave={() => editor.view.focus()}
-			undo={(again) => void (again ? redo : undo)(editor.state, editor.view.dispatch)}
+			undo={(again) => {
+				(again ? redo : undo)(editor.state, editor.view.dispatch);
+				// This field disappears together with the footnote.
+				if (editor.state.doc.nodeAt(position)?.type.name !== 'footnote') editor.view.focus();
+			}}
 		/>
 	</div>
 </SideCard>

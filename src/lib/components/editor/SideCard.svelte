@@ -24,6 +24,20 @@
 	let card: HTMLDivElement;
 	let place = $state({ left: 0, top: 0, width: 0 });
 
+	// A block that is dragged down must not land in its own card.
+	let dragging = $state(false);
+	$effect(() => {
+		const { dom } = editor.view;
+		const hide = () => (dragging = true);
+		const show = () => (dragging = false);
+		dom.addEventListener('dragstart', hide);
+		window.addEventListener('dragend', show);
+		return () => {
+			dom.removeEventListener('dragstart', hide);
+			window.removeEventListener('dragend', show);
+		};
+	});
+
 	// Use the space beside the text. Narrow panes show the card below the selected element or
 	// the line of text at the position. A footnote in the margin is edited in its place.
 	$effect(() => {
@@ -66,6 +80,7 @@
 	role="group"
 	aria-label={label}
 	bind:this={card}
+	style:display={dragging ? 'none' : undefined}
 	style:left={place.left + 'px'}
 	style:top={place.top + 'px'}
 	style:width={place.width + 'px'}

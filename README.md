@@ -155,6 +155,7 @@ Source to "GitHub Actions".
 - Write inline or block equations in Typst math notation. Type `$x^2$`
   or `$$x^2$$` and press Tab to accept the suggested inline or block equation.
   The suggestion returns when the cursor does.
+  While you edit an equation, Tab continues after it.
   Equations render as you type, syntax errors are shown next to the equation, and a
   help button links to Typst's math reference.
 - Copy text with equations, citations and footnotes into other programs, where they

@@ -17,8 +17,9 @@ import { showSelectedItems } from './selected-items.js';
 import { itemEvents, placeCursors, targetDecorations } from './inline-items.js';
 import { listReferences, type Reference } from './caption-items.js';
 import { highlightMatches } from './find.js';
+import { pasteAfterTable } from './insertion.js';
 import { foldSections } from './folding.js';
-import { preparePaste } from './clipboard.js';
+import { preparePaste, readTables } from './clipboard.js';
 import { copiedText, copySerializer } from './copied-text.js';
 import { structureShortcuts } from './structure-commands.js';
 import { history, undo, redo } from '@tiptap/pm/history';
@@ -159,6 +160,8 @@ export const editing = Extension.create({
 							if (view.editable && !view.hasFocus()) view.focus();
 						}
 					},
+					transformPastedHTML: readTables,
+					handlePaste: (view, _event, slice) => view.editable && pasteAfterTable(view, slice),
 					// Moved content keeps its ids, so that references to it still work.
 					transformPasted: (slice, view) =>
 						view.dragging?.move ? slice : preparePaste(slice, view.state.doc)

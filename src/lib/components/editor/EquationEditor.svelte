@@ -1,10 +1,12 @@
 <script lang="ts">
 	import type { Editor } from '@tiptap/core';
 	import type { Node } from '@tiptap/pm/model';
+	import { TextSelection } from '@tiptap/pm/state';
 	import Choice from './Choice.svelte';
 	import SideCard from './SideCard.svelte';
-	import { encloseInField } from './enclose.js';
+	import { encloseInField, insertInField } from './enclose.js';
 	import { problemOf } from './equations.svelte.js';
+	import { continueAfter, run } from './structure-commands.js';
 	import { switchLayout } from './equation-layout.js';
 
 	let {
@@ -36,8 +38,15 @@
 	function breakLine(field: HTMLTextAreaElement) {
 		const before = field.value.slice(0, field.selectionStart);
 		const mark = /\\\s*$/.test(before) ? '' : /(^|\s)$/.test(before) ? '\\' : ' \\';
-		field.setRangeText(mark + '\n', field.selectionStart, field.selectionEnd, 'end');
-		save(field);
+		insertInField(field, mark + '\n');
+	}
+
+	// Continues writing after the equation.
+	function leave() {
+		const { doc, selection, tr } = editor.state;
+		if (block) run(editor, continueAfter(selection.to));
+		else editor.view.dispatch(tr.setSelection(TextSelection.create(doc, selection.to)));
+		editor.view.focus();
 	}
 
 	function setLayout() {
@@ -73,13 +82,17 @@
 		readonly={!writable}
 		value={source}
 		onbeforeinput={(event) => {
-			if (encloseInField(event)) save(event.currentTarget);
+			encloseInField(event);
 		}}
 		oninput={(event) => save(event.currentTarget)}
 		onkeydown={(event) => {
 			if (event.key === 'Enter' && event.shiftKey && block && writable && !event.isComposing) {
 				event.preventDefault();
 				breakLine(event.currentTarget);
+			}
+			if (event.key === 'Tab' && !event.shiftKey && !event.isComposing) {
+				event.preventDefault();
+				leave();
 			}
 			if (event.key !== 'Escape') return;
 			event.preventDefault();
@@ -90,7 +103,7 @@
 			Shift+Enter, or \ at the end of a line, starts a new line in the equation. Put &amp; where the
 			lines should align.
 		</p>{/if}
-	{#if writable}<p class="keys">Escape returns to the text.</p>{/if}
+	{#if writable}<p class="keys">Tab continues after the equation. Escape returns to it.</p>{/if}
 	<Choice
 		label="Equation layout"
 		options={[

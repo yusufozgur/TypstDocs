@@ -88,7 +88,8 @@
 		if (!view?.editable || !references) return;
 		if (name === 'crossReference' && !references.targets.has(value)) return;
 		const { tr, schema, selection } = view.state;
-		const at = position ?? selection.to;
+		// Ctrl+A also selects the end of the field, where no reference fits.
+		const at = position ?? Selection.near(selection.$to, -1).to;
 		tr.insert(at, schema.nodes[name].create({ [referenceTargets[name]]: value }));
 		view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 1)));
 		view.focus();
@@ -132,12 +133,13 @@
 		if (view?.editable) view.dispatch(setLinkText(view.state, text));
 	}
 
-	// Tab, and an arrow key that has nowhere left to go, continue below a field with several lines.
+	// Tab leaves the field, where the browser would move to the next one on the page. An arrow key that
+	// has nowhere left to go continues below a field with several lines.
 	function leaves(view: EditorView, event: KeyboardEvent) {
 		if (event.key === 'Escape') return true;
+		if (event.key === 'Tab' && !event.shiftKey) return view.editable;
 		if (!multiple) return event.key === 'Enter';
 		if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
-		if (event.key === 'Tab') return view.editable;
 		const { doc, selection } = view.state;
 		if (!selection.empty) return false;
 		if (event.key === 'ArrowRight') return selection.to === doc.content.size - 1;
@@ -172,6 +174,7 @@
 			leave();
 			return true;
 		}
+		if (event.key === 'Tab') return view.editable;
 		return editKey(view, event);
 	}
 

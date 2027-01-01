@@ -1,5 +1,5 @@
 import type { Node } from '@tiptap/pm/model';
-import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import { Decoration, type EditorView } from '@tiptap/pm/view';
 import { enclosing } from './enclose.js';
 import { answerPhoneKey, leaveItem } from './phone-keys.js';
@@ -40,11 +40,22 @@ export function placeCursors(doc: Node) {
 }
 
 // Text typed while a reference, citation or other inline item is selected goes after it. By default
-// it would replace the item, which a tap on a touch screen selects easily.
-function keepSelectedItem(view: EditorView) {
+// it would replace the item, which a tap on a touch screen selects easily. A selected figure or other
+// block ignores it.
+function keepSelectedItem(view: EditorView, event: Event) {
 	const { selection, doc, tr } = view.state;
-	if (view.editable && selection instanceof NodeSelection && selection.node.isInline)
+	if (!view.editable || !(selection instanceof NodeSelection)) return false;
+	if (selection.node.isInline) {
 		view.dispatch(tr.setSelection(TextSelection.create(doc, selection.to)));
+		return false;
+	}
+	event.preventDefault();
+	if (event.type !== 'compositionstart') return true;
+	// Browsers compose text anyway. It goes to the text nearby.
+	const text =
+		Selection.findFrom(doc.resolve(selection.to), 1, true) ??
+		Selection.findFrom(doc.resolve(selection.from), -1, true);
+	if (text) view.dispatch(tr.setSelection(text));
 	return false;
 }
 
@@ -53,13 +64,14 @@ export const itemEvents = {
 	keydown: leaveItem,
 	// Keyboards on a screen do not send a keypress.
 	keypress: (view: EditorView, event: KeyboardEvent) =>
-		enclosing.keypress(view, event) || (!event.ctrlKey && !event.metaKey && keepSelectedItem(view)),
+		enclosing.keypress(view, event) ||
+		(!event.ctrlKey && !event.metaKey && keepSelectedItem(view, event)),
 	compositionstart: keepSelectedItem,
 	beforeinput: (view: EditorView, event: InputEvent) =>
 		enclosing.beforeinput(view, event) ||
 		answerPhoneKey(view, event) ||
 		keepItemBefore(view, event) ||
-		(event.inputType === 'insertText' && keepSelectedItem(view))
+		(event.inputType === 'insertText' && keepSelectedItem(view, event))
 };
 
 // Shows the names of the targets of cross-references.
