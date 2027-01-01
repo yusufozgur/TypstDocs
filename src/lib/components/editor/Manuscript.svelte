@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { onMount, tick, untrack, type ComponentProps } from 'svelte';
 	import { Editor, Extension } from '@tiptap/core';
+	import { isHistoryTransaction } from '@tiptap/pm/history';
 	import { NodeSelection, Selection, type Transaction } from '@tiptap/pm/state';
 	import type { Attrs, Node as ProseMirrorNode, Slice } from '@tiptap/pm/model';
 	import type { Citation } from '#lib/document/linked-text.js';
 	import { beside, relativeTo } from '#lib/paths.js';
 	import { documentExtensions } from '#lib/document/content.js';
 	import type { TypDoc } from '#lib/document/schema.js';
-	import type { LinkedText } from '#lib/document/typdoc.generated.js';
+	import type { LinkedText, Panel } from '#lib/document/typdoc.generated.js';
 	import { relocate as relocateDocument } from '#lib/document/relocate.js';
 	import {
 		copySelection,
@@ -211,6 +212,7 @@
 						session.changed();
 					}
 					selection(e);
+					if (isHistoryTransaction(transaction)) followMoves(transaction.before);
 				},
 				onUpdate: ({ editor: e }) => {
 					describe(e);
@@ -579,7 +581,27 @@
 		return !!relocated(moved);
 	}
 
+	// What moved while the manuscript was open. An undo can bring back the old paths of figures and
+	// references blocks that it restores.
+	const moves: ((path: string) => string)[] = [];
+	function followMoves(before: ProseMirrorNode) {
+		if (!moves.length) return;
+		const present: string[] = [];
+		before.forEach(({ attrs }) => {
+			for (const { src } of (attrs.panels ?? []) as Panel[]) present.push(beside(path, src));
+			for (const file of (attrs.files ?? []) as string[]) present.push(beside(path, file));
+		});
+		const current = (file: string) => moves.reduce((place, moved) => moved(place), file);
+		// The undo has to finish first.
+		queueMicrotask(() => applyMoves((file) => (present.includes(file) ? file : current(file))));
+	}
+
 	export function relocate(moved: (path: string) => string) {
+		moves.push(moved);
+		applyMoves(moved);
+	}
+
+	function applyMoves(moved: (path: string) => string) {
 		const blocks = relocated(moved);
 		if (!editor || !blocks) return;
 		// Undoing an earlier edit must not bring the old paths back.

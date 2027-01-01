@@ -3,7 +3,8 @@
 	import { requestFile } from './api.js';
 	import { forFile, forTextField } from './line-endings.js';
 
-	let { path, onchange }: { path: string; onchange: () => void } = $props();
+	let { path, version, onchange }: { path: string; version: number; onchange: () => void } =
+		$props();
 	const file = untrack(() => path);
 	let source = $state('');
 	let saved = $state('');
@@ -37,6 +38,24 @@
 		}
 	}
 
+	// Shows what another program or tab wrote. Unsaved edits stay, and saving them reports the conflict.
+	async function recheck() {
+		if (!revision || dirty || busy) return;
+		const before = revision;
+		const snapshot = await requestFile<{ text: string; revision: string }>('read', file).catch(
+			() => undefined
+		);
+		if (!snapshot || dirty || busy || revision !== before || snapshot.revision === before) return;
+		const opened = forTextField(snapshot.text);
+		eol = opened.eol;
+		source = saved = opened.text;
+		revision = snapshot.revision;
+	}
+	$effect(() => {
+		void version;
+		untrack(() => void recheck());
+	});
+
 	export async function save() {
 		if (busy) return false;
 		if (!dirty) return true;
@@ -67,8 +86,14 @@
 </script>
 
 <svelte:window
+	onfocus={() => void recheck()}
 	onbeforeunload={(event: BeforeUnloadEvent) => {
 		if (dirty || busy) event.preventDefault();
+	}}
+/>
+<svelte:document
+	onvisibilitychange={() => {
+		if (document.visibilityState === 'visible') void recheck();
 	}}
 />
 

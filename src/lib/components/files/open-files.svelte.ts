@@ -2,6 +2,7 @@ import { tick } from 'svelte';
 import { imageFile } from '#lib/document/panels.js';
 import { dirname } from '#lib/paths.js';
 import { requestDocument } from '#lib/components/editor/api.js';
+import { moveDrafts } from '#lib/components/editor/drafts.js';
 import { requestFile } from './api.js';
 import type { Explorer } from './explorer.svelte.js';
 import { holdManuscripts } from './moved-references.js';
@@ -39,7 +40,10 @@ export class OpenFiles {
 	sources = Object.create(null) as Record<string, SourceHandle | undefined>;
 	second = $state.raw<EditorHandle>();
 
-	constructor(private readonly explorer: Explorer) {}
+	constructor(
+		private readonly explorer: Explorer,
+		private readonly workspaceId: () => string
+	) {}
 
 	// The file of the pane with the focus, which the sidebars describe.
 	get current() {
@@ -153,6 +157,8 @@ export class OpenFiles {
 			}
 			await requestFile(name === undefined ? 'delete' : 'rename', path, { name, folder });
 			moved = true;
+			// The file has moved already, so a browser without storage is no reason to stop.
+			await moveDrafts(this.workspaceId(), place).catch(() => {});
 			for (const { editor } of this.manuscripts((file) => !contains(file))) editor.relocate(place);
 			this.bibVersion += 1;
 			await held?.update();

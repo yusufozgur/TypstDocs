@@ -29,7 +29,7 @@
 
 	let { data }: Pick<PageProps, 'data'> = $props();
 	const explorer = new Explorer();
-	const open = new OpenFiles(explorer);
+	const open = new OpenFiles(explorer, () => workspaceId);
 	const manuscriptShown = $derived(isManuscript(open.current));
 	let sections = $state<Section[]>([]);
 	let section = $state<number>();
@@ -351,6 +351,7 @@
 				{:else if open.showsImage(path)}<ImagePreview {path} />
 				{:else}<SourceEditor
 						{path}
+						version={open.bibVersion}
 						onchange={() => (open.bibVersion += 1)}
 						bind:this={open.sources[path]}
 					/>{/if}

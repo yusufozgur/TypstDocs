@@ -37,6 +37,7 @@ export class ManuscriptSession {
 	private disposed = false;
 	private version = 0;
 	private draftId = '';
+	private saves: BroadcastChannel | undefined;
 	private saving: Promise<void> | undefined;
 	private reacquiring: Promise<boolean> | undefined;
 	private debounce: ReturnType<typeof setTimeout> | undefined;
@@ -56,8 +57,15 @@ export class ManuscriptSession {
 			.then((items) => (this.available = items))
 			.catch(() => this.storageFailed());
 		const timer = setInterval(() => void this.heartbeat(), 10000);
+		// Read-only panes and windows follow the one that edits.
+		const saves = (this.saves = new BroadcastChannel('typstdocs.saved.' + this.draftKey));
+		saves.onmessage = () => {
+			if (!this.token) void this.recheck();
+		};
 		return () => {
 			this.disposed = true;
+			saves.close();
+			this.saves = undefined;
 			clearInterval(timer);
 			this.stopTimers();
 			void this.release();
@@ -93,15 +101,15 @@ export class ManuscriptSession {
 
 	// Another program, such as Syncthing, can change the file while nobody types here.
 	async recheck() {
-		if (!this.snapshot || !this.token || this.loading || this.dirty || this.saving) return;
-		const { version } = this;
+		if (!this.snapshot || this.loading || this.dirty || this.saving) return;
+		const { version, token } = this;
 		try {
 			const result = await requestDocument('load', this.path);
-			if (this.disposed || this.version !== version || !this.token || this.loading) return;
+			if (this.disposed || this.version !== version || this.token !== token || this.loading) return;
 			if (result.revision === this.snapshot.revision) return;
 			this.snapshot = result;
 			this.loadSettings(result.document);
-			this.content.load(result.document.content, true);
+			this.content.load(result.document.content, !!token);
 		} catch {
 			/* Saving reports a file that is missing or damaged. */
 		}
@@ -201,7 +209,11 @@ export class ManuscriptSession {
 	}
 
 	async close(allowDiscard = true) {
-		if (this.loading) return false;
+		if (this.loading) {
+			// A file must not move while it opens. Otherwise, opening gives the file back when it is done.
+			this.disposed = allowDiscard;
+			return allowDiscard;
+		}
 		await this.save();
 		if (
 			this.dirty &&
@@ -311,6 +323,7 @@ export class ManuscriptSession {
 				if (!this.dirty) void changeDraft(this.draftId).catch(() => this.storageFailed());
 				this.status = 'Saved';
 				this.problem = '';
+				this.saves?.postMessage(null);
 			} catch (error) {
 				const expired = isExpired(error);
 				if (expired && (await this.reacquire())) continue;

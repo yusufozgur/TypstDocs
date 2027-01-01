@@ -188,7 +188,15 @@ export function folderStore(root: FileSystemDirectoryHandle, id: string): Storag
 					name === undefined
 						? trash + '/' + crypto.randomUUID() + '/' + nameOf(path)
 						: (folder === '.' ? '' : folder + '/') + name;
-				if (target !== path) await moveTo(path, target);
+				if (target === path) return;
+				if (target.toLowerCase() !== path.toLowerCase()) return moveTo(path, target);
+				// Phones take both names for the same file, so a copy would overwrite the original.
+				const between = target + '.' + crypto.randomUUID();
+				await moveTo(path, between);
+				await moveTo(between, target).catch(async (error: unknown) => {
+					await moveTo(between, path);
+					throw error;
+				});
 			})
 	};
 }

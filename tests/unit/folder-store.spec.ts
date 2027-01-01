@@ -63,6 +63,23 @@ test('never replaces another file, also when only the case differs', async () =>
 	expect(contents(tree)).toEqual(before);
 });
 
+test('changes only the case of a name', async () => {
+	await store.move('paper.typdoc', 'Paper.typdoc');
+	await store.move('a', 'A');
+	expect(Object.keys(contents(tree)).sort()).toEqual([
+		'A/',
+		'A/deep/',
+		'A/deep/three.txt',
+		'A/one.txt',
+		'A/two.txt',
+		'Paper.typdoc'
+	]);
+	expect(contents(tree)['Paper.typdoc']).toBe('paper.typdoc');
+	broken = { write: 'PAPER.typdoc' };
+	await expect(store.move('Paper.typdoc', 'PAPER.typdoc')).rejects.toThrow();
+	expect(contents(tree)).toMatchObject({ 'Paper.typdoc': 'paper.typdoc' });
+});
+
 test('saves only over the expected revision, and keeps the file when writing fails', async () => {
 	const { revision } = await store.read('paper.typdoc');
 	broken = { write: 'paper.typdoc' };
