@@ -12,7 +12,6 @@
 )
 #set text(font: ("New Computer Modern", "Libertinus Serif"), size: font-size)
 #set par(justify: true, leading: 0.55em, spacing: 1em)
-#set heading(numbering: "1.1")
 #show heading: set block(above: 1.6em, below: 0.9em)
 #show heading: set text(size: subheading-size)
 #show heading.where(level: 1): set text(size: heading-size)

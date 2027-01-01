@@ -1,5 +1,10 @@
 import { blocks, isEmptyHeading, numbered, referenceable } from '#lib/document/academic.js';
-import { citationText, plainText, type Citation } from '#lib/document/linked-text.js';
+import {
+	citationText,
+	plainText,
+	withoutControls,
+	type Citation
+} from '#lib/document/linked-text.js';
 import type { CaptionText } from '#lib/document/typdoc.generated.js';
 import { Extension, isAndroid, isiOS, resolveFocusPosition } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
@@ -161,6 +166,7 @@ export const editing = Extension.create({
 						}
 					},
 					transformPastedHTML: readTables,
+					transformPastedText: withoutControls,
 					handlePaste: (view, _event, slice) => view.editable && pasteAfterTable(view, slice),
 					// Moved content keeps its ids, so that references to it still work.
 					transformPasted: (slice, view) =>

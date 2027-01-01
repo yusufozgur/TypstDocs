@@ -25,6 +25,11 @@ export function textOf(text: string): LinkedText {
 	return text ? [{ type: 'text', text }] : [];
 }
 
+// Leaves out control characters, which are invisible and come with text copied from some programs.
+export function withoutControls(text: string) {
+	return text.replace(/(?![\t\n\r])\p{Cc}/gu, '');
+}
+
 export function isAddress(href: unknown) {
 	return typeof href === 'string' && /^(?:https?:\/\/|mailto:)\S+$/u.test(href);
 }

@@ -25,6 +25,9 @@ test('says why a manuscript cannot be exported', async () => {
 	};
 	const document = { ...createDocument(), content: { type: 'doc', content: [figure] } };
 	expect(await answer(document)).toEqual([422, 'Add an image to the empty figure.']);
+	const equation = { type: 'equation', attrs: { id: 'e', source: ' ' } };
+	const unfinished = { ...document, content: { type: 'doc', content: [equation] } };
+	expect(await answer(unfinished)).toEqual([422, 'An equation is empty.']);
 	expect(await answer({ ...document, schemaVersion: 0 })).toEqual([400, 'Invalid manuscript.']);
 });
 

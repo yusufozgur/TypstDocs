@@ -1,10 +1,12 @@
 import { isEmptyHeading, referenceable, singletons } from '#lib/document/academic.js';
+import { withoutControls } from '#lib/document/linked-text.js';
 import { retargetCaption } from './caption-items.js';
 import { Fragment, Slice, type Node } from '@tiptap/pm/model';
 
 // Tables from other programs can have merged cells and a caption element. Fills each merged cell up
 // with empty ones, so that the others keep their columns, and keeps the caption as the table's own.
-export function readTables(html: string) {
+export function readTables(copied: string) {
+	const html = withoutControls(copied);
 	if (!/<table/i.test(html) || !/\b(col|row)span\b|<caption/i.test(html)) return html;
 	const page = new DOMParser().parseFromString(html, 'text/html');
 	for (const table of page.querySelectorAll('table')) {

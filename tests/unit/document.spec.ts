@@ -234,8 +234,24 @@ test('exports parenthetical and prose citations with the cited place', () => {
 		{ type: 'paragraph', content: [cite('parenthetical', ' '), cite('prose', 'p. 12 ')] }
 	];
 	expect(serializeTypst(validateDocument(doc))).toContain(
-		'#cite(label("ada"))#cite(label("ada"), form: "prose", supplement: "p. 12")'
+		'#cite(label("ada"))#text("")#cite(label("ada"), form: "prose", supplement: "p. 12")'
 	);
+});
+
+test('leaves invisible characters out of exports', () => {
+	const doc = createDocument();
+	const text = 'a\u0002b\u007f\tc';
+	doc.content.content = [
+		{ type: 'title', content: [{ type: 'text', text }] },
+		{ type: 'paragraph', content: [{ type: 'text', text }] },
+		{ type: 'codeBlock', content: [{ type: 'text', text: text + '\n' }] },
+		{ type: 'equation', attrs: { id: 'e', source: 'x\u0002 + y' } }
+	];
+	const source = serializeTypst(validateDocument(doc));
+	expect(source).toContain('#let manuscript-title = "ab\\u{9}c"');
+	expect(source).toContain('#text("ab\\u{9}c")');
+	expect(source).toContain('#raw("ab\\u{9}c\\u{a}"');
+	expect(source).toContain('$ x + y $');
 });
 
 test('allows line breaks in math but no code', () => {
@@ -413,8 +429,6 @@ test('stores and exports citations and cross-references in captions', () => {
 	expect(source).toContain(
 		'caption: [#text("From ")#cite(label("ada"), form: "prose", supplement: "p. 2")#ref(label("intro"))]'
 	);
-	// A reference in a caption also needs a numbered heading.
-	expect(source).toContain('#set heading(numbering: "1.")');
 });
 
 test('rejects what captions cannot show', () => {

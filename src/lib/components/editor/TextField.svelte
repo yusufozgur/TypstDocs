@@ -5,7 +5,7 @@
 	import { keydownHandler } from '@tiptap/pm/keymap';
 	import { EditorState, NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 	import { DecorationSet, EditorView } from '@tiptap/pm/view';
-	import type { Citation } from '#lib/document/linked-text.js';
+	import { withoutControls, type Citation } from '#lib/document/linked-text.js';
 	import type { CaptionText } from '#lib/document/typdoc.generated.js';
 	import { brokenDecorations, findBroken } from './broken-references.js';
 	import BrokenReference from './BrokenReference.svelte';
@@ -219,6 +219,8 @@
 					if (!(relatedTarget instanceof Node) || !view.dom.contains(relatedTarget)) over = false;
 				}
 			},
+			transformPastedHTML: withoutControls,
+			transformPastedText: withoutControls,
 			transformPasted: (slice) => (multiple ? slice : joinLines(slice)),
 			dispatchTransaction(transaction) {
 				const next = created.state.apply(transaction);

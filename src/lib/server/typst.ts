@@ -49,7 +49,7 @@ export const compileTypst: Compile = async (
 				'main.typ',
 				name
 			],
-			{ cwd, timeout: 15000, maxBuffer: 65536, signal }
+			{ cwd, timeout: 15000, maxBuffer: 2 ** 24, signal }
 		);
 		return new Uint8Array(await readFile(join(cwd, name)));
 	} finally {
